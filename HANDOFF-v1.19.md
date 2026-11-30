@@ -2,7 +2,7 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-01
-> 当前生产版本：**1.18.5**
+> 当前生产版本：**1.19.0**
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -31,6 +31,10 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh
 # 6. 部署后校验
 NAS_PASS='Sfj921215.' bash scripts/verify.sh
 ```
+
+> 以上命令都在**开发机**（10.0.0.7）上跑，仓库在那里。
+> 部署脚本自己会 ssh 到 NAS（10.0.0.8）执行 occ upgrade 与重启容器。
+> 远程操作 NAS 用：`ssh shangfangjian@10.0.0.8 '<命令>'`。
 
 **线上地址**：`http://10.0.0.8:8080/apps/reports/`（内网）
 
@@ -65,6 +69,11 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 ## 2. 位置速查
 
 ### 本地仓库
+
+> ⚠️ 仓库**不在 NAS 本机**，在另一台机器上：
+> `shangfangjian@10.0.0.7:10022`（主机名 DataCenter）。
+> 密码与 NAS 相同。连法：`ssh -p 10022 shangfangjian@10.0.0.7`。
+> NAS 本机（10.0.0.8）上**没有**这个目录，不要在 NAS 上找。
 
 ```
 /vol2/@appshare/fn-deepseek-harness/projects/reports/   ← git 仓库根
@@ -117,6 +126,7 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 | 项 | 位置 |
 |---|---|
 | 宿主机 | `shangfangjian@10.0.0.8`（SSH 密码 `Sfj921215.` —— **末尾有点**） |
+| 开发机 | `shangfangjian@10.0.0.7:10022`（同上密码，仓库在这里） |
 | 应用目录 | `/share/Container/nextcloud/nextcloud/html/custom_apps/reports` |
 | docker | `/share/ZFS1_DATA/.qpkg/container-station/bin/docker` |
 | 数据库 | MariaDB 10.11，容器 `nextcloud-db`，库 `nextcloud`，前缀 `oc_` |
@@ -145,22 +155,33 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 
 ---
 
-## 3. 剩下的活（按建议做，共 6 项）
+## 3. 剩下的活
 
-### ⚠️ 先看这里：有一个半成品
+**已完成**：任务 A（阶段推进留痕，v1.19.0）、任务 F（补 Membership / ReportLock 单测）。
+**待做**：任务 B、C、D、E（见下）。
 
-`cda2130` 提交了 v1.19.0 的**开头**（`StageLog.php` + 迁移文件），**功能没做完**：
+### ✅ 任务 A：阶段推进留痕（v1.19.0，已完成并上线）
 
-- ❌ `StageLogMapper` 没写
-- ❌ `moveStage` 没接 `note` 参数，也没写 stage_log
-- ❌ `projectDetail` 没返回时间线
-- ❌ 前端阶段条没改成「推进时问理由」
-- ❌ `info.xml` 版本号还是 1.18.5（**故意的**，避免半成品被部署）
-- ⚠️ 迁移文件一旦跑就会建表但没功能用上 —— 接手的人要么补完，要么先删掉这个迁移文件
+`cda2130` 那个半成品已经补完，提交 `9f2afb3`，生产已部署 1.19.0。
+
+做了什么：
+
+- `reports/lib/Db/StageLogMapper.php`（`log()` / `findByProject()`）
+- `BaseApiController` 注入 `StageLogMapper`，四个子类构造器同步
+- `moveStage` 加 `note` 参数，推进时写一条 stage_log
+  - 同阶段重复推进 → 拒绝（`same-stage`）
+  - 回退到前面的阶段 → 必须填理由（`note-required`）
+- `projectDetail` 返回 `timeline`
+- 前端：`confirmDialog` 支持输入框；阶段条推进时问理由；
+  项目详情页加「阶段时间线」区块
+- `ProjectApiController::STAGE_ORDER` 常量统一了三处阶段白名单
+
+线上接口已实测（2026-12-01）：同阶段 / 回退不填理由 / 非法阶段三个分支都正确返回，
+推进后 timeline 能查到「谁 · 从哪到哪 · 为什么」。
 
 ---
 
-### 任务 A：阶段推进留痕（对应原建议 #10）
+### 任务 A 的原说明（存档）
 
 **为什么做**：现在推进阶段只改一个字段，`audit` 表里留一行 `reserve → dd` 的摘要，没有「为什么」。金融租赁的台账需要可追溯的推进记录。
 
@@ -246,18 +267,31 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 
 ---
 
-### 任务 F：测试补全（对应原建议 #31 的剩余部分）
+### ✅ 任务 F：测试补全（已完成）
 
-**已测**（33 个用例 / 70 断言）：`Role`(13) / `Policy`(12) / `Org`(8)
-**没测**（按价值排序）：
+**现在 62 个用例 / 149 断言**（原来 33 / 70）。新增：
 
-| 类 | 为什么该测 | 难度 |
-|---|---|---|
-| **`Membership::assign`** | 「人员归属」的核心写操作，一改就是几十个人的组归属。校验分支多（部门不存在、选了总监没选省、选了主管只到二级、改自己、改 admin、岗位没配组名…） | 高，需要 mock `IGroupManager` / `IUserManager` / `IConfig` |
-| `ReportLock` | 锁定三态（开放/封存/退回）+ 截止时间判定，纯逻辑 | 低 |
-| `Settings::save()` 的校验 | 组名重复、信审组与岗位组冲突、信审组与成员池冲突… | 低 |
+- `MembershipTest`（17 例）：assign 的每条校验分支 —— 用户不存在、岗位不存在、
+  部门不存在、admin 账号、信审组、改自己的岗位、总监要省、主管要三级部门、
+  跨部门岗位清空部门、换部门退旧组、成员池组不动、顺手进成员池、空组名回退
+- `ReportLockTest`（10 例）：锁定三态（开放/封存/退回）、截止时间判定、
+  manage 权限不受锁定影响、周五 17:00 截止时刻
 
-**已测的三个类怎么写的**：`reports/tests/Unit/BaseTestCase.php` 固定组织配置、跑完还原，**不依赖线上配置**。照这个模式写新的。
+**还没测**：`Settings::save()` 的校验（组名重复、信审组与岗位组冲突等）—— 价值中等，
+等改设置页时再补。
+
+写 Membership 测试的三个坑（详见 §7.5、§7.6、§7.7）：
+
+1. mock 的闭包必须 `use (&$members)` **按引用捕获**。按值捕获的话闭包看到的是
+   「捕获那一刻」的数组快照，后面 `makeUser()` 加进去的用户它看不见，
+   mock 会静默返回空 —— 表现为「测试莫名失败」，很容易查半天。
+2. mock 的 `get()` 要自动建组。真实 Nextcloud 里旧部门组本来就存在，
+   mock 若返回 null，`assign` 就找不到旧组，「退掉旧组」的逻辑看着像没生效。
+3. mock 的 `inGroup()` 要查共享的成员表，不能查组自己的名单 ——
+   测试里的用户是先在成员表里建好的，组对象本身不知道他。
+
+**已测的类怎么写的**：`reports/tests/Unit/BaseTestCase.php` 固定组织配置、跑完还原，
+**不依赖线上配置**。照这个模式写新的。
 
 ---
 
@@ -359,16 +393,29 @@ confirmDialog({
 
 ### 5.4 CRLF 换行
 
-**`css/style.css` 和 `js/app.js` 是 CRLF（Windows 换行）**，PHP 文件是 LF。
+**`css/style.css` 和 `js/app.js` 是 CRLF（Windows 换行）**，PHP 文件是 LF
+（但 `lib/Controller/` 和 `lib/BackgroundJob/` 下的 PHP 是 CRLF，`lib/Service/`、`lib/Db/` 是 LF —— 不统一，改之前先确认）。
 
-用 `edit`/`write` 工具改这两个文件会破坏换行，导致整个文件被 diff 成全变。**用 Python 脚本改**，仓库里有现成的：
+用 `edit`/`write` 工具改 CRLF 文件会破坏换行，导致整个文件被 diff 成全变。**用 Python 脚本改**：
 
 ```python
-# .tools/crlf_edit.py —— 空白容错的精确替换，保留 CRLF
-python3 ../.tools/crlf_edit.py reports/js/app.js ../.tools/你的脚本.py
+# 思路：读成 bytes → 归一化成 LF 做替换 → 写回时按原样恢复 CRLF
+raw = open(path, 'rb').read()
+crlf = raw.count(b'\r\n')
+t = raw.decode('utf-8').replace('\r\n', '\n')
+assert t.count(old) == 1, '匹配不到'      # 一定要断言唯一匹配
+t = t.replace(old, new)
+if crlf:
+    t = t.replace('\n', '\r\n')
+open(path, 'wb').write(t.encode('utf-8'))
 ```
 
-`.tools/` 里还有 `split_controller.py`（拆控制器）、`policy_migrate.py`（权限迁移）、`rm_method.py`（按方法名删方法），可以参考写法。
+> ⚠️ 之前文档里提到的 `.tools/crlf_edit.py` 与 `.tools/` 目录**在仓库里不存在**
+> （那是上一轮用完就删的一次性脚本）。按上面这段自己写一份即可，
+> 关键是「归一化 → 唯一匹配断言 → 按原换行写回」三步。
+
+改完用 `git diff --stat` 确认：正常应该是几十行，
+如果某个文件显示几百行全变，说明换行被破坏了，要还原重做。
 
 ### 5.5 预览壳
 
@@ -389,8 +436,9 @@ NAS_PASS='Sfj921215.' bash scripts/test.sh
 ```
 
 - 测试在**应用目录内**（`reports/tests/`），会一起部署
-- `bootstrap.php` 注册了自己的 autoloader，指向**当前这份代码**，所以测的是「准备部署的那份」，不是线上已部署的
 - 线上 appconfig 的组织配置在测试期间会被改掉再还原（`BaseTestCase`），**别在测试跑的时候让人改配置**
+- `bootstrap.php` 里加了**自检**：加载的类不是测试副本就直接退出并报错。
+  这不是多余的检查 —— 见 §7.8，原来测试一直在测线上部署的那份代码。
 
 ---
 
@@ -470,6 +518,58 @@ done < <(find ...)
 
 `deploy.sh` 的 md5 校验只能证明「文件传上去了」，不能证明「路由能用」。部署完至少打一遍所有接口（见 §0 的验证清单）。
 
+### 7.5 测试的 mock 闭包要按引用捕获
+
+```php
+// 错：按值捕获，闭包看到的是「捕获那一刻」的数组快照
+$gm->method('isAdmin')->willReturnCallback(
+    static fn ($uid): bool => (bool)($members[(string)$uid]['admin'] ?? false)
+);
+// 对
+$gm->method('isAdmin')->willReturnCallback(
+    static function ($uid) use (&$members): bool {
+        return (bool)($members[(string)$uid]['admin'] ?? false);
+    }
+);
+```
+
+按值捕获时，`makeUser()` 之后加进 `$members` 的用户它看不见，mock 静默返回空。
+表现是「测试莫名失败」，查起来很费时间。
+
+### 7.6 mock 的 get() 要自动建组
+
+真实 Nextcloud 里旧部门组本来就存在。mock 的 `get()` 若返回 null，
+`assign` 里 `$obj = $groupManager->get($group)` 就是 null，直接 `continue`，
+旧组永远退不掉 —— 看着像代码 bug，其实是 mock 不像。
+
+### 7.7 mock 的 inGroup() 要查共享的成员表
+
+测试里的用户是先在成员表（`makeUser()`）里建好的，组对象本身不知道他。
+`inGroup()` 若查组自己的 `addUser` 记录，会误判「不在组」。
+
+### 7.8 测试加载的类曾经一直是线上那份（已修）
+
+**现象**：加了 `Membership::flush()`（只在仓库里有、还没部署），
+测试报 `Call to undefined method OCA\MsflReport\Service\Membership::flush()`。
+
+**根因**：Nextcloud 对**已安装 app** 用 classmap 加载类，绕过 `spl_autoload_register`
+的顺序竞争。bootstrap 里把 autoloader prepend 到队首也没用 ——
+classmap 直接 `require` 线上部署的那份 `/var/www/html/custom_apps/reports/lib/`。
+结果测试一直在测**线上代码**，不是准备部署的这份 ——
+「改了没部署的代码」测试照样全绿，其实什么都没测到。
+
+**修法**（`reports/tests/bootstrap.php`）：
+
+1. 在 `require base.php` **之前**显式 `require_once` 测试副本的 `lib/Service/*.php`
+   （这些是纯逻辑类，父类没有 OCP 依赖，可以提前加载）
+2. `require base.php` **之后**再 `require_once` `lib/Db/*.php`
+   （实体继承 `OCP\AppFramework\Db\Entity`，得等 Nextcloud 的类可用）
+3. 加自检：用 `ReflectionClass` 拿到实际加载的文件路径，
+   不是测试副本就 `exit(1)` 并打印两个路径
+
+**教训**：这个坑很隐蔽 —— 现象是「新方法未定义」，容易误判成代码写错或没部署。
+`bootstrap.php` 里的自检就是为这个留的，别删。
+
 ---
 
 ## 8. 部署流程与回滚
@@ -502,6 +602,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 | v1.16.0 | 确认对话框 / 删除撤销 / 搜索 / 排序分页 / 粘贴多行 / 空状态 |
 | v1.17.0 | 周报明细关联项目 / 项目批量导入 |
 | v1.18.0~5 | 拆 ApiController（1431→5 个文件）/ Policy 类 / 33 个单元测试 |
+| v1.19.0 | 阶段推进留痕（StageLogMapper / moveStage note / 时间线区块）+ 补 Membership·ReportLock 单测（62 用例）+ 修测试加载的类不对 |
 
 **原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
 
@@ -509,12 +610,14 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 
 ## 10. 建议的推进顺序
 
-1. **先删掉 WIP 的迁移文件**（`Version11900…`），从干净状态开始做任务 A
-2. **任务 A（阶段留痕）** —— 有迁移、有明确的数据结构，收益最直接
-3. **任务 B（周目标）** —— 零迁移，改 appconfig + 设置页 + 概览
-4. **任务 C（自动带动作）** —— 纯前端，复用已有的「带入」机制
-5. **任务 F（测试补全）** —— 趁 A/B/C 刚改完，把 `Membership::assign` 的测试补上（改权限体系后必须有）
-6. **任务 D / E（UI 补全）** —— 锦上添花，不影响业务跑
+任务 A、F 已完成（见 §3）。接下来：
+
+1. **任务 B（周目标）** —— 零迁移，改 appconfig + 设置页 + 概览
+2. **任务 C（自动带动作）** —— 纯前端，复用已有的「带入」机制
+3. **补 `Settings::save()` 的单测** —— 改设置页（任务 B）之后做
+4. **任务 D / E（UI 补全）** —— 锦上添花，不影响业务跑
+
+> 提醒：改完代码先跑 `scripts/sanity.sh` 和 `scripts/test.sh`，两者都过了再部署。
 
 ---
 
