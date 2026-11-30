@@ -1,0 +1,1041 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\MsflReport\Controller;
+
+use OCA\MsflReport\AppInfo\Application;
+use OCA\MsflReport\Db\Project;
+use OCA\MsflReport\Db\ProjectMapper;
+use OCA\MsflReport\Db\Report;
+use OCA\MsflReport\Db\ReportMapper;
+use OCA\MsflReport\Db\Task;
+use OCA\MsflReport\Db\TaskMapper;
+use OCA\MsflReport\Service\Org;
+use OCA\MsflReport\Service\Role;
+use OCA\MsflReport\Service\Settings;
+use OCA\MsflReport\Service\Week;
+use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\JSONResponse;
+use OCP\IGroupManager;
+use OCP\IRequest;
+use OCP\IUserManager;
+use OCP\IUserSession;
+
+class ApiController extends Controller {
+
+	/** @var array|null 当前登录人的角色上下文，单次请求内缓存 */
+	private ?array $meCache = null;
+
+	public function __construct(
+		string $appName,
+		IRequest $request,
+		private IUserSession $userSession,
+		private IGroupManager $groupManager,
+		private IUserManager $userManager,
+		private ReportMapper $reportMapper,
+		private ProjectMapper $projectMapper,
+		private TaskMapper $taskMapper,
+	) {
+		parent::__construct($appName, $request);
+	}
+
+	private function uid(): string {
+		return $this->userSession->getUser()?->getUID() ?? '';
+	}
+
+	private function isStaff(): bool {
+		$uid = $this->uid();
+		if ($uid === '') {
+			return false;
+		}
+		if ($this->groupManager->isAdmin($uid)) {
+			return true;
+		}
+		return $this->inAnyGroup($uid, Settings::staffGroups());
+	}
+
+	/**
+	 * @param string[] $names
+	 */
+	private function inAnyGroup(string $uid, array $names): bool {
+		$user = $this->userManager->get($uid);
+		if ($user === null) {
+			return false;
+		}
+		$mine = array_map([Settings::class, 'norm'], $this->groupManager->getUserGroupIds($user));
+		foreach ($names as $name) {
+			if (in_array(Settings::norm($name), $mine, true)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * 当前登录人的角色上下文：角色、部门、数据范围、权限位。
+	 */
+	private function me(): array {
+		if ($this->meCache !== null) {
+			return $this->meCache;
+		}
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			$this->meCache = [
+				'id' => Role::NONE, 'name' => '未登录', 'level' => 0, 'scope' => 'none',
+				'duty' => '', 'dept3' => '', 'dept2' => '', 'scopeLabel' => '无',
+				'label' => '未登录', 'uid' => '', 'displayName' => '', 'deptLabel' => '',
+				'hint' => '未登录', 'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'review' => false],
+			];
+			return $this->meCache;
+		}
+		$groups = $this->groupManager->getUserGroupIds($user);
+		if ($this->groupManager->isAdmin($user->getUID()) && !in_array('总经理', $groups, true)) {
+			$groups[] = '总经理';
+		}
+		$role = Role::context($groups);
+		$role['uid'] = $user->getUID();
+		$role['displayName'] = $user->getDisplayName();
+		$role['hint'] = Role::scopeHint($role);
+		$this->meCache = $role;
+		return $this->meCache;
+	}
+
+	/**
+	 * 某个成员是否在当前登录人的可见范围内。
+	 */
+	private function canSeeMember(array $me, array $m): bool {
+		return match ($me['scope']) {
+			'root' => true,
+			'dept2' => ($m['dept2'] ?? '') !== '' && $m['dept2'] === $me['dept2'],
+			'dept3' => ($m['dept3'] ?? '') !== '' && $m['dept3'] === $me['dept3'],
+			'self' => ($m['uid'] ?? '') === $me['uid'],
+			default => false,
+		};
+	}
+
+	private function denied(): JSONResponse {
+		return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+	}
+
+	private function nameOf(string $uid): string {
+		$user = $this->userManager->get($uid);
+		return $user?->getDisplayName() ?? $uid;
+	}
+
+	/**
+	 * @return array<int, array{uid: string, name: string, dept3: string, dept2: string, deptName: string, roleId: string, roleName: string, roleLevel: int, roleLabel: string, scope: string}>
+	 */
+	private function staffMembers(): array {
+		$out = [];
+		$seen = [];
+		foreach (Settings::staffGroups() as $groupName) {
+			$group = $this->groupManager->get($groupName);
+			if ($group === null) {
+				continue;
+			}
+			foreach ($group->getUsers() as $user) {
+				$uid = $user->getUID();
+				if (isset($seen[$uid])) {
+					continue;
+				}
+				$seen[$uid] = true;
+				$groups = $this->groupManager->getUserGroupIds($user);
+				$role = Role::context($groups);
+				$out[] = [
+					'uid' => $uid,
+					'name' => $user->getDisplayName(),
+					'dept3' => $role['dept3'],
+					'dept2' => $role['dept2'],
+					'deptName' => $role['deptLabel'],
+					'roleId' => $role['id'],
+					'roleName' => $role['name'],
+					'roleLevel' => $role['level'],
+					'roleLabel' => $role['label'],
+					'scope' => $role['scope'],
+				];
+			}
+		}
+		usort($out, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
+		return $out;
+	}
+
+	private function progress(int $total, int $done): int {
+		return $total === 0 ? 0 : (int)round($done * 100 / $total);
+	}
+
+	private function projectPayload(Project $p, array $stats): array {
+		$st = $stats[(int)$p->getId()] ?? ['total' => 0, 'done' => 0];
+		return $p->toApi() + [
+			'ownerName' => $this->nameOf($p->getOwnerId()),
+			'taskTotal' => $st['total'],
+			'taskDone' => $st['done'],
+			'progress' => $this->progress($st['total'], $st['done']),
+		];
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function dashboard(): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$me = $this->me();
+		$uid = $this->uid();
+		$week = Week::current();
+		$report = $this->reportMapper->findByUserAndWeek($uid, $week);
+
+		$allMembers = $this->staffMembers();
+		$memberByUid = [];
+		foreach ($allMembers as $m) {
+			$memberByUid[$m['uid']] = $m;
+		}
+		$members = array_values(array_filter($allMembers, fn (array $m): bool => $this->canSeeMember($me, $m)));
+		$weekReports = array_values(array_filter(
+			$this->reportMapper->findByWeek($week),
+			function (Report $r) use ($me, $memberByUid): bool {
+				if ($me['scope'] === 'root' || $r->getUserId() === $me['uid']) {
+					return true;
+				}
+				$m = $memberByUid[$r->getUserId()] ?? null;
+				return $m !== null && $this->canSeeMember($me, $m);
+			}
+		));
+		$submitted = [];
+		foreach ($weekReports as $r) {
+			$submitted[] = $r->getUserId();
+		}
+		$total = count($members);
+		$done = 0;
+		foreach ($members as $m) {
+			if (in_array($m['uid'], $submitted, true)) {
+				$done++;
+			}
+		}
+
+		$stats = $this->taskMapper->statsGrouped();
+		$projects = [];
+		foreach ($this->projectMapper->findAllOrdered() as $p) {
+			$payload = $this->projectPayload($p, $stats);
+			if (Role::canViewProject($me, $payload)) {
+				$projects[] = $payload;
+			}
+		}
+
+		$myTasks = [];
+		$doneThisWeek = [];
+		$projectNames = [];
+		foreach ($projects as $p) {
+			$projectNames[$p['id']] = $p['name'];
+		}
+		foreach ($this->taskMapper->findOpenByAssignee($uid) as $t) {
+			$myTasks[] = $t->toApi() + ['projectName' => $projectNames[$t->getProjectId()] ?? ''];
+		}
+		[$weekStart, $weekEnd] = Week::range($week);
+		foreach ($this->taskMapper->findDoneBetween($uid, $weekStart->getTimestamp(), $weekEnd->getTimestamp()) as $t) {
+			$doneThisWeek[] = $t->toApi() + ['projectName' => $projectNames[$t->getProjectId()] ?? ''];
+		}
+
+		$team = [
+			'total' => $total,
+			'submitted' => $done,
+			'pending' => array_values(array_filter(
+				$members,
+				static fn (array $m): bool => !in_array($m['uid'], $submitted, true)
+			)),
+		];
+		if (empty($me['can']['team'])) {
+			// 没有管理幅度的人只看自己的提交状态，看不到名单
+			$team['pending'] = [];
+		}
+
+		return new JSONResponse([
+			'week' => $this->weekPayloadEnd($week),
+			'myReport' => $report?->toApi(),
+			'team' => $team,
+			'weekStats' => $this->weekStatsOf($weekReports),
+			'portfolio' => $this->portfolio($projects),
+			'depts' => $this->deptBoard($projects, $members, $weekReports),
+			'myTasks' => $myTasks,
+			'doneThisWeek' => $doneThisWeek,
+			'projects' => $projects,
+			'isManager' => !empty($me['can']['team']),
+			'myDept' => $this->myDept(),
+			'me' => $me,
+			'roleCounts' => $this->roleCounts($members),
+		]);
+	}
+
+	/**
+	 * 团队角色构成（按角色 id 计数）。
+	 *
+	 * @param array<int, array> $members
+	 * @return array<string, int>
+	 */
+	private function roleCounts(array $members): array {
+		$out = [];
+		foreach ($members as $m) {
+			$id = (string)($m['roleId'] ?? '');
+			if ($id === '') {
+				continue;
+			}
+			$out[$id] = ($out[$id] ?? 0) + 1;
+		}
+		return $out;
+	}
+
+	/**
+	 * 当前登录人所属部门。
+	 *
+	 * @return array{dept3: string, dept2: string, label: string}
+	 */
+	private function myDept(): array {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return ['dept3' => '', 'dept2' => '', 'label' => Org::unassigned()];
+		}
+		return Org::fromGroups($this->groupManager->getUserGroupIds($user));
+	}
+
+	/**
+	 * 部门看板：按二级部门汇总项目组合、本周业绩与汇报提交。
+	 *
+	 * @param array<int, array> $projects
+	 * @param array<int, array> $members
+	 * @param array<int, \OCA\MsflReport\Db\Report> $weekReports
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function deptBoard(array $projects, array $members, array $weekReports): array {
+		$rows = [];
+		$blank = static fn (string $id, string $name, int $level, string $parent): array => [
+			'id' => $id,
+			'name' => $name,
+			'level' => $level,
+			'parent' => $parent,
+			'members' => 0,
+			'submitted' => 0,
+			'projectCount' => 0,
+			'reserveCount' => 0,
+			'reserveAmount' => 0,
+			'pipelineCount' => 0,
+			'pipelineAmount' => 0,
+			'activeCount' => 0,
+			'activeAmount' => 0,
+			'weekInvest' => 0,
+			'weekLease' => 0,
+		];
+
+		foreach (Org::tree() as $l2) {
+			$rows[$l2['id']] = $blank($l2['id'], $l2['name'], 2, '');
+			foreach ($l2['children'] as $l3) {
+				$rows[$l3['id']] = $blank($l3['id'], $l3['name'], 3, $l2['id']);
+			}
+		}
+		$rows[''] = $blank('', Org::unassigned(), 2, '');
+
+		$userDept = [];
+		foreach ($members as $m) {
+			$key = $m['dept2'] !== '' ? $m['dept2'] : '';
+			$userDept[$m['uid']] = $key;
+			$rows[$key]['members']++;
+			$leaf = (string)($m['dept3'] ?? '');
+			if ($leaf !== '' && isset($rows[$leaf])) {
+				$rows[$leaf]['members']++;
+			}
+		}
+		$memberLeaf = [];
+		foreach ($members as $m) {
+			$memberLeaf[$m['uid']] = (string)($m['dept3'] ?? '');
+		}
+		foreach ($weekReports as $r) {
+			$key = $userDept[$r->getUserId()] ?? '';
+			if (!isset($rows[$key])) {
+				continue;
+			}
+			$rows[$key]['submitted']++;
+			$rows[$key]['weekInvest'] += $r->getInvestAmount();
+			$rows[$key]['weekLease'] += $r->getLeaseCount();
+			$leaf = $memberLeaf[$r->getUserId()] ?? '';
+			if ($leaf !== '' && isset($rows[$leaf])) {
+				$rows[$leaf]['submitted']++;
+				$rows[$leaf]['weekInvest'] += $r->getInvestAmount();
+				$rows[$leaf]['weekLease'] += $r->getLeaseCount();
+			}
+		}
+
+		foreach ($projects as $p) {
+			$leafId = (string)($p['deptId'] ?? '');
+			$key = Org::level2Of($leafId);
+			if ($key === '') {
+				$key = '';
+			}
+			if (($p['status'] ?? '') === 'done') {
+				continue;
+			}
+			$stage = (string)($p['stage'] ?? 'reserve');
+			$amount = (int)($p['amount'] ?? 0);
+			$targets = [$key];
+			if ($leafId !== '' && isset($rows[$leafId])) {
+				$targets[] = $leafId;
+			}
+			foreach ($targets as $k) {
+				if (!isset($rows[$k])) {
+					continue;
+				}
+				$rows[$k]['projectCount']++;
+				if ($stage === 'reserve') {
+					$rows[$k]['reserveCount']++;
+					$rows[$k]['reserveAmount'] += $amount;
+				} elseif ($stage === 'post') {
+					$rows[$k]['activeCount']++;
+					$rows[$k]['activeAmount'] += $amount;
+				} else {
+					$rows[$k]['pipelineCount']++;
+					$rows[$k]['pipelineAmount'] += $amount;
+				}
+			}
+		}
+
+		return array_values($rows);
+	}
+
+	/**
+	 * 团队本周业绩汇总：由各成员自己填的数字相加。
+	 *
+	 * @param array<int, \OCA\MsflReport\Db\Report> $reports
+	 * @return array{invest: int, lease: int, approve: int, visit: int, nextLease: int, nextLeaseAmount: int, reporters: int}
+	 */
+	private function weekStatsOf(array $reports): array {
+		$out = [
+			'invest' => 0, 'lease' => 0, 'approve' => 0, 'visit' => 0,
+			'nextLease' => 0, 'nextLeaseAmount' => 0, 'reporters' => 0,
+		];
+		foreach ($reports as $r) {
+			$out['invest'] += $r->getInvestAmount();
+			$out['lease'] += $r->getLeaseCount();
+			$out['approve'] += $r->getApproveCount();
+			$out['visit'] += $r->getVisitCount();
+			$out['nextLease'] += $r->getNextLeaseCount();
+			$out['nextLeaseAmount'] += $r->getNextLeaseAmount();
+			$out['reporters']++;
+		}
+		return $out;
+	}
+
+	/**
+	 * 项目组合口径：储备（未立项）、推进中（立项到签约）、在管（已起租）。
+	 *
+	 * @param array<int, array> $projects
+	 */
+	private function portfolio(array $projects): array {
+		$out = [
+			'reserveAmount' => 0, 'reserveCount' => 0,
+			'pipelineAmount' => 0, 'pipelineCount' => 0,
+			'activeAmount' => 0, 'activeCount' => 0,
+			'byStage' => [],
+		];
+		foreach ($projects as $p) {
+			$stage = (string)($p['stage'] ?? 'reserve');
+			$amount = (int)($p['amount'] ?? 0);
+			$closed = ($p['status'] ?? '') === 'done';
+			if (!isset($out['byStage'][$stage])) {
+				$out['byStage'][$stage] = ['count' => 0, 'amount' => 0];
+			}
+			$out['byStage'][$stage]['count']++;
+			$out['byStage'][$stage]['amount'] += $amount;
+			if ($closed) {
+				continue;
+			}
+			if ($stage === 'reserve') {
+				$out['reserveAmount'] += $amount;
+				$out['reserveCount']++;
+			} elseif ($stage === 'post') {
+				$out['activeAmount'] += $amount;
+				$out['activeCount']++;
+			} else {
+				$out['pipelineAmount'] += $amount;
+				$out['pipelineCount']++;
+			}
+		}
+		return $out;
+	}
+
+	private function weekPayloadEnd(string $week): array {
+		return ['key' => $week, 'label' => Week::label($week)];
+	}
+
+	#[NoAdminRequired]
+	public function saveReport(
+		string $weekKey = '',
+		string $doneText = '',
+		string $planText = '',
+		string $riskText = '',
+		string $needText = '',
+		string $mood = '正常',
+		int $investAmount = 0,
+		int $leaseCount = 0,
+		int $approveCount = 0,
+		int $visitCount = 0,
+		string $visitText = '',
+		string $leaseText = '',
+		int $nextLeaseCount = 0,
+		int $nextLeaseAmount = 0,
+		string $nextLeaseText = '',
+	): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$weekKey = $weekKey !== '' ? $weekKey : Week::current();
+		if (!Week::isValid($weekKey)) {
+			return new JSONResponse(['error' => 'bad-week'], Http::STATUS_BAD_REQUEST);
+		}
+		if ($weekKey > Week::current()) {
+			return new JSONResponse(['error' => 'future-week'], Http::STATUS_BAD_REQUEST);
+		}
+		$allowedMoods = ['顺利', '正常', '有风险', '受阻'];
+		if (!in_array($mood, $allowedMoods, true)) {
+			$mood = '正常';
+		}
+
+		$uid = $this->uid();
+		$now = time();
+		$report = $this->reportMapper->findByUserAndWeek($uid, $weekKey);
+		if ($report === null) {
+			$report = new Report();
+			$report->setUserId($uid);
+			$report->setWeekKey($weekKey);
+			$report->setCreatedAt($now);
+		}
+		$report->setDoneText($doneText);
+		$report->setPlanText($planText);
+		$report->setRiskText($riskText);
+		$report->setNeedText($needText);
+		$report->setMood($mood);
+		$report->setInvestAmount(max(0, min(10000000, $investAmount)));
+		$report->setLeaseCount(max(0, min(999, $leaseCount)));
+		$report->setApproveCount(max(0, min(999, $approveCount)));
+		$report->setVisitCount(max(0, min(999, $visitCount)));
+		$report->setVisitText($visitText);
+		$report->setLeaseText($leaseText);
+		$report->setNextLeaseCount(max(0, min(999, $nextLeaseCount)));
+		$report->setNextLeaseAmount(max(0, min(10000000, $nextLeaseAmount)));
+		$report->setNextLeaseText($nextLeaseText);
+		$report->setUpdatedAt($now);
+
+		$saved = $report->getId() === null
+			? $this->reportMapper->insert($report)
+			: $this->reportMapper->update($report);
+
+		return new JSONResponse(['ok' => true, 'report' => $saved->toApi()]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function myReports(int $limit = 12): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$limit = max(1, min(60, $limit));
+		$out = [];
+		foreach ($this->reportMapper->findByUser($this->uid(), $limit) as $r) {
+			$out[] = $r->toApi() + ['label' => Week::label($r->getWeekKey())];
+		}
+		return new JSONResponse(['reports' => $out, 'current' => Week::current()]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function teamWeek(string $weekKey = ''): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$me = $this->me();
+		if (empty($me['can']['team'])) {
+			return $this->denied();
+		}
+		$weekKey = $weekKey !== '' && Week::isValid($weekKey) ? $weekKey : Week::current();
+		$byUser = [];
+		foreach ($this->reportMapper->findByWeek($weekKey) as $r) {
+			$byUser[$r->getUserId()] = $r->toApi();
+		}
+		$members = array_values(array_filter($this->staffMembers(), fn (array $m): bool => $this->canSeeMember($me, $m)));
+		$rows = [];
+		$done = 0;
+		foreach ($members as $m) {
+			$has = isset($byUser[$m['uid']]);
+			if ($has) {
+				$done++;
+			}
+			$rows[] = [
+				'uid' => $m['uid'],
+				'name' => $m['name'],
+				'dept3' => $m['dept3'],
+				'dept2' => $m['dept2'],
+				'deptName' => $m['deptName'],
+				'roleId' => $m['roleId'],
+				'roleName' => $m['roleName'],
+				'roleLevel' => $m['roleLevel'],
+				'submitted' => $has,
+				'report' => $byUser[$m['uid']] ?? null,
+			];
+		}
+		return new JSONResponse([
+			'week' => $this->weekPayloadEnd($weekKey),
+			'rows' => $rows,
+			'total' => count($members),
+			'submitted' => $done,
+			'scope' => $me['scope'],
+			'scopeLabel' => $me['scopeLabel'],
+		]);
+	}
+
+	#[NoAdminRequired]
+	public function saveProject(
+		int $id = 0,
+		string $name = '',
+		string $description = '',
+		string $status = 'active',
+		string $startDate = '',
+		string $dueDate = '',
+		string $clientName = '',
+		string $bizType = 'direct',
+		string $assetDesc = '',
+		int $amount = 0,
+		int $termMonths = 0,
+		float $rate = 0.0,
+		string $stage = 'reserve',
+		string $nextAction = '',
+		string $nextDate = '',
+		string $deptId = '',
+	): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$me = $this->me();
+		$name = trim($name);
+		if ($name === '') {
+			return new JSONResponse(['error' => 'name-required'], Http::STATUS_BAD_REQUEST);
+		}
+		$allowedStatus = ['planning', 'active', 'paused', 'done'];
+		if (!in_array($status, $allowedStatus, true)) {
+			$status = 'active';
+		}
+		$allowedBiz = ['direct', 'saleback', 'operating', 'sublease'];
+		if (!in_array($bizType, $allowedBiz, true)) {
+			$bizType = 'direct';
+		}
+		$allowedStage = ['reserve', 'initiate', 'dd', 'risk', 'approve', 'sign', 'fund', 'post'];
+		if (!in_array($stage, $allowedStage, true)) {
+			$stage = 'reserve';
+		}
+		$deptId = trim($deptId);
+		if ($deptId !== '' && !Org::isValidLeaf($deptId)) {
+			$deptId = '';
+		}
+		// 区域总监 / 业务主管只能在管辖部门内建项目
+		if (in_array($me['scope'], ['dept2', 'dept3'], true) && !Role::inScope($me, $deptId)) {
+			return new JSONResponse(['error' => 'dept-required'], Http::STATUS_BAD_REQUEST);
+		}
+		// 客户经理的部门不能填到别处
+		if ($me['scope'] === 'self' && $deptId !== '' && !Role::inScope($me, $deptId)) {
+			$deptId = (string)$me['dept3'];
+		}
+		$now = time();
+
+		if ($id > 0) {
+			$project = $this->projectMapper->findById($id);
+			if ($project === null) {
+				return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+			}
+			if (!Role::canEditProject($me, $project->toApi())) {
+				return $this->denied();
+			}
+		} else {
+			if (empty($me['can']['create'])) {
+				return $this->denied();
+			}
+			$project = new Project();
+			$project->setOwnerId($this->uid());
+			$project->setCreatedAt($now);
+			if ($deptId === '') {
+				// 新建时没选部门，默认归到建项目的人所在的三级部门
+				$deptId = (string)$me['dept3'];
+			}
+		}
+
+		$project->setName($name);
+		$project->setDescription($description);
+		$project->setStatus($status);
+		$project->setStartDate($startDate !== '' ? $startDate : null);
+		$project->setDueDate($dueDate !== '' ? $dueDate : null);
+		$project->setClientName($clientName !== '' ? trim($clientName) : null);
+		$project->setBizType($bizType);
+		$project->setAssetDesc($assetDesc !== '' ? trim($assetDesc) : null);
+		$project->setAmount(max(0, min(100000000, $amount)));
+		$project->setTermMonths(max(0, min(600, $termMonths)));
+		$project->setRate(number_format(max(0.0, min(100.0, $rate)), 2, '.', ''));
+		$project->setStage($stage);
+		$project->setNextAction($nextAction !== '' ? trim($nextAction) : null);
+		$project->setNextDate($nextDate !== '' ? $nextDate : null);
+		$project->setDeptId($deptId);
+		$project->setUpdatedAt($now);
+
+		$saved = $project->getId() === null
+			? $this->projectMapper->insert($project)
+			: $this->projectMapper->update($project);
+
+		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
+	}
+
+	#[NoAdminRequired]
+	public function deleteProject(int $id): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$project = $this->projectMapper->findById($id);
+		if ($project === null) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		if (!Role::canDeleteProject($this->me(), $project->toApi())) {
+			return $this->denied();
+		}
+		$this->taskMapper->deleteByProject($id);
+		$this->projectMapper->delete($project);
+		return new JSONResponse(['ok' => true]);
+	}
+
+	#[NoAdminRequired]
+	public function moveStage(int $id, string $stage = 'reserve'): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$allowed = ['reserve', 'initiate', 'dd', 'risk', 'approve', 'sign', 'fund', 'post'];
+		if (!in_array($stage, $allowed, true)) {
+			return new JSONResponse(['error' => 'bad-stage'], Http::STATUS_BAD_REQUEST);
+		}
+		$project = $this->projectMapper->findById($id);
+		if ($project === null) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		if (!Role::canEditProject($this->me(), $project->toApi())) {
+			return $this->denied();
+		}
+		$project->setStage($stage);
+		$project->setUpdatedAt(time());
+		return new JSONResponse(['ok' => true, 'project' => $this->projectMapper->update($project)->toApi()]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function projectDetail(int $id): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$me = $this->me();
+		$project = $this->projectMapper->findById($id);
+		if ($project === null) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		$base = $project->toApi();
+		if (!Role::canViewProject($me, $base)) {
+			return $this->denied();
+		}
+		$tasks = [];
+		$stats = ['total' => 0, 'done' => 0];
+		foreach ($this->taskMapper->findByProject($id) as $t) {
+			/** @var Task $t */
+			$tasks[] = $t->toApi() + ['assigneeName' => $t->getAssigneeId() ? $this->nameOf($t->getAssigneeId()) : ''];
+			$stats['total']++;
+			if ($t->getStatus() === 'done') {
+				$stats['done']++;
+			}
+		}
+		return new JSONResponse([
+			'project' => $base + [
+				'ownerName' => $this->nameOf($project->getOwnerId()),
+				'progress' => $this->progress($stats['total'], $stats['done']),
+				'taskTotal' => $stats['total'],
+				'taskDone' => $stats['done'],
+				'reviewerName' => $project->getReviewerId() ? $this->nameOf($project->getReviewerId()) : '',
+			],
+			'tasks' => $tasks,
+			'members' => $this->assignableMembers(),
+			'canEdit' => Role::canEditProject($me, $base),
+			'canDelete' => Role::canDeleteProject($me, $base),
+			'canReview' => !empty($me['can']['review']),
+			'me' => $me,
+		]);
+	}
+
+	/**
+	 * 可指派任务的人：按管理幅度收敛，客户经理至少能看到本部门同事。
+	 *
+	 * @return array<int, array>
+	 */
+	private function assignableMembers(): array {
+		$me = $this->me();
+		$all = $this->staffMembers();
+		$scope = $me['scope'];
+		if ($scope === 'root' || $scope === 'credit') {
+			return $all;
+		}
+		if ($scope === 'dept2') {
+			return array_values(array_filter($all, static fn (array $m): bool => $m['dept2'] !== '' && $m['dept2'] === $me['dept2']));
+		}
+		if ($me['dept3'] !== '') {
+			return array_values(array_filter($all, static fn (array $m): bool => $m['dept3'] === $me['dept3']));
+		}
+		return array_values(array_filter($all, static fn (array $m): bool => $m['uid'] === $me['uid']));
+	}
+
+	#[NoAdminRequired]
+	public function saveTask(
+		int $id = 0,
+		int $projectId = 0,
+		string $title = '',
+		string $description = '',
+		string $assigneeId = '',
+		string $status = 'todo',
+		int $priority = 0,
+		string $dueDate = '',
+	): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$title = trim($title);
+		if ($title === '') {
+			return new JSONResponse(['error' => 'title-required'], Http::STATUS_BAD_REQUEST);
+		}
+		$allowedStatus = ['todo', 'doing', 'done'];
+		if (!in_array($status, $allowedStatus, true)) {
+			$status = 'todo';
+		}
+		$now = time();
+
+		if ($id > 0) {
+			$task = $this->taskMapper->findById($id);
+			if ($task === null) {
+				return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+			}
+			$projectId = (int)$task->getProjectId();
+		} else {
+			if ($projectId <= 0) {
+				return new JSONResponse(['error' => 'project-required'], Http::STATUS_BAD_REQUEST);
+			}
+			$task = new Task();
+			$task->setProjectId($projectId);
+			$task->setCreatedAt($now);
+		}
+
+		$project = $this->projectMapper->findById($projectId);
+		if ($project === null) {
+			return new JSONResponse(['error' => 'project-not-found'], Http::STATUS_NOT_FOUND);
+		}
+		$canEdit = Role::canEditProject($this->me(), $project->toApi());
+		if (!$canEdit && $task->getAssigneeId() !== $this->uid()) {
+			return $this->denied();
+		}
+
+		$task->setTitle($title);
+		$task->setDescription($description);
+		$task->setAssigneeId($assigneeId !== '' ? $assigneeId : null);
+		$task->setStatus($status);
+		$task->setPriority(max(0, min(2, $priority)));
+		$task->setDueDate($dueDate !== '' ? $dueDate : null);
+		$task->setUpdatedAt($now);
+
+		$saved = $task->getId() === null
+			? $this->taskMapper->insert($task)
+			: $this->taskMapper->update($task);
+
+		return new JSONResponse(['ok' => true, 'task' => $saved->toApi()]);
+	}
+
+	#[NoAdminRequired]
+	public function moveTask(int $id, string $status = 'todo'): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$allowedStatus = ['todo', 'doing', 'done'];
+		if (!in_array($status, $allowedStatus, true)) {
+			return new JSONResponse(['error' => 'bad-status'], Http::STATUS_BAD_REQUEST);
+		}
+		$task = $this->taskMapper->findById($id);
+		if ($task === null) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		$project = $this->projectMapper->findById((int)$task->getProjectId());
+		$canEdit = $project !== null && Role::canEditProject($this->me(), $project->toApi());
+		if (!$canEdit && $task->getAssigneeId() !== $this->uid()) {
+			return $this->denied();
+		}
+		$task->setStatus($status);
+		$task->setUpdatedAt(time());
+		return new JSONResponse(['ok' => true, 'task' => $this->taskMapper->update($task)->toApi()]);
+	}
+
+	#[NoAdminRequired]
+	public function deleteTask(int $id): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$task = $this->taskMapper->findById($id);
+		if ($task === null) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		$project = $this->projectMapper->findById((int)$task->getProjectId());
+		if ($project === null || !Role::canEditProject($this->me(), $project->toApi())) {
+			return $this->denied();
+		}
+		$this->taskMapper->delete($task);
+		return new JSONResponse(['ok' => true]);
+	}
+
+	/**
+	 * 信审结论：通过 / 有条件通过 / 否决 / 审查中，可附意见。
+	 */
+	#[NoAdminRequired]
+	public function saveReview(int $id, string $status = '', string $note = ''): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$me = $this->me();
+		if (empty($me['can']['review'])) {
+			return $this->denied();
+		}
+		$project = $this->projectMapper->findById($id);
+		if ($project === null) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		if (!Role::canViewProject($me, $project->toApi())) {
+			return $this->denied();
+		}
+		$allowed = ['', 'doing', 'pass', 'cond', 'reject'];
+		if (!in_array($status, $allowed, true)) {
+			return new JSONResponse(['error' => 'bad-status'], Http::STATUS_BAD_REQUEST);
+		}
+		if ($status !== '' && $project->getStage() === 'reserve') {
+			return new JSONResponse(['error' => 'stage-not-ready'], Http::STATUS_BAD_REQUEST);
+		}
+		$note = trim($note);
+		$now = time();
+		$project->setReviewStatus($status);
+		$project->setReviewNote($note !== '' ? $note : null);
+		$project->setReviewerId($status !== '' ? $this->uid() : null);
+		$project->setReviewedAt($status !== '' ? $now : 0);
+		$project->setUpdatedAt($now);
+		$saved = $this->projectMapper->update($project);
+		return new JSONResponse([
+			'ok' => true,
+			'project' => $saved->toApi() + [
+				'reviewerName' => $saved->getReviewerId() ? $this->nameOf($saved->getReviewerId()) : '',
+			],
+		]);
+	}
+
+	/**
+	 * 组织架构：一级本部、四个省（含三级部门）、信审团队、未配置人员。
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function orgChart(): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$members = $this->staffMembers();
+		$hq = [];
+		$depts = [];
+		foreach (Org::tree() as $l2) {
+			$children = [];
+			foreach ($l2['children'] as $l3) {
+				$children[$l3['id']] = ['id' => $l3['id'], 'name' => $l3['name'], 'supervisors' => [], 'members' => []];
+			}
+			$depts[$l2['id']] = [
+				'id' => $l2['id'],
+				'name' => $l2['name'],
+				'directors' => [],
+				'members' => [],
+				'children' => $children,
+			];
+		}
+		$credit = ['lead' => [], 'managers' => []];
+		$unassigned = [];
+
+		foreach ($members as $m) {
+			$row = [
+				'uid' => $m['uid'],
+				'name' => $m['name'],
+				'roleName' => $m['roleName'],
+				'roleLabel' => $m['roleLabel'],
+				'deptName' => $m['deptName'],
+			];
+			switch ($m['roleId']) {
+				case 'gm':
+				case 'gm_assist':
+				case 'ops':
+				case 'channel':
+					$hq[] = $row;
+					break;
+				case 'director':
+					if ($m['dept2'] !== '' && isset($depts[$m['dept2']])) {
+						$depts[$m['dept2']]['directors'][] = $row;
+					} else {
+						$unassigned[] = $row;
+					}
+					break;
+				case 'supervisor':
+					if ($m['dept2'] !== '' && isset($depts[$m['dept2']]['children'][$m['dept3']])) {
+						$depts[$m['dept2']]['children'][$m['dept3']]['supervisors'][] = $row;
+					} else {
+						$unassigned[] = $row;
+					}
+					break;
+				case 'credit_lead':
+					$credit['lead'][] = $row;
+					break;
+				case 'credit_mgr':
+					$credit['managers'][] = $row;
+					break;
+				case 'am':
+					if ($m['dept2'] !== '' && isset($depts[$m['dept2']]['children'][$m['dept3']])) {
+						$depts[$m['dept2']]['children'][$m['dept3']]['members'][] = $row;
+					} elseif ($m['dept2'] !== '' && isset($depts[$m['dept2']])) {
+						$depts[$m['dept2']]['members'][] = $row;
+					} else {
+						$unassigned[] = $row;
+					}
+					break;
+				default:
+					$unassigned[] = $row;
+			}
+		}
+
+		$list = [];
+		foreach ($depts as $dept) {
+			$dept['children'] = array_values($dept['children']);
+			$list[] = $dept;
+		}
+
+		return new JSONResponse([
+			'root' => Org::root(),
+			'hq' => $hq,
+			'depts' => $list,
+			'credit' => $credit,
+			'unassigned' => $unassigned,
+			'total' => count($members),
+			'roles' => $this->roleCounts($members),
+		]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function members(): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		return new JSONResponse(['members' => $this->staffMembers()]);
+	}
+}

@@ -1,0 +1,3150 @@
+/* 周报与项目 · 前端（金融租赁版） */
+(function () {
+	'use strict';
+
+	var root = document.getElementById('mrf');
+	if (!root) {
+		return;
+	}
+
+	var view = document.getElementById('mrf-view');
+	if (!view) {
+		return;
+	}
+
+	var state = {
+		page: root.dataset.page || 'dashboard',
+		projectId: root.dataset.projectId || '',
+		manager: root.dataset.manager === '1',
+		uid: root.dataset.uid || '',
+		projectFormOpen: false,
+		taskFormOpen: false,
+		deptFilter: 'all',
+		dept3Filter: ''
+	};
+
+	/* ---------- 组织架构 ---------- */
+
+	var ORG = {};
+	try {
+		ORG = JSON.parse(root.dataset.org || '{}') || {};
+	} catch (e) {
+		ORG = {};
+	}
+
+	var ORG_ROOT = ORG.root || '华中业务部';
+	var LEAVES = ORG.leaves || {};
+	var DEPT2 = ORG.tree || [];
+	var MY_DEPT3 = root.dataset.myDept || '';
+	var MY_DEPT2 = root.dataset.myDept2 || '';
+	var MY_DEPT_LABEL = root.dataset.myDeptLabel || '';
+
+	function leafNameOf(id) {
+		return LEAVES[id] ? LEAVES[id].name : '';
+	}
+
+	function dept2OfLeaf(id) {
+		return LEAVES[id] ? LEAVES[id].dept2 : '';
+	}
+
+	function deptLabelOf(id) {
+		return LEAVES[id] ? LEAVES[id].name : '未分配';
+	}
+
+	function dept2Name(id) {
+		for (var i = 0; i < DEPT2.length; i++) {
+			if (DEPT2[i].id === id) {
+				return DEPT2[i].name;
+			}
+		}
+		return '';
+	}
+
+	function myDeptPath() {
+		if (!MY_DEPT2) {
+			return '';
+		}
+		return ORG_ROOT + ' / ' + dept2Name(MY_DEPT2) + (MY_DEPT3 ? ' / ' + leafNameOf(MY_DEPT3) : '');
+	}
+
+	/* ---------- 我的岗位与权限 ---------- */
+
+	var ME = {};
+	try {
+		ME = JSON.parse(root.dataset.role || '{}') || {};
+	} catch (e) {
+		ME = {};
+	}
+	ME.can = ME.can || {};
+
+	var SCOPE = ME.scope || 'self';
+	var CAN = {
+		team: !!ME.can.team,
+		create: !!ME.can.create,
+		edit: ME.can.edit || 'none',
+		del: !!ME.can.delete,
+		review: !!ME.can.review
+	};
+	var ROLES = [];
+	try {
+		ROLES = JSON.parse(root.dataset.roles || '[]') || [];
+	} catch (e) {
+		ROLES = [];
+	}
+	var GROUP_PLAN = [];
+	try {
+		GROUP_PLAN = JSON.parse(root.dataset.groupPlan || '[]') || [];
+	} catch (e) {
+		GROUP_PLAN = [];
+	}
+
+	// 管理幅度由角色决定，不再看 managers 组
+	state.manager = CAN.team;
+
+	var SCOPE_WORD = { root: '全辖', dept2: '本省', dept3: '本部门', self: '我', credit: '全辖', none: '无' };
+
+	function scopeWord() {
+		return SCOPE_WORD[SCOPE] || '';
+	}
+
+	function roleName(id) {
+		for (var i = 0; i < ROLES.length; i++) {
+			if (ROLES[i].id === id) {
+				return ROLES[i].name;
+			}
+		}
+		return '';
+	}
+
+	function roleLevelName(level) {
+		return { 1: '一级本部', 2: '二级省部', 3: '三级部门', 0: '信审' }[level] || '其他';
+	}
+
+	function reviewPill(status) {
+		var map = {
+			'': ['mute', '待审查'],
+			doing: ['wait', '审查中'],
+			pass: ['ok', '通过'],
+			cond: ['info', '有条件通过'],
+			reject: ['risk', '否决']
+		};
+		var item = map[status] || map[''];
+		return '<span class="mrf-pill ' + item[0] + '">' + item[1] + '</span>';
+	}
+
+	/* ---------- 工具 ---------- */
+
+	function esc(value) {
+		return String(value === null || value === undefined ? '' : value)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#39;');
+	}
+
+	function api(path, method, body) {
+		var opts = {
+			method: method || 'GET',
+			credentials: 'same-origin',
+			headers: { requesttoken: OC.requestToken }
+		};
+		if (body) {
+			opts.headers['Content-Type'] = 'application/json';
+			opts.body = JSON.stringify(body);
+		}
+		return fetch(OC.generateUrl('/apps/reports' + path), opts).then(function (res) {
+			return res.text().then(function (text) {
+				var data = null;
+				try {
+					data = text ? JSON.parse(text) : null;
+				} catch (e) {
+					data = null;
+				}
+				if (!res.ok) {
+					var detail = data && Array.isArray(data.messages) && data.messages.length
+						? data.messages.join('；')
+						: (data && (data.error || data.message));
+					throw new Error(detail || ('HTTP ' + res.status));
+				}
+				return data;
+			});
+		});
+	}
+
+	function toast(message, isError) {
+		var el = document.createElement('div');
+		el.className = 'mrf-toast' + (isError ? ' is-error' : '');
+		el.textContent = message;
+		document.body.appendChild(el);
+		window.setTimeout(function () {
+			el.classList.add('is-out');
+			window.setTimeout(function () {
+				el.remove();
+			}, 220);
+		}, 2200);
+	}
+
+	function fmtDate(value) {
+		if (!value) {
+			return '';
+		}
+		var parts = String(value).slice(0, 10).split('-');
+		if (parts.length !== 3) {
+			return value;
+		}
+		return parts[1] + '/' + parts[2];
+	}
+
+	/** 秒级时间戳 → 2026-11-28 */
+	function fmtStamp(ts) {
+		if (!ts) {
+			return '';
+		}
+		var d = new Date(ts * 1000);
+		var m = ('0' + (d.getMonth() + 1)).slice(-2);
+		var day = ('0' + d.getDate()).slice(-2);
+		return d.getFullYear() + '-' + m + '-' + day;
+	}
+
+	function today() {
+		var d = new Date();
+		var m = ('0' + (d.getMonth() + 1)).slice(-2);
+		var day = ('0' + d.getDate()).slice(-2);
+		return d.getFullYear() + '-' + m + '-' + day;
+	}
+
+	function isOverdue(value) {
+		return value && String(value).slice(0, 10) < today();
+	}
+
+	function url(path) {
+		return OC.generateUrl('/apps/reports' + path);
+	}
+
+	/** 千分位，0 显示为 — */
+	function num(value) {
+		if (!value) {
+			return '—';
+		}
+		return Number(value).toLocaleString('zh-CN');
+	}
+
+	function wan(value) {
+		return num(value) === '—' ? '—' : num(value);
+	}
+
+	/* ---------- 业务常量 ---------- */
+
+	var TASK_STATUS = { todo: '待办', doing: '进行中', done: '已完成' };
+	var PROJ_STATUS = { planning: '规划中', active: '进行中', paused: '暂停', done: '已结清' };
+	var PROJ_PILL = { planning: 'mute', active: 'info', paused: 'wait', done: 'ok' };
+
+	var BIZ_TYPES = {
+		direct: '直租',
+		saleback: '回租',
+		operating: '经营性租赁',
+		sublease: '转租赁'
+	};
+
+	var STAGES = [
+		{ key: 'reserve', label: '储备' },
+		{ key: 'initiate', label: '立项' },
+		{ key: 'dd', label: '尽调' },
+		{ key: 'risk', label: '风审' },
+		{ key: 'approve', label: '审批' },
+		{ key: 'sign', label: '签约' },
+		{ key: 'fund', label: '起租' },
+		{ key: 'post', label: '租后' }
+	];
+
+	var STAGE_INDEX = {};
+	STAGES.forEach(function (s, i) {
+		STAGE_INDEX[s.key] = i;
+	});
+
+	var MOODS = ['顺利', '正常', '有风险', '受阻'];
+
+	function stageLabel(key) {
+		return STAGES[STAGE_INDEX[key] || 0].label;
+	}
+
+	function stagePill(key) {
+		var idx = STAGE_INDEX[key] || 0;
+		var cls = idx >= 7 ? 'ok' : (idx >= 5 ? 'info' : (idx === 0 ? 'mute' : 'info'));
+		return '<span class="mrf-pill ' + cls + '">' + stageLabel(key) + '</span>';
+	}
+
+	function pill(status) {
+		return '<span class="mrf-pill ' + (PROJ_PILL[status] || 'mute') + '">'
+			+ esc(PROJ_STATUS[status] || status) + '</span>';
+	}
+
+	function projectTitle(p) {
+		return p.clientName || p.name;
+	}
+
+	/* ---------- 概览 ---------- */
+
+	function renderDashboard() {
+		view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
+		api('/api/dashboard').then(function (data) {
+			var report = data.myReport;
+			var team = data.team || { total: 0, submitted: 0, pending: [] };
+			var stats = data.weekStats || { invest: 0, lease: 0, approve: 0, visit: 0 };
+			var port = data.portfolio || {};
+			var projects = data.projects || [];
+			var tasks = data.myTasks || [];
+			var pct = team.total ? Math.round(team.submitted * 100 / team.total) : 0;
+
+			var html = '';
+
+			var queue = projects.filter(function (p) {
+				return ['dd', 'risk', 'approve'].indexOf(p.stage) >= 0
+					&& (!p.reviewStatus || p.reviewStatus === 'doing');
+			});
+
+			if (SCOPE === 'credit') {
+				html += '<section class="mrf-hero">';
+				html += '<div class="mrf-hero-text">';
+				html += '<span class="mrf-eyebrow">' + esc(ME.name || '信审') + ' · ' + esc(data.week.label) + '</span>';
+				html += '<h2>待审查 ' + queue.length + ' 个项目</h2>';
+				html += '<p>全辖尽调、风审、审批阶段的项目都在队列里，出结论后客户经理会在项目页看到。</p>';
+				html += '</div><div class="mrf-hero-actions">';
+				html += '<a class="mrf-btn" href="' + url('/review') + '">进入审查队列</a>';
+				html += '</div></section>';
+			} else {
+				html += '<section class="mrf-hero' + (report ? '' : ' is-todo') + '">';
+				html += '<div class="mrf-hero-text">';
+				html += '<span class="mrf-eyebrow">' + esc(data.week.label) + '</span>';
+				html += '<h2>' + (report ? '本周汇报已提交' : '本周汇报还没提交') + '</h2>';
+				html += '<p>' + (report
+					? '投放 ' + num(report.investAmount) + ' 万元 · 起租 ' + num(report.leaseCount) + ' 笔 · 状态「' + esc(report.mood || '正常') + '」'
+					: '请在本周五 17:00 前填写本周业绩与项目推进情况') + '</p>';
+				html += '</div>';
+				html += '<div class="mrf-hero-actions">';
+				html += '<a class="mrf-btn" href="' + url('/report') + '">' + (report ? '查看 / 修改' : '去填写') + '</a>';
+				html += '</div></section>';
+			}
+
+			var mine = SCOPE === 'self';
+			if (ME.id === 'am' && !ME.dept3) {
+				html += '<div class="mrf-notice">你还没有被分配到部门，当前只显示你本人主办的项目和周报。'
+					+ '联系管理员把你的账号加入部门组（如「湖北一部」）和岗位组后即可看到本部门数据。</div>';
+			}
+			html += '<div class="mrf-kpis">';
+			html += '<div class="mrf-kpi"><b>' + num(stats.invest) + '<small> 万</small></b>'
+				+ '<span>' + (mine ? '我本周投放' : '本周' + scopeWord() + '投放') + '</span><em>起租 ' + num(stats.lease) + ' 笔</em></div>';
+			html += '<div class="mrf-kpi"><b>' + num(port.pipelineCount) + '<small> 个</small></b>'
+				+ '<span>' + (mine ? '我在推进的项目' : '推进中的项目') + '</span><em>' + num(port.pipelineAmount) + ' 万元</em></div>';
+			html += '<div class="mrf-kpi"><b>' + num(port.activeAmount) + '<small> 万</small></b>'
+				+ '<span>' + (mine ? '我的在管资产' : '在管租赁资产') + '</span><em>' + num(port.activeCount) + ' 个项目</em></div>';
+			if (CAN.team) {
+				html += '<div class="mrf-kpi"><b>' + team.submitted + '<small> / ' + team.total + '</small></b>'
+					+ '<span>本周汇报提交</span><div class="mrf-bar is-thin"><i style="width:' + pct + '%"></i></div></div>';
+			} else {
+				html += '<div class="mrf-kpi"><b>' + (report ? '已提交' : '未提交') + '</b>'
+					+ '<span>我的本周汇报</span><em>' + (report ? '可继续修改' : '点上方去填写') + '</em></div>';
+			}
+			html += '</div>';
+
+			html += deptBoard(data.depts || []);
+
+			html += '<div class="mrf-cols">';
+
+			html += '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>' + (mine ? '我的租赁项目' : '租赁项目') + '<span class="mrf-count">' + projects.length + '</span></h2>'
+				+ '<a href="' + url('/projects') + '">全部项目</a></div>';
+			html += '<div class="mrf-panel-body">';
+			html += projects.length ? projectList(projects) : '<p class="mrf-muted">还没有项目。</p>';
+			html += '</div></section>';
+
+			html += '<aside class="mrf-side">';
+
+			html += '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>我的任务<span class="mrf-count">' + tasks.length + '</span></h2></div>';
+			html += '<div class="mrf-panel-body">';
+			if (!tasks.length) {
+				html += '<p class="mrf-muted">暂时没有指派给你的任务。</p>';
+			} else {
+				html += '<div class="mrf-simple">';
+				tasks.slice(0, 6).forEach(function (t) {
+					var over = isOverdue(t.dueDate);
+					html += '<div class="mrf-simple-item"><div class="t">'
+						+ '<b>' + esc(t.title) + '</b>'
+						+ '<span>' + esc(t.projectName || '') + '</span></div>'
+						+ (t.dueDate ? '<div class="when' + (over ? ' over' : '') + '">' + fmtDate(t.dueDate) + '</div>' : '')
+						+ '</div>';
+				});
+				html += '</div>';
+			}
+			html += '</div></section>';
+
+			html += stageSummary(port);
+			if (CAN.team) {
+				html += rolePanel(data.roleCounts || {});
+			}
+
+			if (CAN.team && (team.total - team.submitted) > 0) {
+				html += '<section class="mrf-panel">';
+				html += '<div class="mrf-panel-head"><h2>本周未提交<span class="mrf-count">' + (team.total - team.submitted) + '</span></h2></div>';
+				html += '<div class="mrf-panel-body"><div class="mrf-chips">';
+				(team.pending || []).slice(0, 12).forEach(function (m) {
+					html += '<span class="mrf-chip">' + esc(m.name) + '</span>';
+				});
+				if ((team.total - team.submitted) > 12) {
+					html += '<span class="mrf-chip">+' + (team.total - team.submitted - 12) + '</span>';
+				}
+				html += '</div></div></section>';
+			}
+
+			html += '</aside></div>';
+
+			view.innerHTML = html;
+			bindProjectRows();
+		}).catch(function (err) {
+			view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		});
+	}
+
+	/** 0 也照常显示的数字（千分位） */
+	function amt(value) {
+		return Number(value || 0).toLocaleString('zh-CN');
+	}
+
+	/**
+	 * 部门看板：华中业务部下属二级部门的项目组合与本周业绩。
+	 * 点卡片跳到项目页并按该部门筛选。
+	 */
+	function deptBoard(depts) {
+		if (!depts.length) {
+			return '';
+		}
+		var rows = [];
+		var title = '部门看板';
+		var badge = ORG_ROOT;
+		if (SCOPE === 'root') {
+			rows = depts.filter(function (d) {
+				return d.level === 2 && d.id !== '';
+			});
+		} else if (SCOPE === 'dept2') {
+			rows = depts.filter(function (d) {
+				return d.level === 3 && d.parent === MY_DEPT2;
+			});
+			title = '部门看板';
+			badge = dept2Name(MY_DEPT2) || ORG_ROOT;
+		} else {
+			// 三级部门、客户经理、信审没有向下看的必要
+			return '';
+		}
+		if (!rows.length) {
+			return '';
+		}
+
+		var html = '<section class="mrf-panel mrf-deptpanel">';
+		html += '<div class="mrf-panel-head"><h2>' + esc(title) + '<span class="mrf-count">' + esc(badge) + '</span></h2>'
+			+ '<a href="' + url('/projects') + '">项目明细</a></div>';
+		html += '<div class="mrf-panel-body"><div class="mrf-deptboard">';
+		rows.forEach(function (d) {
+			var href = url('/projects') + '?dept=' + encodeURIComponent(d.id);
+			html += '<a class="mrf-deptcard" href="' + href + '">';
+			html += '<div class="mrf-deptcard-head"><b>' + esc(d.name) + '</b><em>' + d.members + ' 人</em></div>';
+			html += '<div class="mrf-deptcard-main"><span>在管资产</span><b>' + amt(d.activeAmount) + '<em>万元</em></b></div>';
+			html += '<div class="mrf-deptcard-meta">'
+				+ '<span>推进 ' + amt(d.pipelineAmount) + ' 万 · ' + d.pipelineCount + ' 个</span>'
+				+ '<span>储备 ' + amt(d.reserveAmount) + ' 万 · ' + d.reserveCount + ' 个</span>'
+				+ '</div>';
+			html += '<div class="mrf-deptcard-foot">'
+				+ '<span>本周投放 ' + amt(d.weekInvest) + ' 万</span>'
+				+ '<span class="' + (d.submitted < d.members ? 'is-warn' : '') + '">汇报 ' + d.submitted + '/' + d.members + '</span>'
+				+ '</div>';
+			html += '</a>';
+		});
+		html += '</div>';
+
+		var un = depts.filter(function (d) {
+			return !d.id;
+		})[0];
+		if (SCOPE === 'root' && un && un.projectCount) {
+			html += '<div class="mrf-deptboard-foot"><span>还有 ' + un.projectCount + ' 个项目没归部门 · '
+				+ amt(un.reserveAmount + un.pipelineAmount + un.activeAmount) + ' 万元</span>'
+				+ '<a href="' + url('/projects') + '?dept=none">去分配</a></div>';
+		}
+
+		html += '</div></section>';
+		return html;
+	}
+
+	function rolePanel(counts) {
+		if (!counts) {
+			return '';
+		}
+		var order = ['gm', 'gm_assist', 'channel', 'ops', 'director', 'supervisor', 'credit_lead', 'credit_mgr', 'am'];
+		var rows = '';
+		order.forEach(function (id) {
+			if (!counts[id]) {
+				return;
+			}
+			rows += '<div class="mrf-dist-row"><span>' + esc(roleName(id) || id) + '</span>'
+				+ '<b>' + counts[id] + '</b><em>人</em></div>';
+		});
+		if (!rows) {
+			return '';
+		}
+		return '<section class="mrf-panel"><div class="mrf-panel-head"><h2>岗位构成</h2>'
+			+ '<a href="' + url('/team') + '">组织架构</a></div>'
+			+ '<div class="mrf-panel-body"><div class="mrf-dist">' + rows + '</div></div></section>';
+	}
+
+	function stageSummary(port) {
+		var by = (port && port.byStage) || {};
+		var total = 0;
+		Object.keys(by).forEach(function (k) {
+			total += by[k].count;
+		});
+		if (!total) {
+			return '';
+		}
+		var html = '<section class="mrf-panel">';
+		html += '<div class="mrf-panel-head"><h2>阶段分布</h2></div>';
+		html += '<div class="mrf-panel-body"><div class="mrf-dist">';
+		STAGES.forEach(function (s) {
+			var item = by[s.key];
+			if (!item || !item.count) {
+				return;
+			}
+			html += '<div class="mrf-dist-row"><span>' + s.label + '</span>'
+				+ '<b>' + item.count + '</b>'
+				+ '<em>' + num(item.amount) + ' 万</em></div>';
+		});
+		html += '</div></div></section>';
+		return html;
+	}
+
+	function projectList(projects) {
+		var html = '<ul class="mrf-projlist">';
+		projects.forEach(function (p) {
+			html += '<li class="mrf-prow" data-project="' + p.id + '">';
+			html += '<div class="mrf-prow-main">'
+				+ '<span class="mrf-prow-name">' + esc(projectTitle(p)) + '</span>'
+				+ '<span class="mrf-prow-desc">' + esc(p.name) + (p.assetDesc ? ' · ' + esc(p.assetDesc) : '') + '</span>'
+				+ '<span class="mrf-prow-meta">'
+				+ (BIZ_TYPES[p.bizType] ? '<em>' + esc(BIZ_TYPES[p.bizType]) + '</em>' : '')
+				+ (p.deptId ? '<em>' + esc(deptLabelOf(p.deptId)) + '</em>' : '')
+				+ (p.amount ? '<em>' + num(p.amount) + ' 万</em>' : '')
+				+ (p.ownerName ? '<em>' + esc(p.ownerName) + '</em>' : '')
+				+ '</span></div>';
+			html += '<span class="mrf-prow-type">' + esc(BIZ_TYPES[p.bizType] || '') + '</span>';
+			html += '<span class="mrf-prow-dept">' + esc(deptLabelOf(p.deptId)) + '</span>';
+			html += '<span class="mrf-prow-amt">' + (p.amount ? num(p.amount) + '<em>万</em>' : '—') + '</span>';
+			html += stagePill(p.stage);
+			html += '<span class="mrf-prow-owner">' + esc(p.ownerName || '') + '</span>';
+			html += '</li>';
+		});
+		return html + '</ul>';
+	}
+
+	function bindProjectRows() {
+		view.querySelectorAll('[data-project]').forEach(function (el) {
+			el.addEventListener('click', function () {
+				window.location.href = url('/projects/' + el.dataset.project);
+			});
+		});
+	}
+
+	/* ---------- 每周汇报 ---------- */
+
+	function renderReports() {
+		view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
+		api('/api/dashboard').then(function (data) {
+			var report = data.myReport || {};
+			var week = data.week;
+			var done = data.doneThisWeek || [];
+
+			var html = '<div class="mrf-cols">';
+
+			html += '<section class="mrf-panel mrf-panel-form">';
+			html += '<form class="mrf-form" id="mrf-report-form">';
+
+			html += '<div class="mrf-form-head">';
+			html += '<div><h2>' + esc(week.label)
+				+ (MY_DEPT_LABEL && MY_DEPT_LABEL !== '未分配'
+					? '<span class="mrf-deptchip" title="' + esc(myDeptPath()) + '">' + esc(MY_DEPT_LABEL) + '</span>'
+					: '')
+				+ (ME.name ? '<span class="mrf-deptchip is-role" title="' + esc(ME.hint || '') + '">' + esc(ME.name) + '</span>' : '')
+				+ '</h2>'
+				+ '<p>按板块填，明细一行一条、可增删；周五 17:00 前提交，提交后仍可修改。</p></div>';
+			html += '<div class="mrf-moods" id="mrf-moods">';
+			MOODS.forEach(function (m) {
+				var on = (report.mood || '正常') === m;
+				html += '<button type="button" class="mrf-mood' + (on ? ' is-on' : '') + '" data-mood="' + m + '">' + m + '</button>';
+			});
+			html += '<input type="hidden" name="mood" value="' + esc(report.mood || '正常') + '">';
+			html += '</div></div>';
+
+			// 01 本周拜访
+			html += block('01', '本周拜访', '走访了谁、谈到什么程度', false,
+				'<div class="mrf-metrics is-2">'
+				+ metric('visitCount', '拜访家数', report.visitCount, '家', 1)
+				+ '</div>'
+				+ rowsField('visitText', '拜访明细', report.visitText));
+
+			// 02 本周起租
+			var leaseBody = '<div class="mrf-metrics is-3">'
+				+ metric('investAmount', '投放金额', report.investAmount, '万元', 10)
+				+ metric('leaseCount', '起租笔数', report.leaseCount, '笔', 1)
+				+ metric('approveCount', '批复 / 上会', report.approveCount, '笔', 1)
+				+ '</div>'
+				+ rowsField('leaseText', '起租明细', report.leaseText);
+			if (done.length) {
+				leaseBody += '<div class="mrf-pullbar"><span>本周在项目里完成 <b>' + done.length + '</b> 项，可带入「其他推进」</span>';
+				leaseBody += '<button type="button" class="mrf-btn ghost sm" id="mrf-pull-all">全部带入</button>';
+				leaseBody += '<div class="mrf-chips">';
+				done.forEach(function (t, i) {
+					leaseBody += '<button type="button" class="mrf-chip as-btn" data-pull="' + i + '">' + esc(t.title) + '</button>';
+				});
+				leaseBody += '</div></div>';
+			}
+			leaseBody += rowsField('doneText', '其他推进', report.doneText);
+			html += block('02', '本周起租', '已落地的合同与投放', false, leaseBody);
+
+			// 03 下周计划
+			html += block('03', '下周计划', '拟上会、拟签约、拟投放', false,
+				rowsField('planText', '计划事项', report.planText));
+
+			// 04 下周起租
+			html += block('04', '下周起租', '预计下周落地的合同', false,
+				'<div class="mrf-metrics is-2">'
+				+ metric('nextLeaseCount', '预计笔数', report.nextLeaseCount, '笔', 1)
+				+ metric('nextLeaseAmount', '预计金额', report.nextLeaseAmount, '万元', 10)
+				+ '</div>'
+				+ rowsField('nextLeaseText', '预计起租明细', report.nextLeaseText));
+
+			// 补充：风险与协作（弱化，不占板块编号）
+			html += block('', '补充：风险与协作', '选填', true,
+				'<div class="mrf-two">'
+				+ field('riskText', '风险与逾期', report.riskText, '客户、金额、逾期天数、处置进展', 'short')
+				+ field('needText', '需协调支持', report.needText, '风控、法务、资金、审批', 'short')
+				+ '</div>');
+
+			html += '<div class="mrf-form-foot">';
+			html += '<span class="mrf-save-hint" id="mrf-save-hint"></span>';
+			html += '<button type="submit" class="mrf-btn">保存汇报</button>';
+			html += '</div>';
+
+			html += '</form></section>';
+
+			html += '<aside class="mrf-side">';
+			html += '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>历史汇报</h2></div>';
+			html += '<div class="mrf-panel-body"><div id="mrf-history" class="mrf-hist">'
+				+ '<span class="mrf-muted">加载中…</span></div></div></section>';
+
+			if (CAN.team) {
+				html += '<section class="mrf-panel">';
+				html += '<div class="mrf-panel-head"><h2>团队提交</h2><span class="mrf-count">' + esc(ME.scopeLabel || '') + '</span></div>';
+				html += '<div class="mrf-panel-body"><div id="mrf-team"><span class="mrf-muted">加载中…</span></div></div></section>';
+			} else {
+				html += '<section class="mrf-panel">';
+				html += '<div class="mrf-panel-head"><h2>我的权限</h2></div>';
+				html += '<div class="mrf-panel-body"><p class="mrf-rolecap">'
+					+ '<b>' + esc(ME.name || '未分配角色') + '</b>'
+					+ (ME.label ? '<span>' + esc(ME.label) + '</span>' : '')
+					+ '</p><p class="mrf-hint">' + esc(ME.hint || '') + '</p>'
+					+ '<p class="mrf-hint">'
+					+ '· 业绩数字填本周实际发生额，没有就填 0<br>'
+					+ '· 项目推进按客户写，写清阶段变化<br>'
+					+ '· 逾期与风险事项务必写金额和天数</p></div></section>';
+			}
+
+			html += '</aside></div>';
+
+			view.innerHTML = html;
+			bindMoods();
+			bindRows();
+			bindReportForm(week.key);
+			bindDoneTasks(done);
+			loadHistory();
+			if (CAN.team) {
+				loadTeam();
+			}
+		}).catch(function (err) {
+			view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		});
+	}
+
+	function metric(name, label, value, unit, step) {
+		return '<label class="mrf-metric" for="f-' + name + '">'
+			+ '<span class="mrf-metric-label">' + label + '</span>'
+			+ '<span class="mrf-metric-input"><input type="number" min="0" step="' + step + '" id="f-' + name
+			+ '" name="' + name + '" value="' + (parseInt(value, 10) || 0) + '"><em>' + unit + '</em></span>'
+			+ '</label>';
+	}
+
+	function field(name, label, value, tip, size) {
+		return '<div class="mrf-field"><label for="f-' + name + '">' + label
+			+ (tip ? '<span class="mrf-tip">' + tip + '</span>' : '') + '</label>'
+			+ '<textarea class="' + (size || '') + '" id="f-' + name + '" name="' + name + '">' + esc(value) + '</textarea></div>';
+	}
+
+	/* ---------- 行式明细：一行一条，可增删 ---------- */
+
+	/* 哪些明细能反填上方数字 */
+	var ROW_FILL = { visitText: 1, leaseText: 1, nextLeaseText: 1 };
+
+	var ROW_COLS = {
+		visitText: ['客户', '对接人', '结论 / 下一步'],
+		leaseText: ['客户', '金额（万）', '起租日'],
+		doneText: ['项目', '进展'],
+		planText: ['事项', '要做的事', '目标时间'],
+		nextLeaseText: ['客户', '预计金额（万）', '预计起租日']
+	};
+
+	/** 老数据是纯文本（每行一条，可能用 / 分隔），统一转成单元格数组 */
+	function splitRows(text) {
+		var out = [];
+		String(text || '').split(/\r?\n/).forEach(function (line) {
+			var s = line.replace(/^\s*[-*·•]\s*/, '').trim();
+			if (!s) {
+				return;
+			}
+			if (s.indexOf('\t') >= 0) {
+				out.push(s.split('\t'));
+			} else if (/\s+[\/／]\s+/.test(s)) {
+				out.push(s.split(/\s+[\/／]\s+/));
+			} else {
+				out.push([s]);
+			}
+		});
+		return out;
+	}
+
+	function rowHtml(cols, cells) {
+		var html = '<div class="mrf-row">';
+		cols.forEach(function (c, i) {
+			html += '<label class="mrf-cellwrap">'
+				+ '<span class="mrf-cell-tag">' + esc(c) + '</span>'
+				+ '<input type="text" class="mrf-cell" value="' + esc((cells || [])[i] || '') + '"'
+				+ ' placeholder="' + esc(c) + '" aria-label="' + esc(c) + '">'
+				+ '</label>';
+		});
+		html += '<button type="button" class="mrf-row-del" title="删除这一行" aria-label="删除这一行">×</button>';
+		return html + '</div>';
+	}
+
+	/** 行式明细字段：表头 + 若干行 + 添加按钮 + 行小计 */
+	function rowsField(name, label, value) {
+		var cols = ROW_COLS[name] || ['内容'];
+		var rows = splitRows(value);
+		if (!rows.length) {
+			rows = [[]];
+		}
+		var html = '<div class="mrf-field mrf-field-rows">'
+			+ '<label>' + esc(label) + '<span class="mrf-tip">一行一条</span></label>'
+			+ '<div class="mrf-rows" data-rows="' + name + '" style="--n:' + cols.length + '">'
+			+ '<div class="mrf-row is-head">'
+			+ cols.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('')
+			+ '<span></span></div>'
+			+ '<div class="mrf-rows-body">'
+			+ rows.map(function (cells) { return rowHtml(cols, cells); }).join('')
+			+ '</div>'
+			+ '<div class="mrf-rowfoot"><span class="mrf-rowstat" data-stat></span>'
+			+ (ROW_FILL[name] ? '<button type="button" class="mrf-btn ghost sm mrf-rowfill" data-fill hidden></button>' : '')
+			+ '</div>'
+			+ '<button type="button" class="mrf-rowadd">+ 添加一行</button>'
+			+ '</div></div>';
+		return html;
+	}
+
+	function addRow(box, cells) {
+		var cols = ROW_COLS[box.dataset.rows] || ['内容'];
+		var body = box.querySelector('.mrf-rows-body');
+		var tmp = document.createElement('div');
+		tmp.innerHTML = rowHtml(cols, cells);
+		var row = tmp.firstChild;
+		body.appendChild(row);
+		if (!REDUCE) {
+			row.classList.add('is-new');
+			window.setTimeout(function () {
+				row.classList.remove('is-new');
+			}, 260);
+		}
+	}
+
+	function rowStats(box) {
+		var name = box.dataset.rows;
+		var n = 0;
+		var sum = 0;
+		box.querySelectorAll('.mrf-rows-body .mrf-row').forEach(function (row) {
+			var cells = row.querySelectorAll('.mrf-cell');
+			var filled = Array.prototype.some.call(cells, function (c) {
+				return String(c.value).trim() !== '';
+			});
+			if (!filled) {
+				return;
+			}
+			n++;
+			if (name === 'leaseText' || name === 'nextLeaseText') {
+				var amt = parseFloat(String(cells[1] ? cells[1].value : '').replace(/[^\d.]/g, ''));
+				if (!isNaN(amt)) {
+					sum += amt;
+				}
+			}
+		});
+		return { n: n, sum: sum };
+	}
+
+	function updateRowFoot(box) {
+		var name = box.dataset.rows;
+		var st = rowStats(box);
+		var stat = box.querySelector('[data-stat]');
+		var fill = box.querySelector('.mrf-rowfill');
+		if (stat) {
+			if (name === 'leaseText') {
+				stat.textContent = '明细 ' + st.n + ' 笔 · 合计 ' + num(st.sum) + ' 万';
+			} else if (name === 'nextLeaseText') {
+				stat.textContent = '预计 ' + st.n + ' 笔 · 合计 ' + num(st.sum) + ' 万';
+			} else {
+				stat.textContent = st.n ? '已填 ' + st.n + ' 行' : '';
+			}
+		}
+		if (fill) {
+			fill.hidden = st.n === 0;
+			fill.textContent = name === 'visitText' ? '按行数填入家数' : '按明细填入上方数字';
+		}
+	}
+
+	function setMetric(name, value) {
+		var el = document.getElementById('f-' + name);
+		if (el) {
+			el.value = value;
+		}
+	}
+
+	function fillFromRows(box) {
+		var name = box.dataset.rows;
+		var st = rowStats(box);
+		if (name === 'visitText') {
+			setMetric('visitCount', st.n);
+		} else if (name === 'leaseText') {
+			setMetric('leaseCount', st.n);
+			setMetric('investAmount', st.sum);
+		} else if (name === 'nextLeaseText') {
+			setMetric('nextLeaseCount', st.n);
+			setMetric('nextLeaseAmount', st.sum);
+		}
+		toast('已按明细填入上方数字');
+	}
+
+	/** 提交时把每行拼回制表符分隔的文本，跳过空行 */
+	function collectRows(form) {
+		var out = {};
+		form.querySelectorAll('.mrf-rows').forEach(function (box) {
+			var lines = [];
+			box.querySelectorAll('.mrf-rows-body .mrf-row').forEach(function (row) {
+				var cells = Array.prototype.map.call(row.querySelectorAll('.mrf-cell'), function (c) {
+					return String(c.value).replace(/[\t\r\n]+/g, ' ').trim();
+				});
+				if (!cells.some(function (v) { return v !== ''; })) {
+					return;
+				}
+				while (cells.length && cells[cells.length - 1] === '') {
+					cells.pop();
+				}
+				lines.push(cells.join('\t'));
+			});
+			out[box.dataset.rows] = lines.join('\n');
+		});
+		return out;
+	}
+
+	/** 回填某块的行（历史汇报用） */
+	function fillRows(name, text) {
+		var box = document.querySelector('.mrf-rows[data-rows="' + name + '"]');
+		if (!box) {
+			return;
+		}
+		var cols = ROW_COLS[name] || ['内容'];
+		var rows = splitRows(text);
+		if (!rows.length) {
+			rows = [[]];
+		}
+		box.querySelector('.mrf-rows-body').innerHTML = rows.map(function (cells) {
+			return rowHtml(cols, cells);
+		}).join('');
+		updateRowFoot(box);
+	}
+
+	function bindRows() {
+		var form = document.getElementById('mrf-report-form');
+		if (!form) {
+			return;
+		}
+		form.addEventListener('click', function (e) {
+			var add = e.target.closest('.mrf-rowadd');
+			if (add) {
+				var box = add.closest('.mrf-rows');
+				addRow(box, []);
+				updateRowFoot(box);
+				var first = box.querySelector('.mrf-rows-body .mrf-row:last-child .mrf-cell');
+				if (first) {
+					first.focus();
+				}
+				return;
+			}
+			var del = e.target.closest('.mrf-row-del');
+			if (del) {
+				var box2 = del.closest('.mrf-rows');
+				var row = del.closest('.mrf-row');
+				var done = function () {
+					if (!box2.querySelector('.mrf-rows-body .mrf-row')) {
+						addRow(box2, []);
+					}
+					updateRowFoot(box2);
+				};
+				if (row && !REDUCE) {
+					row.classList.add('is-out');
+					window.setTimeout(function () {
+						if (row.parentNode) {
+							row.parentNode.removeChild(row);
+						}
+						done();
+					}, 150);
+				} else {
+					if (row) {
+						row.parentNode.removeChild(row);
+					}
+					done();
+				}
+				return;
+			}
+			var fill = e.target.closest('.mrf-rowfill');
+			if (fill) {
+				fillFromRows(fill.closest('.mrf-rows'));
+			}
+		});
+		form.addEventListener('input', function (e) {
+			var box = e.target.closest ? e.target.closest('.mrf-rows') : null;
+			if (box) {
+				updateRowFoot(box);
+			}
+		});
+		form.addEventListener('keydown', function (e) {
+			if (e.key !== 'Enter' || !e.target.classList || !e.target.classList.contains('mrf-cell')) {
+				return;
+			}
+			e.preventDefault();
+			var box = e.target.closest('.mrf-rows');
+			var row = e.target.closest('.mrf-row');
+			var cells = row.querySelectorAll('.mrf-cell');
+			var idx = Array.prototype.indexOf.call(cells, e.target);
+			if (idx === cells.length - 1) {
+				addRow(box, []);
+				updateRowFoot(box);
+				var next = box.querySelector('.mrf-rows-body .mrf-row:last-child .mrf-cell');
+				if (next) {
+					next.focus();
+				}
+			} else if (cells[idx + 1]) {
+				cells[idx + 1].focus();
+			}
+		});
+		form.querySelectorAll('.mrf-rows').forEach(updateRowFoot);
+	}
+
+	/** 周报板块：序号 + 标题 + 右侧说明，正文由调用方拼 */
+	function block(no, title, note, subtle, body) {
+		return '<section class="mrf-blk' + (subtle ? ' is-subtle' : '') + '">'
+			+ '<div class="mrf-blk-head">'
+			+ (no ? '<span class="mrf-blk-no">' + no + '</span>' : '')
+			+ '<h3>' + esc(title) + '</h3>'
+			+ (note ? '<span class="mrf-blk-note">' + esc(note) + '</span>' : '')
+			+ '</div>'
+			+ '<div class="mrf-blk-body">' + body + '</div></section>';
+	}
+
+	function bindMoods() {
+		var box = document.getElementById('mrf-moods');
+		if (!box) {
+			return;
+		}
+		var input = box.querySelector('input[name="mood"]');
+		box.querySelectorAll('.mrf-mood').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				box.querySelectorAll('.mrf-mood').forEach(function (b) {
+					b.classList.remove('is-on');
+				});
+				btn.classList.add('is-on');
+				if (input) {
+					input.value = btn.dataset.mood;
+				}
+			});
+		});
+	}
+
+	/** 把项目任务带成「其他推进」的一行：项目 / 进展 */
+	function pullLine(task) {
+		var box = document.querySelector('.mrf-rows[data-rows="doneText"]');
+		if (!box) {
+			return;
+		}
+		addRow(box, [task.projectName || '', task.title || '']);
+		updateRowFoot(box);
+	}
+
+	function bindDoneTasks(tasks) {
+		var all = document.getElementById('mrf-pull-all');
+		if (all) {
+			all.addEventListener('click', function () {
+				tasks.forEach(function (t) {
+					pullLine(t);
+				});
+				toast('已带入 ' + tasks.length + ' 条，记得保存');
+			});
+		}
+		view.querySelectorAll('[data-pull]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var t = tasks[parseInt(btn.dataset.pull, 10)];
+				if (t) {
+					pullLine(t);
+					toast('已带入一条');
+				}
+			});
+		});
+	}
+
+	function bindReportForm(weekKey) {
+		var form = document.getElementById('mrf-report-form');
+		if (!form) {
+			return;
+		}
+		form.addEventListener('submit', function (e) {
+			e.preventDefault();
+			var btn = form.querySelector('button[type="submit"]');
+			btn.disabled = true;
+			btn.textContent = '保存中…';
+			var rows = collectRows(form);
+			var payload = {
+				weekKey: weekKey,
+				doneText: rows.doneText || '',
+				planText: rows.planText || '',
+				riskText: form.riskText.value,
+				needText: form.needText.value,
+				mood: form.mood.value,
+				investAmount: parseInt(form.investAmount.value, 10) || 0,
+				leaseCount: parseInt(form.leaseCount.value, 10) || 0,
+				approveCount: parseInt(form.approveCount.value, 10) || 0,
+				visitCount: parseInt(form.visitCount.value, 10) || 0,
+				visitText: rows.visitText || '',
+				leaseText: rows.leaseText || '',
+				nextLeaseCount: parseInt(form.nextLeaseCount.value, 10) || 0,
+				nextLeaseAmount: parseInt(form.nextLeaseAmount.value, 10) || 0,
+				nextLeaseText: rows.nextLeaseText || ''
+			};
+			api('/api/report', 'POST', payload).then(function () {
+				toast('已保存');
+				var hint = document.getElementById('mrf-save-hint');
+				if (hint) {
+					hint.textContent = '已保存 · ' + new Date().toLocaleTimeString();
+				}
+				btn.disabled = false;
+				btn.textContent = '保存汇报';
+			}).catch(function (err) {
+				toast('保存失败：' + err.message, true);
+				btn.disabled = false;
+				btn.textContent = '保存汇报';
+			});
+		});
+	}
+
+	function loadHistory() {
+		var box = document.getElementById('mrf-history');
+		if (!box) {
+			return;
+		}
+		api('/api/reports?limit=60').then(function (data) {
+			if (!data.reports.length) {
+				box.innerHTML = '<span class="mrf-muted">还没有历史记录</span>';
+				return;
+			}
+			box.innerHTML = data.reports.map(function (r) {
+				var flag = r.weekKey === data.current ? ' <span class="mrf-pill info">本周</span>' : '';
+				var amount = r.investAmount ? num(r.investAmount) + ' 万' : esc(r.mood);
+				return '<button type="button" class="mrf-hist-item" data-week="' + esc(r.weekKey) + '">'
+					+ '<span class="wk">' + esc(r.label) + flag + '</span>'
+					+ '<span class="dt">' + amount + '</span></button>';
+			}).join('');
+			box.querySelectorAll('[data-week]').forEach(function (el) {
+				el.addEventListener('click', function () {
+					var target = data.reports.filter(function (r) {
+						return r.weekKey === el.dataset.week;
+					})[0];
+					if (!target) {
+						return;
+					}
+					var form = document.getElementById('mrf-report-form');
+					if (!form) {
+						return;
+					}
+					fillRows('doneText', target.doneText || '');
+					fillRows('planText', target.planText || '');
+					fillRows('visitText', target.visitText || '');
+					fillRows('leaseText', target.leaseText || '');
+					fillRows('nextLeaseText', target.nextLeaseText || '');
+					form.riskText.value = target.riskText || '';
+					form.needText.value = target.needText || '';
+					form.investAmount.value = target.investAmount || 0;
+					form.leaseCount.value = target.leaseCount || 0;
+					form.approveCount.value = target.approveCount || 0;
+					form.visitCount.value = target.visitCount || 0;
+					form.nextLeaseCount.value = target.nextLeaseCount || 0;
+					form.nextLeaseAmount.value = target.nextLeaseAmount || 0;
+					form.mood.value = target.mood || '正常';
+					var moods = document.getElementById('mrf-moods');
+					if (moods) {
+						moods.querySelectorAll('.mrf-mood').forEach(function (b) {
+							b.classList.toggle('is-on', b.dataset.mood === (target.mood || '正常'));
+						});
+					}
+					form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					toast('已回填 ' + target.label + ' 的内容，修改后请重新保存');
+				});
+			});
+		}).catch(function () {
+			box.innerHTML = '<span class="mrf-muted">加载失败</span>';
+		});
+	}
+
+	function loadTeam() {
+		api('/api/team').then(function (data) {
+			var box = document.getElementById('mrf-team');
+			if (!box) {
+				return;
+			}
+			var rows = data.rows || [];
+			var pct = data.total ? Math.round(data.submitted * 100 / data.total) : 0;
+			var invest = 0;
+			var lease = 0;
+			rows.forEach(function (r) {
+				if (r.submitted && r.report) {
+					invest += r.report.investAmount || 0;
+					lease += r.report.leaseCount || 0;
+				}
+			});
+
+			var html = '<div class="mrf-team-num"><b>' + data.submitted + '</b>'
+				+ '<span>/ ' + data.total + ' 人已提交</span></div>';
+			html += '<div class="mrf-bar"><i style="width:' + pct + '%"></i></div>';
+			html += '<p class="mrf-hint" style="margin:8px 0 10px">本周' + esc(scopeWord() === '我' ? '' : scopeWord())
+				+ '投放 ' + num(invest) + ' 万元 · 起租 ' + num(lease) + ' 笔</p>';
+
+			// 全辖按二级部门分组；区域总监、业务主管按三级部门分组
+			var byLeaf = SCOPE !== 'root';
+			var keys = [];
+			if (byLeaf) {
+				DEPT2.forEach(function (l2) {
+					if (MY_DEPT2 && l2.id !== MY_DEPT2) {
+						return;
+					}
+					(l2.children || []).forEach(function (l3) {
+						if (rows.some(function (r) {
+							return (r.dept3 || '') === l3.id;
+						})) {
+							keys.push(l3.id);
+						}
+					});
+				});
+				if (rows.some(function (r) {
+					return !r.dept3;
+				})) {
+					keys.push('');
+				}
+			} else {
+				DEPT2.forEach(function (l2) {
+					if (rows.some(function (r) {
+						return (r.dept2 || '') === l2.id;
+					})) {
+						keys.push(l2.id);
+					}
+				});
+				if (rows.some(function (r) {
+					return !r.dept2;
+				})) {
+					keys.push('');
+				}
+			}
+
+			keys.forEach(function (key) {
+				var group = rows.filter(function (r) {
+					return (byLeaf ? (r.dept3 || '') : (r.dept2 || '')) === key;
+				});
+				var done = group.filter(function (r) {
+					return r.submitted;
+				}).length;
+				var lack = group.filter(function (r) {
+					return !r.submitted;
+				});
+				var label = key ? (byLeaf ? leafNameOf(key) : dept2Name(key)) : '未分配部门';
+				html += '<div class="mrf-teamdept">';
+				html += '<div class="mrf-teamdept-head"><b>' + esc(label) + '</b>'
+					+ '<span class="' + (done < group.length ? 'is-warn' : 'is-ok') + '">' + done + '/' + group.length + '</span></div>';
+				if (!lack.length) {
+					html += '<p class="mrf-teamdept-ok">全部已提交</p>';
+				} else {
+					html += '<div class="mrf-chips">';
+					lack.forEach(function (r) {
+						var title = (r.deptName || '') + (r.roleName ? ' · ' + r.roleName : '');
+						html += '<span class="mrf-chip" title="' + esc(title) + '">' + esc(r.name) + '</span>';
+					});
+					html += '</div>';
+				}
+				html += '</div>';
+			});
+
+			box.innerHTML = html;
+		}).catch(function () {
+			var box = document.getElementById('mrf-team');
+			if (box) {
+				box.innerHTML = '<span class="mrf-muted">加载失败</span>';
+			}
+		});
+	}
+
+	/* ---------- 项目列表 ---------- */
+
+	function renderProjects() {
+		view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
+		api('/api/dashboard').then(function (data) {
+			var projects = data.projects || [];
+			var port = data.portfolio || {};
+			var fromUrl = new URLSearchParams(window.location.search).get('dept');
+			state.deptFilter = fromUrl === null || fromUrl === '' ? 'all' : fromUrl;
+			state.dept3Filter = '';
+
+			var html = '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>' + (SCOPE === 'self' ? '我的租赁项目' : '租赁项目')
+				+ '<span class="mrf-count" id="mrf-proj-count">' + projects.length + '</span></h2>'
+				+ (CAN.create
+					? '<button type="button" class="mrf-btn sm" id="mrf-new-project">新建项目</button>'
+					: '<span class="mrf-scopetag">' + esc(ME.scopeLabel || '') + '</span>')
+				+ '</div>';
+
+			html += '<div class="mrf-sumbar">';
+			html += '<div class="mrf-sum"><span>储备</span><b>' + num(port.reserveCount) + ' 个</b><em>' + num(port.reserveAmount) + ' 万元</em></div>';
+			html += '<div class="mrf-sum"><span>推进中</span><b>' + num(port.pipelineCount) + ' 个</b><em>' + num(port.pipelineAmount) + ' 万元</em></div>';
+			html += '<div class="mrf-sum"><span>在管</span><b>' + num(port.activeCount) + ' 个</b><em>' + num(port.activeAmount) + ' 万元</em></div>';
+			html += '</div>';
+
+			html += '<div id="mrf-project-form"></div>';
+			html += '<div id="mrf-dept-filter"></div>';
+			html += '<div class="mrf-panel-body" id="mrf-proj-wrap"></div>';
+			html += '</section>';
+
+			view.innerHTML = html;
+
+			function paintList() {
+				var list = projects.filter(matchDept);
+				var wrap = document.getElementById('mrf-proj-wrap');
+				if (!wrap) {
+					return;
+				}
+				wrap.innerHTML = list.length
+					? projectList(list)
+					: '<p class="mrf-muted">' + (projects.length ? '这个部门下还没有项目。' : '还没有项目，点右上角新建。') + '</p>';
+				var count = document.getElementById('mrf-proj-count');
+				if (count) {
+					count.textContent = list.length === projects.length
+						? String(projects.length)
+						: list.length + ' / ' + projects.length;
+				}
+				bindProjectRows();
+			}
+
+			function paintFilter() {
+				var box = document.getElementById('mrf-dept-filter');
+				if (!box) {
+					return;
+				}
+				// 客户经理、业务主管只有自己部门，不需要筛
+				if (SCOPE === 'self' || SCOPE === 'dept3') {
+					box.innerHTML = '';
+					return;
+				}
+				if (SCOPE === 'dept2') {
+					var mineDept = DEPT2.filter(function (l2) {
+						return l2.id === MY_DEPT2;
+					})[0];
+					var row2 = '<div class="mrf-filter-row">' + filterBtn('all', '全部');
+					((mineDept && mineDept.children) || []).forEach(function (l3) {
+						row2 += filterBtn(l3.id, l3.name);
+					});
+					row2 += '</div>';
+					box.innerHTML = row2;
+					box.querySelectorAll('[data-d2]').forEach(function (btn) {
+						btn.addEventListener('click', function () {
+							state.deptFilter = btn.dataset.d2;
+							state.dept3Filter = '';
+							paintFilter();
+							paintList();
+						});
+					});
+					return;
+				}
+
+				var row = '<div class="mrf-filter-row">';
+				row += filterBtn('all', '全部');
+				DEPT2.forEach(function (l2) {
+					row += filterBtn(l2.id, l2.name);
+				});
+				row += filterBtn('none', '未分配');
+				row += '</div>';
+
+				var sub = '';
+				var current = DEPT2.filter(function (l2) {
+					return l2.id === state.deptFilter;
+				})[0];
+				if (current && (current.children || []).length > 1) {
+					sub = '<div class="mrf-filter-row is-sub">';
+					sub += filterBtn3('', current.name + '全部');
+					current.children.forEach(function (l3) {
+						sub += filterBtn3(l3.id, l3.name);
+					});
+					sub += '</div>';
+				}
+				box.innerHTML = row + sub;
+
+				box.querySelectorAll('[data-d2]').forEach(function (btn) {
+					btn.addEventListener('click', function () {
+						state.deptFilter = btn.dataset.d2;
+						state.dept3Filter = '';
+						paintFilter();
+						paintList();
+					});
+				});
+				box.querySelectorAll('[data-d3]').forEach(function (btn) {
+					btn.addEventListener('click', function () {
+						state.dept3Filter = btn.dataset.d3;
+						paintFilter();
+						paintList();
+					});
+				});
+			}
+
+			function filterBtn(key, label) {
+				return '<button type="button" class="mrf-fbtn' + (state.deptFilter === key ? ' is-on' : '')
+					+ '" data-d2="' + esc(key) + '">' + esc(label) + '</button>';
+			}
+
+			function filterBtn3(key, label) {
+				return '<button type="button" class="mrf-fbtn' + (state.dept3Filter === key ? ' is-on' : '')
+					+ '" data-d3="' + esc(key) + '">' + esc(label) + '</button>';
+			}
+
+			paintFilter();
+			paintList();
+
+			var newBtn = document.getElementById('mrf-new-project');
+			if (newBtn) {
+				newBtn.addEventListener('click', function () {
+					var slot = document.getElementById('mrf-project-form');
+					if (state.projectFormOpen) {
+						slot.innerHTML = '';
+						state.projectFormOpen = false;
+						return;
+					}
+					state.projectFormOpen = true;
+					renderProjectForm(slot, null);
+				});
+			}
+		}).catch(function (err) {
+			view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		});
+	}
+
+	/** 项目是否命中当前部门筛选 */
+	function matchDept(p) {
+		var f = state.deptFilter;
+		if (f === 'all') {
+			return true;
+		}
+		var d2 = dept2OfLeaf(p.deptId);
+		if (f === 'none') {
+			return d2 === '';
+		}
+		// 直接按三级部门筛（区域总监看本省各部的卡片会带这种参数）
+		if (LEAVES[f]) {
+			return p.deptId === f;
+		}
+		if (d2 !== f) {
+			return false;
+		}
+		return state.dept3Filter ? p.deptId === state.dept3Filter : true;
+	}
+
+	function renderProjectForm(container, project) {
+		var p = project || {};
+		var html = '<div class="mrf-formbox"><form class="mrf-form" id="mrf-project-edit">';
+		// 新建时默认带出自己所在的三级部门；编辑时保留原值（可能确实未分配）
+		var dept = project ? (p.deptId || '') : (MY_DEPT3 || '');
+		html += '<div class="mrf-three">';
+		html += textInput('clientName', '客户名称', p.clientName, '例如：华远重工股份有限公司');
+		html += textInput('name', '项目名称', p.name, '例如：数控设备直租 5000 万元');
+		html += deptSelect(dept);
+		html += '</div>';
+
+		html += '<div class="mrf-three">';
+		html += selectInput('bizType', '业务类型', BIZ_TYPES, p.bizType || 'direct');
+		html += textInput('assetDesc', '租赁物', p.assetDesc, '例如：五轴加工中心 12 台');
+		html += numberInput('amount', '项目金额（万元）', p.amount, 10);
+		html += '</div>';
+
+		html += '<div class="mrf-three">';
+		html += numberInput('termMonths', '期限（月）', p.termMonths, 1);
+		html += numberInput('rate', '综合收益率（%）', p.rate, 0.01);
+		html += selectInput('stage', '当前阶段', stageMap(), p.stage || 'reserve');
+		html += '</div>';
+
+		html += '<div class="mrf-three">';
+		html += selectInput('status', '项目状态', PROJ_STATUS, p.status || 'active');
+		html += '<div class="mrf-field"><label>下一步日期</label><input type="date" name="nextDate" value="' + esc((p.nextDate || '').slice(0, 10)) + '"></div>';
+		html += '<div class="mrf-field"><label>计划起租日</label><input type="date" name="dueDate" value="' + esc((p.dueDate || '').slice(0, 10)) + '"></div>';
+		html += '</div>';
+
+		html += textInput('nextAction', '下一步动作', p.nextAction, '例如：补充近三年审计报告');
+
+		html += '<div class="mrf-field"><label>备注<span class="mrf-tip">担保方式、资金来源、特殊条款</span></label>'
+			+ '<textarea class="short" name="description">' + esc(p.description) + '</textarea></div>';
+		html += '<input type="hidden" name="startDate" value="' + esc((p.startDate || '').slice(0, 10)) + '">';
+
+		html += '<div class="mrf-form-foot"><button type="button" class="mrf-btn ghost" id="mrf-project-cancel">取消</button>'
+			+ '<button type="submit" class="mrf-btn">' + (project ? '保存修改' : '创建项目') + '</button></div>';
+		html += '</form></div>';
+		container.innerHTML = html;
+
+		var form = document.getElementById('mrf-project-edit');
+		document.getElementById('mrf-project-cancel').addEventListener('click', function () {
+			container.innerHTML = '';
+			state.projectFormOpen = false;
+		});
+		form.addEventListener('submit', function (e) {
+			e.preventDefault();
+			var payload = {
+				name: form.querySelector('[name="name"]').value,
+				clientName: form.clientName.value,
+				bizType: form.bizType.value,
+				deptId: form.deptId.value,
+				assetDesc: form.assetDesc.value,
+				amount: parseInt(form.amount.value, 10) || 0,
+				termMonths: parseInt(form.termMonths.value, 10) || 0,
+				rate: parseFloat(form.rate.value) || 0,
+				stage: form.stage.value,
+				status: form.status.value,
+				nextAction: form.nextAction.value,
+				nextDate: form.nextDate.value,
+				dueDate: form.dueDate.value,
+				startDate: form.startDate.value,
+				description: form.description.value
+			};
+			if (project) {
+				payload.id = project.id;
+			}
+			api('/api/project', 'POST', payload).then(function () {
+				toast(project ? '已保存' : '项目已创建');
+				if (project) {
+					window.location.reload();
+				} else {
+					renderProjects();
+				}
+			}).catch(function (err) {
+				toast('操作失败：' + err.message, true);
+			});
+		});
+	}
+
+	function stageMap() {
+		var map = {};
+		STAGES.forEach(function (s) {
+			map[s.key] = s.label;
+		});
+		return map;
+	}
+
+	function textInput(name, label, value, placeholder) {
+		return '<div class="mrf-field"><label>' + label + '</label>'
+			+ '<input type="text" name="' + name + '" value="' + esc(value) + '" placeholder="' + esc(placeholder || '') + '"></div>';
+	}
+
+	function numberInput(name, label, value, step) {
+		return '<div class="mrf-field"><label>' + label + '</label>'
+			+ '<input type="number" min="0" step="' + step + '" name="' + name + '" value="'
+			+ (value === null || value === undefined ? '' : esc(value)) + '"></div>';
+	}
+
+	function selectInput(name, label, map, current) {
+		var html = '<div class="mrf-field"><label>' + label + '</label><select name="' + name + '">';
+		Object.keys(map).forEach(function (k) {
+			html += '<option value="' + k + '"' + (current === k ? ' selected' : '') + '>' + esc(map[k]) + '</option>';
+		});
+		return html + '</select></div>';
+	}
+
+	/** 归属部门：按管理幅度给选项 */
+	function deptSelect(current) {
+		// 业务主管、客户经理：项目固定在自己部门
+		if ((SCOPE === 'dept3' || SCOPE === 'self') && MY_DEPT3) {
+			return '<div class="mrf-field"><label>归属部门</label>'
+				+ '<input type="text" value="' + esc(leafNameOf(MY_DEPT3)) + '" disabled>'
+				+ '<input type="hidden" name="deptId" value="' + esc(MY_DEPT3) + '"></div>';
+		}
+		var allowed = DEPT2.filter(function (l2) {
+			return SCOPE === 'root' || (MY_DEPT2 && l2.id === MY_DEPT2);
+		});
+		var allowNone = SCOPE === 'root' || !MY_DEPT3;
+		var html = '<div class="mrf-field"><label>归属部门<span class="mrf-tip">三级部门</span></label>'
+			+ '<select name="deptId">' + (allowNone ? '<option value=""' + (current ? '' : ' selected') + '>未分配</option>' : '');
+		allowed.forEach(function (l2) {
+			var children = l2.children || [];
+			if (!children.length) {
+				return;
+			}
+			html += '<optgroup label="' + esc(l2.name) + '">';
+			children.forEach(function (l3) {
+				html += '<option value="' + l3.id + '"' + (current === l3.id ? ' selected' : '') + '>'
+					+ esc(l3.name) + '</option>';
+			});
+			html += '</optgroup>';
+		});
+		return html + '</select></div>';
+	}
+
+	/* ---------- 项目详情 ---------- */
+
+	function renderProject(id) {
+		view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
+		api('/api/project/' + id).then(function (data) {
+			var p = data.project;
+			var tasks = data.tasks || [];
+			var html = '';
+
+			html += '<section class="mrf-panel mrf-panel-form">';
+			html += '<div class="mrf-projhead">';
+			html += '<div><a class="mrf-back" href="' + url('/projects') + '">← 全部项目</a>';
+			html += '<h2>' + esc(projectTitle(p)) + pill(p.status) + '</h2>';
+			html += '<p class="mrf-desc">' + esc(p.name) + (p.assetDesc ? ' · ' + esc(p.assetDesc) : '') + '</p>';
+			html += '<p class="mrf-meta"><span>' + esc(BIZ_TYPES[p.bizType] || '直租') + '</span>'
+				+ '<span>' + esc(p.deptId ? deptLabelOf(p.deptId) : '未分配部门') + '</span>'
+				+ '<span>主办 ' + esc(p.ownerName) + '</span>'
+				+ (p.dueDate ? '<span>计划起租 ' + fmtDate(p.dueDate) + '</span>' : '')
+				+ '<span>' + p.taskTotal + ' 个任务</span></p></div>';
+			if (data.canEdit || data.canDelete) {
+				html += '<div class="mrf-head-actions">';
+				if (data.canEdit) {
+					html += '<button type="button" class="mrf-btn ghost" id="mrf-edit-project">编辑</button>';
+				}
+				if (data.canDelete) {
+					html += '<button type="button" class="mrf-btn danger" id="mrf-del-project">删除</button>';
+				}
+				html += '</div>';
+			}
+			html += '</div>';
+
+			html += '<div class="mrf-facts">';
+			html += fact('项目金额', p.amount ? num(p.amount) + ' 万元' : '—');
+			html += fact('期限', p.termMonths ? p.termMonths + ' 个月' : '—');
+			html += fact('综合收益率', p.rate ? Number(p.rate).toFixed(2) + '%' : '—');
+			html += fact('当前阶段', stageLabel(p.stage));
+			html += '</div>';
+
+			html += '<div class="mrf-stagewrap">' + stageBar(p.stage, data.canEdit) + '</div>';
+
+			html += reviewBlock(p, data);
+
+			if (p.nextAction) {
+				var over = isOverdue(p.nextDate);
+				html += '<div class="mrf-next' + (over ? ' is-over' : '') + '">'
+					+ '<span>下一步</span><b>' + esc(p.nextAction) + '</b>'
+					+ (p.nextDate ? '<em>' + fmtDate(p.nextDate) + (over ? ' · 已超期' : '') + '</em>' : '')
+					+ '</div>';
+			}
+
+			html += '<div id="mrf-project-edit-slot"></div>';
+			html += '</section>';
+
+			html += '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>阶段任务<span class="mrf-count">' + tasks.length + '</span></h2>'
+				+ '<button type="button" class="mrf-btn sm ghost" id="mrf-new-task">添加任务</button></div>';
+			html += '<div id="mrf-task-form"></div>';
+			html += '<div class="mrf-panel-body" id="mrf-tasks"></div>';
+			html += '</section>';
+
+			view.innerHTML = html;
+			renderTaskList(tasks);
+			bindProjectActions(p, data);
+			bindStageBar(p, data.canEdit);
+			bindReviewForm(p);
+		}).catch(function (err) {
+			view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		});
+	}
+
+	function fact(label, value) {
+		return '<div class="mrf-fact"><span>' + label + '</span><b>' + esc(value) + '</b></div>';
+	}
+
+	/** 信审结论：信审团队可写，其他人只读 */
+	function reviewBlock(p, data) {
+		var status = p.reviewStatus || '';
+		if (!data.canReview && !status && !p.reviewNote) {
+			return '';
+		}
+		var html = '<div class="mrf-review' + (status === 'reject' ? ' is-reject' : '') + '">';
+		html += '<div class="mrf-review-head"><span>信审意见</span>' + reviewPill(status);
+		if (p.reviewerName) {
+			html += '<em>' + esc(p.reviewerName) + (p.reviewedAt ? ' · ' + esc(fmtStamp(p.reviewedAt)) : '') + '</em>';
+		}
+		html += '</div>';
+		if (p.reviewNote) {
+			html += '<p class="mrf-review-note">' + esc(p.reviewNote) + '</p>';
+		} else if (!data.canReview) {
+			html += '<p class="mrf-review-note is-muted">信审还没有出结论。</p>';
+		}
+		if (data.canReview) {
+			var opts = [
+				['', '待审查'],
+				['doing', '审查中'],
+				['pass', '通过'],
+				['cond', '有条件通过'],
+				['reject', '否决']
+			];
+			html += '<form class="mrf-review-form" id="mrf-review-form">';
+			html += '<select name="status">';
+			opts.forEach(function (o) {
+				html += '<option value="' + o[0] + '"' + (status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+			});
+			html += '</select>';
+			html += '<textarea name="note" rows="2" placeholder="审查意见：增信措施、前提条件、限制性条款、否决理由">'
+				+ esc(p.reviewNote || '') + '</textarea>';
+			html += '<button type="submit" class="mrf-btn sm">提交结论</button>';
+			html += '</form>';
+			html += '<p class="mrf-hint">储备阶段不能出结论；把结论改回「待审查」会清空审查人和意见。</p>';
+		}
+		return html + '</div>';
+	}
+
+	function bindReviewForm(project) {
+		var form = document.getElementById('mrf-review-form');
+		if (!form) {
+			return;
+		}
+		form.addEventListener('submit', function (e) {
+			e.preventDefault();
+			var btn = form.querySelector('button[type="submit"]');
+			btn.disabled = true;
+			api('/api/project/' + project.id + '/review', 'POST', {
+				status: form.status.value,
+				note: form.note.value
+			}).then(function () {
+				toast('已提交信审结论');
+				renderProject(state.projectId);
+			}).catch(function (err) {
+				toast('提交失败：' + err.message, true);
+				btn.disabled = false;
+			});
+		});
+	}
+
+	function stageBar(current, editable) {
+		var idx = STAGE_INDEX[current] || 0;
+		var html = '<div class="mrf-stagebar">';
+		STAGES.forEach(function (s, i) {
+			var cls = i < idx ? ' is-done' : (i === idx ? ' is-on' : '');
+			html += '<button type="button" class="mrf-stage' + cls + '"' + (editable ? ' data-stage="' + s.key + '"' : ' disabled') + '>'
+				+ '<i></i><b>' + s.label + '</b></button>';
+		});
+		return html + '</div>';
+	}
+
+	function bindStageBar(project, editable) {
+		if (!editable) {
+			return;
+		}
+		view.querySelectorAll('[data-stage]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var stage = btn.dataset.stage;
+				if (stage === project.stage) {
+					return;
+				}
+				api('/api/project/' + project.id + '/stage', 'POST', { stage: stage }).then(function () {
+					toast('已推进到「' + stageLabel(stage) + '」');
+					renderProject(state.projectId);
+				}).catch(function (err) {
+					toast('操作失败：' + err.message, true);
+				});
+			});
+		});
+	}
+
+	function renderTaskList(tasks) {
+		var box = document.getElementById('mrf-tasks');
+		if (!box) {
+			return;
+		}
+		if (!tasks.length) {
+			box.innerHTML = '<p class="mrf-muted">还没有任务，点右上角「添加任务」。</p>';
+			return;
+		}
+
+		var groups = [
+			{ key: 'doing', label: '进行中' },
+			{ key: 'todo', label: '待办' },
+			{ key: 'done', label: '已完成' }
+		];
+		var html = '';
+		groups.forEach(function (g) {
+			var list = tasks.filter(function (t) {
+				return t.status === g.key;
+			});
+			if (!list.length) {
+				return;
+			}
+			html += '<div class="mrf-taskgroup">';
+			html += '<div class="mrf-taskgroup-title">' + g.label + '<em>' + list.length + '</em></div>';
+			html += '<ul class="mrf-tasks">';
+			list.forEach(function (t) {
+				var done = t.status === 'done';
+				var over = !done && isOverdue(t.dueDate);
+				html += '<li class="mrf-trow">';
+				html += '<button type="button" class="mrf-tick' + (done ? ' on' : '') + '"'
+					+ ' data-task="' + t.id + '" data-status="' + t.status + '"'
+					+ ' aria-label="' + (done ? '标记为未完成' : '标记为已完成') + '">✓</button>';
+				html += '<div class="mrf-trow-main"><span class="mrf-trow-title' + (done ? ' done' : '') + '">'
+					+ esc(t.title) + '</span></div>';
+				var meta = [];
+				if (t.assigneeName) {
+					meta.push(esc(t.assigneeName));
+				}
+				if (t.dueDate) {
+					meta.push(fmtDate(t.dueDate));
+				}
+				if (meta.length) {
+					html += '<span class="mrf-trow-meta' + (over ? ' is-over' : '') + '">' + meta.join(' · ') + '</span>';
+				}
+				html += '<span class="mrf-dot' + (t.priority === 2 ? ' p2' : (t.priority === 1 ? ' p1' : ''))
+					+ '" title="' + (t.priority === 2 ? '紧急' : (t.priority === 1 ? '重要' : '普通')) + '"></span>';
+				html += '<button type="button" class="mrf-x" data-del-task="' + t.id + '" title="删除任务">×</button>';
+				html += '</li>';
+			});
+			html += '</ul></div>';
+		});
+		box.innerHTML = html;
+
+		box.querySelectorAll('[data-task]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var next = btn.dataset.status === 'done' ? 'todo' : 'done';
+				api('/api/task/' + btn.dataset.task + '/status', 'POST', { status: next }).then(function () {
+					reloadProject();
+				}).catch(function (err) {
+					toast('操作失败：' + err.message, true);
+				});
+			});
+		});
+		box.querySelectorAll('[data-del-task]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				if (!window.confirm('删除这个任务？')) {
+					return;
+				}
+				api('/api/task/' + btn.dataset.delTask, 'DELETE').then(function () {
+					reloadProject();
+				}).catch(function (err) {
+					toast('删除失败：' + err.message, true);
+				});
+			});
+		});
+	}
+
+	function reloadProject() {
+		renderProject(state.projectId);
+	}
+
+	function bindProjectActions(project, data) {
+		var editBtn = document.getElementById('mrf-edit-project');
+		if (editBtn) {
+			editBtn.addEventListener('click', function () {
+				renderProjectForm(document.getElementById('mrf-project-edit-slot'), project);
+			});
+		}
+		var delBtn = document.getElementById('mrf-del-project');
+		if (delBtn) {
+			delBtn.addEventListener('click', function () {
+				if (!window.confirm('删除项目「' + projectTitle(project) + '」及其全部任务？')) {
+					return;
+				}
+				api('/api/project/' + project.id, 'DELETE').then(function () {
+					window.location.href = url('/projects');
+				}).catch(function (err) {
+					toast('删除失败：' + err.message, true);
+				});
+			});
+		}
+
+		var newTaskBtn = document.getElementById('mrf-new-task');
+		if (newTaskBtn) {
+			newTaskBtn.addEventListener('click', function () {
+				var slot = document.getElementById('mrf-task-form');
+				if (state.taskFormOpen) {
+					slot.innerHTML = '';
+					state.taskFormOpen = false;
+					return;
+				}
+				state.taskFormOpen = true;
+				renderTaskForm(slot, project.id, data.members || []);
+			});
+		}
+	}
+
+	function renderTaskForm(container, projectId, members) {
+		var html = '<form class="mrf-inline-form" id="mrf-task-edit">';
+		html += '<input type="text" name="title" required placeholder="例如：补充近三年审计报告">';
+		html += '<select name="assigneeId"><option value="">未指派</option>';
+		members.forEach(function (m) {
+			html += '<option value="' + esc(m.uid) + '">' + esc(m.name) + '</option>';
+		});
+		html += '</select>';
+		html += '<select name="priority"><option value="0">普通</option><option value="1">重要</option><option value="2">紧急</option></select>';
+		html += '<input type="date" name="dueDate">';
+		html += '<button type="submit" class="mrf-btn sm">添加</button>';
+		html += '<button type="button" class="mrf-btn ghost sm" id="mrf-task-cancel">取消</button>';
+		html += '</form>';
+		container.innerHTML = html;
+
+		document.getElementById('mrf-task-cancel').addEventListener('click', function () {
+			container.innerHTML = '';
+			state.taskFormOpen = false;
+		});
+		var form = document.getElementById('mrf-task-edit');
+		form.querySelector('input[name="title"]').focus();
+		form.addEventListener('submit', function (e) {
+			e.preventDefault();
+			api('/api/task', 'POST', {
+				projectId: projectId,
+				title: form.title.value,
+				assigneeId: form.assigneeId.value,
+				priority: parseInt(form.priority.value, 10),
+				dueDate: form.dueDate.value,
+				status: 'todo'
+			}).then(function () {
+				state.taskFormOpen = false;
+				reloadProject();
+			}).catch(function (err) {
+				toast('添加失败：' + err.message, true);
+			});
+		});
+	}
+
+	/* ---------- 信审工作台 ---------- */
+
+	function renderReview() {
+		view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
+		api('/api/dashboard').then(function (data) {
+			var stageKeys = ['dd', 'risk', 'approve'];
+			var queue = (data.projects || []).filter(function (p) {
+				return stageKeys.indexOf(p.stage) >= 0;
+			});
+			var pending = queue.filter(function (p) {
+				return !p.reviewStatus || p.reviewStatus === 'doing';
+			});
+			var decided = queue.filter(function (p) {
+				return p.reviewStatus && p.reviewStatus !== 'doing';
+			});
+			function sum(list) {
+				var s = 0;
+				list.forEach(function (p) {
+					s += p.amount || 0;
+				});
+				return s;
+			}
+			function byStatus(list, status) {
+				return list.filter(function (p) {
+					return p.reviewStatus === status;
+				});
+			}
+
+			var html = '<div class="mrf-kpis">';
+			html += '<div class="mrf-kpi"><b>' + pending.length + '<small> 个</small></b>'
+				+ '<span>待出结论</span><em>' + num(sum(pending)) + ' 万元</em></div>';
+			html += '<div class="mrf-kpi"><b>' + byStatus(queue, 'pass').length + '<small> 个</small></b>'
+				+ '<span>已通过</span><em>' + num(sum(byStatus(queue, 'pass'))) + ' 万元</em></div>';
+			html += '<div class="mrf-kpi"><b>' + byStatus(queue, 'cond').length + '<small> 个</small></b>'
+				+ '<span>有条件通过</span><em>' + num(sum(byStatus(queue, 'cond'))) + ' 万元</em></div>';
+			html += '<div class="mrf-kpi"><b>' + byStatus(queue, 'reject').length + '<small> 个</small></b>'
+				+ '<span>否决</span><em>' + num(sum(byStatus(queue, 'reject'))) + ' 万元</em></div>';
+			html += '</div>';
+
+			html += '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>待审查队列<span class="mrf-count">' + pending.length + '</span></h2>'
+				+ '<a href="' + url('/projects') + '">全部项目</a></div>';
+			html += '<div class="mrf-panel-body">';
+			html += pending.length
+				? reviewRows(pending)
+				: '<p class="mrf-muted">尽调、风审、审批阶段的项目都已出结论。</p>';
+			html += '</div></section>';
+
+			if (decided.length) {
+				html += '<section class="mrf-panel">';
+				html += '<div class="mrf-panel-head"><h2>已出结论<span class="mrf-count">' + decided.length + '</span></h2></div>';
+				html += '<div class="mrf-panel-body">' + reviewRows(decided) + '</div></section>';
+			}
+
+			html += '<p class="mrf-hint">只看尽调、风审、审批三个阶段；点项目进去写意见和结论。</p>';
+
+			view.innerHTML = html;
+			bindProjectRows();
+		}).catch(function (err) {
+			view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		});
+	}
+
+	function reviewRows(projects) {
+		var html = '<ul class="mrf-rqlist">';
+		projects.forEach(function (p) {
+			html += '<li class="mrf-rqrow" data-project="' + p.id + '">';
+			html += '<div class="mrf-rq-main"><b>' + esc(projectTitle(p)) + '</b>'
+				+ '<span>' + esc(p.name) + ' · ' + esc(deptLabelOf(p.deptId)) + ' · 主办 ' + esc(p.ownerName || '—') + '</span>'
+				+ (p.reviewNote ? '<em class="mrf-rq-note">' + esc(p.reviewNote) + '</em>' : '')
+				+ '</div>';
+			html += '<div class="mrf-rq-amt">' + (p.amount ? num(p.amount) + '<small> 万</small>' : '—') + '</div>';
+			html += '<div class="mrf-rq-stage">' + stagePill(p.stage) + '</div>';
+			html += '<div class="mrf-rq-status">' + reviewPill(p.reviewStatus || '') + '</div>';
+			html += '</li>';
+		});
+		return html + '</ul>';
+	}
+
+	/* ---------- 组织与角色 ---------- */
+
+	function canText(can) {
+		can = can || {};
+		var out = [];
+		if (can.team) {
+			out.push('看团队汇报');
+		}
+		if (can.create) {
+			out.push('新建项目');
+		}
+		var edit = { all: '改全辖项目', dept2: '改本省项目', dept3: '改本部门项目', own: '改本人项目', none: '不改项目' }[can.edit];
+		if (edit) {
+			out.push(edit);
+		}
+		if (can.delete) {
+			out.push('删项目');
+		}
+		if (can.review) {
+			out.push('出信审结论');
+		}
+		return out.join(' · ');
+	}
+
+	function scopeText(scope) {
+		return { root: '全辖', dept2: '本省', dept3: '本部门', self: '本人', credit: '全辖只读' }[scope] || '无';
+	}
+
+	function personCard(p) {
+		return '<span class="mrf-person"><b>' + esc(p.name) + '</b><em>' + esc(p.roleName) + '</em></span>';
+	}
+
+	function renderTeam() {
+		view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
+		api('/api/org').then(function (data) {
+			var html = '<div class="mrf-cols is-org">';
+
+			html += '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>组织架构<span class="mrf-count">' + esc(data.root) + '</span></h2>'
+				+ '<span class="mrf-ph-right"><span class="mrf-scopetag">' + num(data.total) + ' 人</span>'
+				+ (CAN_CONFIGURE ? '<a class="mrf-btn ghost sm" href="' + url('/settings') + '?tab=members">调整归属</a>' : '')
+				+ '</span></div>';
+			html += '<div class="mrf-panel-body mrf-orgbody">';
+
+			html += '<div class="mrf-orglv">一级 · 本部<em>' + data.hq.length + ' 人</em></div>';
+			html += '<div class="mrf-orgrow">' + (data.hq.length
+				? data.hq.map(personCard).join('')
+				: '<span class="mrf-muted">还没有配置总经理、助理、渠道经理、运营经理</span>') + '</div>';
+
+			(data.depts || []).forEach(function (d) {
+				var count = (d.directors || []).length + (d.members || []).length;
+				(d.children || []).forEach(function (c) {
+					count += (c.supervisors || []).length + (c.members || []).length;
+				});
+				html += '<div class="mrf-orgdept">';
+				html += '<div class="mrf-orgdept-head"><b>' + esc(d.name) + '</b><span>' + count + ' 人</span></div>';
+				html += '<div class="mrf-orgrow">' + ((d.directors || []).length
+					? d.directors.map(personCard).join('')
+					: '<span class="mrf-muted is-warn">未配区域总监</span>') + '</div>';
+
+				(d.children || []).forEach(function (c) {
+					html += '<div class="mrf-orgleaf">';
+					html += '<div class="mrf-orgleaf-head"><b>' + esc(c.name) + '</b>';
+					html += (c.supervisors || []).length
+						? '<em>' + c.supervisors.map(function (s) {
+							return esc(s.name);
+						}).join('、') + ' · 业务主管</em>'
+						: '<em class="is-warn">未配业务主管</em>';
+					html += '<span>' + (c.members || []).length + ' 名客户经理</span></div>';
+					if ((c.members || []).length) {
+						html += '<div class="mrf-chips">';
+						c.members.forEach(function (m) {
+							html += '<span class="mrf-chip">' + esc(m.name) + '</span>';
+						});
+						html += '</div>';
+					}
+					html += '</div>';
+				});
+
+				if ((d.members || []).length) {
+					html += '<p class="mrf-hint">省部直属：' + d.members.map(function (m) {
+						return esc(m.name);
+					}).join('、') + '</p>';
+				}
+				html += '</div>';
+			});
+
+			var credit = data.credit || { lead: [], managers: [] };
+			html += '<div class="mrf-orgdept is-credit">';
+			html += '<div class="mrf-orgdept-head"><b>信审团队</b><span>' + (credit.lead.length + credit.managers.length) + ' 人</span></div>';
+			html += '<div class="mrf-orgrow">' + (credit.lead.length + credit.managers.length
+				? credit.lead.concat(credit.managers).map(personCard).join('')
+				: '<span class="mrf-muted is-warn">还没有配置信审主管、信审经理</span>') + '</div>';
+			html += '</div>';
+
+			if ((data.unassigned || []).length) {
+				html += '<div class="mrf-orgdept is-void">';
+				html += '<div class="mrf-orgdept-head"><b>未配置部门 / 角色</b><span>' + data.unassigned.length + ' 人</span></div>';
+				html += '<div class="mrf-orgrow">' + data.unassigned.map(function (p) {
+					return '<span class="mrf-person is-void"><b>' + esc(p.name) + '</b><em>' + esc(p.roleName) + '</em></span>';
+				}).join('') + '</div>';
+				html += '<p class="mrf-hint">把他们加进部门组和岗位组后，才会进入上面的架构和各自的数据范围。'
+					+ (CAN_CONFIGURE ? ' 现在可以直接在<a href="' + url('/settings') + '?tab=members">设置 → 人员归属</a>里一键调整。' : '')
+					+ '</p>';
+				html += '</div>';
+			}
+
+			html += '</div></section>';
+
+			html += '<aside class="mrf-side mrf-roleside">';
+			html += '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>岗位与权限</h2><span class="mrf-scopetag">9 个岗位</span></div>';
+			html += '<div class="mrf-panel-body"><div class="mrf-rolecards">';
+			ROLES.forEach(function (r) {
+				html += '<div class="mrf-rolecard">';
+				html += '<div class="mrf-rolecard-head"><b>' + esc(r.name) + '</b><em>' + esc(roleLevelName(r.level)) + '</em></div>';
+				html += '<p>' + esc(r.duty) + '</p>';
+				html += '<div class="mrf-rolecard-foot"><span>' + esc(scopeText(r.scope)) + '</span>'
+					+ '<span>' + esc(canText(r.can)) + '</span></div>';
+				html += '</div>';
+			});
+			html += '</div></div></section>';
+
+			html += '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>组名对照</h2></div>';
+			html += '<div class="mrf-panel-body"><details class="mrf-groupplan">'
+				+ '<summary>在 Nextcloud 建这些组并把人放进去</summary><ul>';
+			GROUP_PLAN.forEach(function (g) {
+				html += '<li><b>' + esc(g.group) + '</b><span>' + esc(g.scope) + '</span></li>';
+			});
+			html += '</ul></details></div></section>';
+
+			html += '</aside></div>';
+			view.innerHTML = html;
+		}).catch(function (err) {
+			view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		});
+	}
+
+	/* ---------- 设置：组织与岗位 / 人员归属 ---------- */
+
+	var SET = null;
+	var ROSTER = {members: [], stats: {}};
+	var MEM = {tab: 'structure', q: '', filter: 'all', sel: {}, editing: '', msg: ''};
+
+	var CAN_CONFIGURE = root.dataset.canConfigure === '1';
+
+	function renderSettings() {
+		view.innerHTML = '<div class="mrf-loading">正在读取配置…</div>';
+		Promise.all([
+			api('/api/settings'),
+			api('/api/roster').catch(function () {
+				return null;
+			})
+		]).then(function (res) {
+			SET = res[0];
+			if (res[1]) {
+				ROSTER = res[1];
+			}
+			MEM.tab = settingsTab();
+			paintSettings();
+		}).catch(function (err) {
+			view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		});
+	}
+
+	function settingsTab() {
+		var m = /[?&]tab=([a-z]+)/.exec(window.location.search || '');
+		if (m && m[1] === 'members') {
+			MEM.tab = 'members';
+		}
+		return MEM.tab === 'members' ? 'members' : 'structure';
+	}
+
+	function leafTotal(tree) {
+		var n = 0;
+		(tree || []).forEach(function (l2) {
+			n += (l2.children || []).length;
+		});
+		return n;
+	}
+
+	function paintSettings() {
+		var cfg = SET.config;
+		var imp = SET.impact || {};
+		var warnings = SET.warnings || [];
+
+		var html = '<div class="mrf-cols is-settings"><div class="mrf-set-main">';
+
+		html += '<section class="mrf-panel">';
+		html += '<div class="mrf-panel-head"><h2>部门结构<span class="mrf-count">'
+			+ cfg.tree.length + ' 个二级 / ' + leafTotal(cfg.tree) + ' 个三级</span></h2>'
+			+ '<span class="mrf-scopetag">' + (SET.custom ? '已自定义' : '出厂默认') + '</span></div>';
+		html += '<div class="mrf-panel-body">';
+		html += '<p class="mrf-hint">三级部门右侧的编码会写进项目数据，<b>改名安全、编码锁死</b>。新增部门编码留空会自动生成。'
+			+ '组名里出现部门名（如「湖北一部」）就能自动把人归到该部门。</p>';
+		html += '<div class="mrf-field"><label>一级部门名称</label>'
+			+ '<input type="text" id="set-root" value="' + esc(cfg.root) + '" maxlength="40" placeholder="例如：华中业务部"></div>';
+		html += '<div class="mrf-l2list">';
+		cfg.tree.forEach(function (l2, i) {
+			html += l2Row(l2, i, cfg.tree.length);
+		});
+		html += '</div>';
+		html += '<button type="button" class="mrf-btn ghost sm" id="set-add-l2">添加二级部门</button>';
+		html += '</div></section>';
+
+		html += '<section class="mrf-panel">';
+		html += '<div class="mrf-panel-head"><h2>岗位与组名</h2>'
+			+ '<span class="mrf-scopetag">左边是你现在用的组名</span></div>';
+		html += '<div class="mrf-panel-body">';
+		html += '<p class="mrf-hint">Nextcloud 组名对上这里任意一个别名，这个人就被认成对应岗位；'
+			+ '「区域总监」「业务主管」后面加 <code>-湖北业务部</code>、<code>-湖北一部</code> 可指定部门。'
+			+ '英文 id（如 <code>director-hb1</code>）也能识别。</p>';
+		html += '<div class="mrf-rolelines">';
+		ROLES.forEach(function (r) {
+			html += roleLine(r);
+		});
+		html += '</div>';
+		html += '<div class="mrf-three mrf-set-people">';
+		html += '<div class="mrf-field"><label>成员池<span class="mrf-tip">谁能进应用</span></label>'
+			+ tagsBox('staffGroups', cfg.staffGroups, '组名，回车添加') + '</div>';
+		html += '<div class="mrf-field"><label>管理组<span class="mrf-tip">无岗位组时兜底</span></label>'
+			+ tagsBox('managerGroups', cfg.managerGroups, '组名，回车添加') + '</div>';
+		html += '<div class="mrf-field"><label>信审团队名称</label>'
+			+ '<input type="text" id="set-credit" value="' + esc(cfg.creditDept) + '" maxlength="30"></div>';
+		html += '</div>';
+		html += '</div></section>';
+
+		html += '</div><aside class="mrf-set-side">';
+
+		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>配置体检</h2>'
+			+ (warnings.length ? '<span class="mrf-scopetag is-warn">' + warnings.length + ' 项</span>' : '<span class="mrf-scopetag">通过</span>')
+			+ '</div><div class="mrf-panel-body">';
+		if (warnings.length) {
+			html += '<ul class="mrf-warnlist">';
+			warnings.forEach(function (w) {
+				html += '<li>' + esc(w) + '</li>';
+			});
+			html += '</ul>';
+		} else {
+			html += '<p class="mrf-hint">部门、组名都没问题。</p>';
+		}
+		html += '</div></section>';
+
+		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>当前影响</h2>'
+			+ '<a href="' + url('/team') + '">组织页</a></div><div class="mrf-panel-body">';
+		html += impactHtml(imp);
+		html += '</div></section>';
+
+		var missing = SET.missingGroups || [];
+		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>建议建的组</h2>'
+			+ (missing.length ? '<span class="mrf-scopetag is-warn">缺 ' + missing.length + ' 个</span>' : '<span class="mrf-scopetag">齐全</span>')
+			+ '</div>'
+			+ '<div class="mrf-panel-body"><details class="mrf-groupplan"><summary>按当前配置应当建 '
+			+ (SET.groupPlan || []).length + ' 个组</summary><ul>';
+		(SET.groupPlan || []).forEach(function (g) {
+			var missing = (SET.missingGroups || []).indexOf(g.group) >= 0;
+			html += '<li><b>' + esc(g.group) + '</b><span class="' + (missing ? 'is-warn' : '') + '">'
+				+ (missing ? '未建' : '已存在') + '</span></li>';
+		});
+		html += '</ul></details></div></section>';
+
+		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>恢复默认</h2></div>'
+			+ '<div class="mrf-panel-body"><p class="mrf-hint">回到出厂配置（华中业务部 / 4 省 9 部 / 中文组名）。'
+			+ '项目数据不受影响，只是部门与岗位的识别口径变了。</p>'
+			+ '<button type="button" class="mrf-btn ghost sm" id="set-reset">恢复出厂配置</button></div></section>';
+
+		html += '</aside></div>';
+
+		var nav = '<div class="mrf-setnav" role="tablist">'
+			+ '<button type="button" class="mrf-setnav-btn' + (MEM.tab === 'structure' ? ' is-active' : '') + '" data-tab="structure">部门与岗位</button>'
+			+ '<button type="button" class="mrf-setnav-btn' + (MEM.tab === 'members' ? ' is-active' : '') + '" data-tab="members">人员归属'
+			+ '<em id="nav-mem-n">' + num((ROSTER.stats || {}).total || 0) + '</em></button>'
+			+ '</div>';
+
+		// 二级标签与保存动作同一条工具条：避免页面顶部叠两条横幅
+		var actions = '<div class="mrf-setact">'
+			+ '<span id="set-msg" class="mrf-setmsg">改完点保存，保存后页面会自动刷新</span>'
+			+ '<button type="button" class="mrf-btn ghost sm" id="set-cancel">放弃修改</button>'
+			+ '<button type="button" class="mrf-btn sm" id="set-save">保存配置</button></div>';
+
+		view.innerHTML = '<div class="mrf-sethead">' + nav + actions + '</div>'
+			+ '<div class="mrf-setpane" data-pane="structure"' + (MEM.tab === 'structure' ? '' : ' hidden') + '>'
+			+ html + '</div>'
+			+ '<div class="mrf-setpane" data-pane="members"' + (MEM.tab === 'members' ? '' : ' hidden') + '>'
+			+ memberPane() + '</div>';
+
+		bindSetNav();
+		syncSetHead();
+		bindSettings();
+		bindMembers();
+	}
+
+	if (window.addEventListener) {
+		window.addEventListener('resize', function () {
+			if (state.page === 'settings') {
+				syncSetHead();
+			}
+		});
+	}
+
+	function bindSetNav() {
+		view.querySelectorAll('.mrf-setnav-btn').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var tab = btn.dataset.tab === 'members' ? 'members' : 'structure';
+				if (tab === MEM.tab) {
+					return;
+				}
+				MEM.tab = tab;
+				MEM.editing = '';
+				view.querySelectorAll('.mrf-setnav-btn').forEach(function (b) {
+					b.classList.toggle('is-active', b === btn);
+				});
+				view.querySelectorAll('.mrf-setpane').forEach(function (pane) {
+					pane.hidden = pane.dataset.pane !== tab;
+				});
+				try {
+					var next = window.location.pathname + (tab === 'members' ? '?tab=members' : '');
+					window.history.replaceState(null, '', next);
+				} catch (e) {
+					// 沙箱里改不了地址就算了
+				}
+			});
+		});
+	}
+
+	/* ---------- 人员归属 ---------- */
+
+	function memStats() {
+		return (ROSTER && ROSTER.stats) || {};
+	}
+
+	function memStatsHtml() {
+		var st = memStats();
+		return '<div><b>' + num(st.total || 0) + '</b><span>成员</span></div>'
+			+ '<div><b>' + num(st.assigned || 0) + '</b><span>已归部门</span></div>'
+			+ '<div class="' + (st.noDept ? 'is-warn' : '') + '"><b>' + num(st.noDept || 0) + '</b><span>未归部门</span></div>'
+			+ '<div class="' + (st.noRole ? 'is-warn' : '') + '"><b>' + num(st.noRole || 0) + '</b><span>未分岗位</span></div>'
+			+ (st.noPool ? '<div class="is-warn"><b>' + num(st.noPool) + '</b><span>不在成员池</span></div>' : '');
+	}
+
+	function memberPane() {
+		var st = memStats();
+		var html = '<section class="mrf-panel">';
+		html += '<div class="mrf-panel-head"><h2>人员归属<span class="mrf-count">谁能看到谁的数据，就靠这里定</span></h2>'
+			+ '<span class="mrf-scopetag">' + num(st.total || 0) + ' 人</span></div>';
+		html += '<div class="mrf-panel-body">';
+		html += '<p class="mrf-hint">这里只动<b>部门组</b>和<b>岗位组</b>：成员池、管理组、管理员组和其他应用建的组都不会被改。'
+			+ '「区域总监」只到省，「业务主管 / 客户经理」要到具体三级部门；「总经理 / 信审」是跨部门岗位，不需要选部门。</p>';
+
+		html += '<div class="mrf-setstats is-mem" id="mem-stats">' + memStatsHtml() + '</div>';
+
+		html += '<div class="mrf-membar">'
+			+ '<input type="search" id="mem-q" class="mrf-msearch" placeholder="搜姓名或账号" value="' + esc(MEM.q) + '">'
+			+ '<div class="mrf-memfilters">'
+			+ memChip('all', '全部')
+			+ memChip('nodept', '未归部门')
+			+ memChip('norole', '未分岗位')
+			+ memChip('nopool', '不在成员池')
+			+ '</div></div>';
+
+		html += bulkBar();
+
+		html += '<div class="mrf-mtable-wrap"><table class="mrf-mtable"><thead><tr>'
+			+ '<th class="mrf-ck"><input type="checkbox" id="mem-all" aria-label="全选当前筛选"></th>'
+			+ '<th>姓名</th><th>部门</th><th>岗位</th><th>数据范围</th>'
+			+ '<th class="mrf-rowact"><span class="mrf-sronly">操作</span></th>'
+			+ '</tr></thead><tbody id="mem-body">' + memberRows() + '</tbody></table></div>';
+
+		html += '<p class="mrf-hint" id="mem-msg">' + (MEM.msg ? esc(MEM.msg) : '') + '</p>';
+		html += '</div></section>';
+		return html;
+	}
+
+	function memChip(key, label) {
+		var st = memStats();
+		var n = key === 'all' ? st.total : key === 'nodept' ? st.noDept : key === 'norole' ? st.noRole : st.noPool;
+		return '<button type="button" class="mrf-memchip' + (MEM.filter === key ? ' is-active' : '') + '" data-f="'
+			+ key + '">' + esc(label) + (n ? '<em>' + num(n) + '</em>' : '') + '</button>';
+	}
+
+	function memMatch(m) {
+		var cross = m.scope === 'root' || m.scope === 'credit';
+		if (MEM.filter === 'nodept' && (m.dept3 !== '' || m.dept2 !== '' || cross)) {
+			return false;
+		}
+		if (MEM.filter === 'norole' && m.roleId !== 'none') {
+			return false;
+		}
+		if (MEM.filter === 'nopool' && m.inPool) {
+			return false;
+		}
+		if (MEM.q) {
+			var q = MEM.q.toLowerCase();
+			var hay = String(m.name || '') + ' ' + String(m.uid || '');
+			if (hay.toLowerCase().indexOf(q) < 0) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	function memberRows() {
+		var rows = (ROSTER && ROSTER.members) || [];
+		var list = rows.filter(memMatch);
+		if (!list.length) {
+			return '<tr><td colspan="6" class="mrf-mtable-empty">没有符合条件的人</td></tr>';
+		}
+		return list.map(memberRow).join('');
+	}
+
+	function memberRow(m) {
+		var editing = MEM.editing === m.uid;
+		var html = '<tr data-uid="' + esc(m.uid) + '"' + (editing ? ' class="is-edit"' : '') + '>';
+		html += '<td class="mrf-ck"><input type="checkbox" class="mem-ck"' + (MEM.sel[m.uid] ? ' checked' : '')
+			+ ' aria-label="选择 ' + esc(m.name) + '"></td>';
+		html += '<td class="mrf-mwho"><b>' + esc(m.name) + '</b><em>' + esc(m.uid) + '</em>'
+			+ (m.inPool ? '' : '<i class="mrf-minitag is-warn">不在成员池</i>') + '</td>';
+		if (editing) {
+			html += '<td data-label="部门"><select class="mrf-mselect" data-dept>'
+				+ deptOptions(m.dept3 || m.dept2 || '', false) + '</select></td>';
+			html += '<td data-label="岗位"><select class="mrf-mselect" data-role>'
+				+ roleOptions(m.roleId, false) + '</select></td>';
+		} else {
+			html += '<td data-label="部门">' + deptCell(m) + '</td>';
+			html += '<td data-label="岗位"><span class="mrf-mrole">' + esc(m.roleName) + '</span></td>';
+		}
+		html += '<td data-label="范围"><span class="mrf-scopetag">' + esc(m.scopeLabel || '无') + '</span></td>';
+		html += '<td class="mrf-rowact">' + (editing
+			? '<button type="button" class="mrf-btn sm" data-save>保存</button>'
+			+ '<button type="button" class="mrf-icon" data-cancel title="取消">×</button>'
+			: '<button type="button" class="mrf-btn ghost sm" data-edit>调整</button>') + '</td>';
+		return html + '</tr>';
+	}
+
+	function deptCell(m) {
+		var cross = m.scope === 'root' || m.scope === 'credit';
+		var title = (m.groups && m.groups.length) ? '所属组：' + m.groups.join(' / ') : '';
+		if (m.dept3 === '' && m.dept2 === '') {
+			return cross
+				? '<span class="mrf-muted" title="' + esc(title) + '">' + esc(m.deptLabel || '跨部门') + '</span>'
+				: '<span class="mrf-muted is-warn">未分配</span>';
+		}
+		return '<span title="' + esc(title) + '">' + esc(m.deptLabel) + '</span>';
+	}
+
+	/**
+	 * 部门下拉：省部（给区域总监）在前，下面是省内部；信审与「不分部门」放最后。
+	 */
+	function deptOptions(current, keep) {
+		var html = keep ? '<option value="__keep">保持不动</option>' : '';
+		html += '<option value=""' + (current === '' && !keep ? ' selected' : '') + '>不分部门</option>';
+		DEPT2.forEach(function (l2) {
+			html += '<optgroup label="' + esc(l2.name) + '">';
+			html += '<option value="' + esc(l2.id) + '"' + (current === l2.id ? ' selected' : '')
+				+ '>' + esc(l2.name) + '（省部 · 总监）</option>';
+			(l2.children || []).forEach(function (l3) {
+				html += '<option value="' + esc(l3.id) + '"' + (current === l3.id ? ' selected' : '')
+					+ '>' + esc(l3.name) + '</option>';
+			});
+			html += '</optgroup>';
+		});
+		html += '<option value="credit"' + (current === 'credit' ? ' selected' : '') + '>信审团队（不分部门）</option>';
+		return html;
+	}
+
+	function roleOptions(current, keep) {
+		var groups = [
+			['一级本部', ['gm', 'gm_assist', 'channel', 'ops']],
+			['二级省部', ['director']],
+			['三级部门', ['supervisor', 'am']],
+			['信审团队', ['credit_lead', 'credit_mgr']]
+		];
+		var html = keep ? '<option value="__keep">保持不动</option>' : '';
+		groups.forEach(function (row) {
+			html += '<optgroup label="' + esc(row[0]) + '">';
+			row[1].forEach(function (id) {
+				var name = roleName(id);
+				if (!name) {
+					return;
+				}
+				html += '<option value="' + esc(id) + '"' + (current === id ? ' selected' : '') + '>' + esc(name) + '</option>';
+			});
+			html += '</optgroup>';
+		});
+		return html;
+	}
+
+	function bulkBar() {
+		var n = Object.keys(MEM.sel).length;
+		return '<div class="mrf-bulkbar"' + (n ? '' : ' hidden') + '>'
+			+ '<b>已选 <span id="bulk-n">' + n + '</span> 人</b>'
+			+ '<label class="mrf-bulklabel">部门<select id="bulk-dept" class="mrf-mselect">' + deptOptions('', true) + '</select></label>'
+			+ '<label class="mrf-bulklabel">岗位<select id="bulk-role" class="mrf-mselect">' + roleOptions('', true) + '</select></label>'
+			+ '<button type="button" class="mrf-btn" id="bulk-apply">应用调整</button>'
+			+ '<button type="button" class="mrf-btn ghost sm" id="bulk-clear">取消选择</button>'
+			+ '</div>';
+	}
+
+	function refreshMem() {
+		var body = document.getElementById('mem-body');
+		if (!body) {
+			return;
+		}
+		body.innerHTML = memberRows();
+		var stats = document.getElementById('mem-stats');
+		if (stats) {
+			stats.innerHTML = memStatsHtml();
+		}
+		var navN = document.getElementById('nav-mem-n');
+		if (navN) {
+			navN.textContent = num(memStats().total || 0);
+		}
+		var all = document.getElementById('mem-all');
+		if (all) {
+			var list = ((ROSTER && ROSTER.members) || []).filter(memMatch);
+			all.checked = list.length > 0 && list.every(function (m) {
+				return !!MEM.sel[m.uid];
+			});
+		}
+		syncBulk();
+	}
+
+	function syncBulk() {
+		var bar = view.querySelector('.mrf-bulkbar');
+		if (!bar) {
+			return;
+		}
+		var n = Object.keys(MEM.sel).length;
+		bar.hidden = n === 0;
+		var el = document.getElementById('bulk-n');
+		if (el) {
+			el.textContent = n;
+		}
+	}
+
+	function memMsg(text) {
+		MEM.msg = text;
+		var el = document.getElementById('mem-msg');
+		if (el) {
+			el.textContent = text;
+		}
+	}
+
+	function assignMembers(uids, roleId, dept) {
+		var body = {uids: uids};
+		if (roleId !== null) {
+			body.roleId = roleId;
+		}
+		if (dept !== null) {
+			body.dept = dept;
+		}
+		return api('/api/member/assign', 'POST', body).then(function (res) {
+			if (res && res.roster) {
+				ROSTER = {
+					members: res.roster,
+					stats: res.stats || {},
+					creditDept: (ROSTER || {}).creditDept,
+					unassigned: (ROSTER || {}).unassigned
+				};
+			}
+			if (res && res.impact && SET) {
+				SET.impact = res.impact;
+			}
+			var notes = [];
+			(res.results || []).forEach(function (r) {
+				notes = notes.concat(r.notes || []);
+			});
+			refreshMem();
+			return {res: res, notes: notes};
+		});
+	}
+
+	function closeEdit() {
+		MEM.editing = '';
+		refreshMem();
+	}
+
+	function bindMembers() {
+		var q = document.getElementById('mem-q');
+		if (q) {
+			q.addEventListener('input', function () {
+				MEM.q = q.value.trim();
+				refreshMem();
+			});
+		}
+
+		view.querySelectorAll('.mrf-memchip').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				MEM.filter = btn.dataset.f || 'all';
+				view.querySelectorAll('.mrf-memchip').forEach(function (b) {
+					b.classList.toggle('is-active', b === btn);
+				});
+				refreshMem();
+			});
+		});
+
+		var all = document.getElementById('mem-all');
+		if (all) {
+			all.addEventListener('change', function () {
+				var list = ((ROSTER && ROSTER.members) || []).filter(memMatch);
+				list.forEach(function (m) {
+					if (all.checked) {
+						MEM.sel[m.uid] = true;
+					} else {
+						delete MEM.sel[m.uid];
+					}
+				});
+				refreshMem();
+			});
+		}
+
+		var body = document.getElementById('mem-body');
+		if (body) {
+			body.addEventListener('change', function (e) {
+				if (!e.target.classList.contains('mem-ck')) {
+					return;
+				}
+				var tr = e.target.closest('tr');
+				var uid = tr ? tr.dataset.uid : '';
+				if (!uid) {
+					return;
+				}
+				if (e.target.checked) {
+					MEM.sel[uid] = true;
+				} else {
+					delete MEM.sel[uid];
+				}
+				syncBulk();
+			});
+
+			// 换岗位时联动部门：跨部门岗位不需要选部门
+			body.addEventListener('change', function (e) {
+				if (!e.target.classList.contains('mrf-mselect') || !e.target.hasAttribute('data-role')) {
+					return;
+				}
+				var tr = e.target.closest('tr');
+				var deptSel = tr ? tr.querySelector('[data-dept]') : null;
+				if (!deptSel) {
+					return;
+				}
+				var scope = roleScope(e.target.value);
+				var cross = scope === 'root' || scope === 'credit';
+				deptSel.disabled = cross;
+				if (cross) {
+					deptSel.value = '';
+				} else if (scope === 'dept2') {
+					var cur = deptSel.value;
+					if (cur && LEAVES[cur]) {
+						deptSel.value = LEAVES[cur].dept2;
+					}
+				}
+			});
+
+			body.addEventListener('click', function (e) {
+				var tr = e.target.closest('tr');
+				if (!tr) {
+					return;
+				}
+				var uid = tr.dataset.uid;
+				if (e.target.hasAttribute('data-edit')) {
+					MEM.editing = uid;
+					refreshMem();
+					var sel = view.querySelector('tr[data-uid="' + uid + '"] [data-role]');
+					if (sel) {
+						sel.focus();
+					}
+					return;
+				}
+				if (e.target.hasAttribute('data-cancel')) {
+					closeEdit();
+					return;
+				}
+				if (!e.target.hasAttribute('data-save')) {
+					return;
+				}
+				var roleSel = tr.querySelector('[data-role]');
+				var deptSel = tr.querySelector('[data-dept]');
+				var roleId = roleSel ? roleSel.value : '';
+				var dept = deptSel && !deptSel.disabled ? deptSel.value : '';
+				if (!roleId) {
+					toast('先选一个岗位', true);
+					return;
+				}
+				e.target.disabled = true;
+				assignMembers([uid], roleId, dept).then(function (out) {
+					var res = out.res || {};
+					var bad = (res.results || []).filter(function (r) {
+						return !r.ok;
+					});
+					MEM.editing = '';
+					refreshMem();
+					if (bad.length) {
+						toast(bad[0].name + '：' + bad[0].error, true);
+						memMsg(bad[0].error);
+						return;
+					}
+					var name = (res.results && res.results[0] && res.results[0].name) || '已保存';
+					memMsg(name + ' → ' + ((res.results[0] || {}).deptLabel || '')
+						+ ' · ' + ((res.results[0] || {}).roleName || '')
+						+ (out.notes.length ? '（' + out.notes.join('；') + '）' : ''));
+					toast('已保存');
+				}).catch(function (err) {
+					e.target.disabled = false;
+					toast(err.message, true);
+					memMsg('保存失败：' + err.message);
+				});
+			});
+		}
+
+		var apply = document.getElementById('bulk-apply');
+		if (apply) {
+			apply.addEventListener('click', function () {
+				var deptSel = document.getElementById('bulk-dept');
+				var roleSel = document.getElementById('bulk-role');
+				var dept = deptSel ? deptSel.value : '__keep';
+				var roleId = roleSel ? roleSel.value : '__keep';
+				if (dept === '__keep' && roleId === '__keep') {
+					toast('部门和岗位至少选一项', true);
+					return;
+				}
+				var uids = Object.keys(MEM.sel);
+				if (!uids.length) {
+					return;
+				}
+				apply.disabled = true;
+				memMsg('正在调整 ' + uids.length + ' 人…');
+				assignMembers(uids, roleId === '__keep' ? null : roleId, dept === '__keep' ? null : dept)
+					.then(function (out) {
+						apply.disabled = false;
+						var res = out.res || {};
+						var bad = (res.results || []).filter(function (r) {
+							return !r.ok;
+						});
+						MEM.sel = {};
+						if (deptSel) {
+							deptSel.value = '__keep';
+						}
+						if (roleSel) {
+							roleSel.value = '__keep';
+						}
+						refreshMem();
+						if (bad.length) {
+							toast(bad.length + ' 人没调成功，看表格里的提示', true);
+							memMsg('失败 ' + bad.length + ' 人：' + bad.slice(0, 3).map(function (r) {
+								return r.name + '（' + r.error + '）';
+							}).join('；'));
+						} else {
+							toast('已调整 ' + res.done + ' 人');
+							memMsg('已调整 ' + res.done + ' 人' + (out.notes.length ? '；' + out.notes.slice(0, 2).join('；') : ''));
+						}
+					}).catch(function (err) {
+						apply.disabled = false;
+						toast(err.message, true);
+						memMsg('调整失败：' + err.message);
+					});
+			});
+		}
+
+		var clear = document.getElementById('bulk-clear');
+		if (clear) {
+			clear.addEventListener('click', function () {
+				MEM.sel = {};
+				refreshMem();
+			});
+		}
+	}
+
+	function roleScope(id) {
+		for (var i = 0; i < ROLES.length; i++) {
+			if (ROLES[i].id === id) {
+				return ROLES[i].scope;
+			}
+		}
+		return '';
+	}
+
+	function l2Row(l2, i, total) {
+		var used = (SET.lockedIds || {})[l2.id] || 0;
+		var html = '<div class="mrf-l2" data-id="' + esc(l2.id) + '">';
+		html += '<div class="mrf-l2-head">';
+		html += '<input type="text" class="mrf-l2-name" value="' + esc(l2.name) + '" maxlength="30" placeholder="二级部门名称">';
+		html += '<code class="mrf-id"' + (used ? ' title="已有 ' + used + ' 个项目在用这个编码"' : '') + '>'
+			+ esc(l2.id) + (used ? ' · ' + used + ' 项目' : '') + '</code>';
+		html += '<span class="mrf-l2-act">';
+		html += '<button type="button" class="mrf-icon" data-act="up"' + (i === 0 ? ' disabled' : '') + ' title="上移">↑</button>';
+		html += '<button type="button" class="mrf-icon" data-act="down"' + (i === total - 1 ? ' disabled' : '') + ' title="下移">↓</button>';
+		html += '<button type="button" class="mrf-icon is-del" data-act="del" title="删除">×</button>';
+		html += '</span></div>';
+		html += '<div class="mrf-l3list">';
+		(l2.children || []).forEach(function (l3) {
+			var used3 = (SET.lockedIds || {})[l3.id] || 0;
+			html += '<div class="mrf-l3" data-id="' + esc(l3.id) + '">';
+			html += '<input type="text" class="mrf-l3-name" value="' + esc(l3.name) + '" maxlength="30" placeholder="三级部门名称">';
+			html += '<code class="mrf-id">' + esc(l3.id) + (used3 ? ' · ' + used3 + ' 项目' : '') + '</code>';
+			html += '<button type="button" class="mrf-icon is-del" data-act="del" title="删除">×</button>';
+			html += '</div>';
+		});
+		html += '<button type="button" class="mrf-add-l3" data-act="add-l3">+ 三级部门</button>';
+		html += '</div></div>';
+		return html;
+	}
+
+	function scopeWordJs(scope) {
+		return {root: '全辖', dept2: '本省', dept3: '本部门', self: '本人', credit: '全辖只读', none: '无'}[scope] || '无';
+	}
+
+	function roleLine(r) {
+		var withDept = r.id === 'director' || r.id === 'supervisor';
+		var html = '<div class="mrf-roleline" data-role="' + esc(r.id) + '">';
+		html += '<div class="mrf-roleline-head"><b>' + esc(r.name) + '</b>'
+			+ '<span>' + esc(scopeWordJs(r.scope))
+			+ (withDept ? ' · 可加 <code>-' + (r.id === 'director' ? '湖北业务部' : '湖北一部') + '</code>' : '')
+			+ '</span></div>';
+		html += tagsBox(r.id, (SET.config.roleGroups || {})[r.id] || [], '加组名后回车');
+		html += '</div>';
+		return html;
+	}
+
+	function tagsBox(name, list, placeholder) {
+		var html = '<div class="mrf-tags" data-name="' + esc(name) + '">';
+		(list || []).forEach(function (g) {
+			html += '<span class="mrf-tag" data-g="' + esc(g) + '">' + esc(g) + '<i class="mrf-tagx" title="移除">×</i></span>';
+		});
+		html += '<input type="text" class="mrf-taginput" placeholder="' + esc(placeholder || '回车添加') + '">';
+		return html + '</div>';
+	}
+
+	function impactHtml(imp) {
+		if (!imp || !imp.total) {
+			return '<p class="mrf-hint">成员池里还没有人。先把人加进「成员池」里的组，或改这里的组名去对上已有的组。</p>';
+		}
+		var html = '<div class="mrf-setstats">'
+			+ '<div><b>' + imp.total + '</b><span>成员</span></div>'
+			+ '<div><b>' + imp.assigned + '</b><span>已归部门</span></div>'
+			+ '<div class="' + (imp.noDept ? 'is-warn' : '') + '"><b>' + imp.noDept + '</b><span>未归部门</span></div>'
+			+ '</div>';
+
+		var rows = '';
+		ROLES.forEach(function (r) {
+			var n = (imp.byRole || {})[r.id] || 0;
+			if (!n) {
+				return;
+			}
+			rows += '<div class="mrf-dist-row"><span>' + esc(r.name) + '</span><b>' + n + ' 人</b></div>';
+		});
+		if (rows) {
+			html += '<div class="mrf-dist">' + rows + '</div>';
+		}
+		if (imp.noRole) {
+			html += '<p class="mrf-warnline">有 ' + imp.noRole + ' 人没匹配到任何岗位，会按「未分配角色」处理。</p>';
+		}
+		if (imp.orphanProjects && imp.orphanProjects.length) {
+			html += '<p class="mrf-warnline">有 ' + imp.orphanProjects.length + ' 个项目的部门编码已不在配置里，'
+				+ '这些项目会从部门看板掉到「未分配」：'
+				+ esc(imp.orphanProjects.slice(0, 3).map(function (p) {
+					return p.name;
+				}).join('、')) + (imp.orphanProjects.length > 3 ? ' 等' : '') + '。</p>';
+		}
+		if (imp.noDeptMembers && imp.noDeptMembers.length) {
+			html += '<details class="mrf-setdetails"><summary>未归部门的人（' + imp.noDeptMembers.length + '）</summary>'
+				+ '<div class="mrf-chips">';
+			imp.noDeptMembers.slice(0, 40).forEach(function (m) {
+				html += '<span class="mrf-chip" title="' + esc(m.roleName) + '">' + esc(m.name) + '</span>';
+			});
+			html += '</div></details>';
+		}
+		return html;
+	}
+
+	function collectSettings() {
+		var cfg = {
+			root: '',
+			creditDept: '',
+			staffGroups: [],
+			managerGroups: [],
+			tree: [],
+			roleGroups: {}
+		};
+		var rootInput = view.querySelector('#set-root');
+		if (rootInput) {
+			cfg.root = rootInput.value.trim();
+		}
+		var creditInput = view.querySelector('#set-credit');
+		if (creditInput) {
+			cfg.creditDept = creditInput.value.trim();
+		}
+		var staffBox = view.querySelector('.mrf-tags[data-name="staffGroups"]');
+		if (staffBox) {
+			cfg.staffGroups = tagsOf(staffBox);
+		}
+		var mgrBox = view.querySelector('.mrf-tags[data-name="managerGroups"]');
+		if (mgrBox) {
+			cfg.managerGroups = tagsOf(mgrBox);
+		}
+		view.querySelectorAll('.mrf-l2').forEach(function (n) {
+			var l2 = {
+				id: n.dataset.id || '',
+				name: (n.querySelector('.mrf-l2-name').value || '').trim(),
+				children: []
+			};
+			n.querySelectorAll('.mrf-l3').forEach(function (m) {
+				l2.children.push({
+					id: m.dataset.id || '',
+					name: (m.querySelector('.mrf-l3-name').value || '').trim()
+				});
+			});
+			cfg.tree.push(l2);
+		});
+		view.querySelectorAll('.mrf-roleline').forEach(function (n) {
+			cfg.roleGroups[n.dataset.role] = tagsOf(n.querySelector('.mrf-tags'));
+		});
+		return cfg;
+	}
+
+	function tagsOf(box) {
+		var out = [];
+		if (!box) {
+			return out;
+		}
+		box.querySelectorAll('.mrf-tag').forEach(function (t) {
+			if (t.dataset.g) {
+				out.push(t.dataset.g);
+			}
+		});
+		return out;
+	}
+
+	function newId(prefix) {
+		return prefix + Date.now().toString(36).slice(-5) + Math.floor(Math.random() * 9);
+	}
+
+	function addTagTo(box, text) {
+		text = String(text || '').trim();
+		if (!text) {
+			return false;
+		}
+		var dup = false;
+		box.querySelectorAll('.mrf-tag').forEach(function (t) {
+			if (t.dataset.g === text) {
+				dup = true;
+			}
+		});
+		if (dup) {
+			return false;
+		}
+		var span = document.createElement('span');
+		span.className = 'mrf-tag';
+		span.dataset.g = text;
+		span.innerHTML = esc(text) + '<i class="mrf-tagx" title="移除">×</i>';
+		box.insertBefore(span, box.querySelector('.mrf-taginput'));
+		return true;
+	}
+
+	function setMsg(text, isError) {
+		var el = document.getElementById('set-msg');
+		if (!el) {
+			return;
+		}
+		el.textContent = text;
+		el.className = 'mrf-setmsg' + (isError ? ' is-error' : (text ? ' is-ok' : ''));
+	}
+
+	/** 工具条是吸顶的，批量条要正好落在它下面 */
+	function syncSetHead() {
+		var head = view.querySelector('.mrf-sethead');
+		if (!head) {
+			return;
+		}
+		view.style.setProperty('--mrf-sethead-h', (head.offsetHeight + 8) + 'px');
+	}
+
+	function bindSettings() {
+		var addL2 = document.getElementById('set-add-l2');
+		if (addL2) {
+			addL2.addEventListener('click', function () {
+				SET.config = collectSettings();
+				SET.config.tree.push({id: newId('n'), name: '', children: []});
+				paintSettings();
+			});
+		}
+
+		view.querySelectorAll('.mrf-l2').forEach(function (node) {
+			node.querySelectorAll('[data-act]').forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					var act = btn.dataset.act;
+					SET.config = collectSettings();
+					var id = node.dataset.id;
+					var idx = SET.config.tree.findIndex(function (x) {
+						return x.id === id;
+					});
+					if (idx < 0) {
+						return;
+					}
+					if (act === 'add-l3') {
+						SET.config.tree[idx].children.push({id: newId('n'), name: ''});
+					} else if (act === 'del') {
+						var used = (SET.lockedIds || {})[id] || 0;
+						var msg = '删除二级部门「' + SET.config.tree[idx].name + '」，它下面的三级部门也会一起删掉。';
+						if (used) {
+							msg += '\n有 ' + used + ' 个项目挂在这个部门上，删除后会掉到「未分配」。';
+						}
+						if (!window.confirm(msg)) {
+							return;
+						}
+						SET.config.tree.splice(idx, 1);
+					} else if (act === 'up' && idx > 0) {
+						var tmp = SET.config.tree[idx - 1];
+						SET.config.tree[idx - 1] = SET.config.tree[idx];
+						SET.config.tree[idx] = tmp;
+					} else if (act === 'down' && idx < SET.config.tree.length - 1) {
+						var tmp2 = SET.config.tree[idx + 1];
+						SET.config.tree[idx + 1] = SET.config.tree[idx];
+						SET.config.tree[idx] = tmp2;
+					}
+					paintSettings();
+				});
+			});
+		});
+
+		view.querySelectorAll('.mrf-l3').forEach(function (node) {
+			var del = node.querySelector('[data-act="del"]');
+			if (!del) {
+				return;
+			}
+			del.addEventListener('click', function () {
+				SET.config = collectSettings();
+				var id = node.dataset.id;
+				var used = (SET.lockedIds || {})[id] || 0;
+				var name = node.querySelector('.mrf-l3-name').value || '';
+				var msg = '删除三级部门「' + name + '」？';
+				if (used) {
+					msg += '\n有 ' + used + ' 个项目挂在这个部门上，删除后会掉到「未分配」。';
+				}
+				if (!window.confirm(msg)) {
+					return;
+				}
+				SET.config.tree.forEach(function (l2) {
+					l2.children = l2.children.filter(function (l3) {
+						return l3.id !== id;
+					});
+				});
+				paintSettings();
+			});
+		});
+
+		view.querySelectorAll('.mrf-tags').forEach(function (box) {
+			var input = box.querySelector('.mrf-taginput');
+			if (input) {
+				input.addEventListener('keydown', function (e) {
+					if (e.key === 'Enter' || e.key === ',' || e.key === '，') {
+						e.preventDefault();
+						if (addTagTo(box, input.value)) {
+							input.value = '';
+						}
+					} else if (e.key === 'Backspace' && input.value === '') {
+						var tags = box.querySelectorAll('.mrf-tag');
+						if (tags.length) {
+							tags[tags.length - 1].remove();
+						}
+					}
+				});
+				input.addEventListener('blur', function () {
+					if (addTagTo(box, input.value)) {
+						input.value = '';
+					}
+				});
+			}
+			box.addEventListener('click', function (e) {
+				if (e.target.classList.contains('mrf-tagx')) {
+					var tag = e.target.closest('.mrf-tag');
+					if (tag) {
+						tag.remove();
+					}
+					return;
+				}
+				if (e.target === box && input) {
+					input.focus();
+				}
+			});
+		});
+
+		var save = document.getElementById('set-save');
+		if (save) {
+			save.addEventListener('click', function () {
+				var cfg = collectSettings();
+				save.disabled = true;
+				setMsg('正在保存…');
+				api('/api/settings', 'POST', cfg).then(function () {
+					setMsg('已保存，正在刷新…');
+					window.setTimeout(function () {
+						window.location.reload();
+					}, 700);
+				}).catch(function (err) {
+					save.disabled = false;
+					setMsg('保存失败：' + err.message, true);
+				});
+			});
+		}
+
+		var cancel = document.getElementById('set-cancel');
+		if (cancel) {
+			cancel.addEventListener('click', function () {
+				renderSettings();
+			});
+		}
+
+		var reset = document.getElementById('set-reset');
+		if (reset) {
+			reset.addEventListener('click', function () {
+				if (!window.confirm('恢复出厂配置？当前的部门结构与组名映射会被覆盖。')) {
+					return;
+				}
+				api('/api/settings/reset', 'POST', {}).then(function () {
+					setMsg('已恢复出厂配置，正在刷新…');
+					window.setTimeout(function () {
+						window.location.reload();
+					}, 700);
+				}).catch(function (err) {
+					setMsg('恢复失败：' + err.message, true);
+				});
+			});
+		}
+	}
+
+	/* ---------- 动效层：整页进入、数字滚动、进度条 ---------- */
+
+	var REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+	/** 把一个数字从 0 滚到目标值；只处理「纯数字 + 单位」的文本节点 */
+	function countUp(el) {
+		var node = el.firstChild;
+		if (!node || node.nodeType !== 3) {
+			return;
+		}
+		var raw = node.nodeValue;
+		var m = /^(\s*)([\d,]+)([\s\S]*)$/.exec(raw);
+		if (!m) {
+			return;
+		}
+		var target = parseInt(m[2].replace(/,/g, ''), 10);
+		if (!isFinite(target) || target < 100) {
+			return;
+		}
+		var start = 0;
+		var dur = 520;
+		node.nodeValue = m[1] + '0' + m[3];
+		function frame(now) {
+			if (!start) {
+				start = now;
+			}
+			var p = Math.min(1, (now - start) / dur);
+			var eased = 1 - Math.pow(1 - p, 3);
+			node.nodeValue = m[1] + num(Math.round(target * eased)) + m[3];
+			if (p < 1) {
+				window.requestAnimationFrame(frame);
+			} else {
+				node.nodeValue = raw;
+			}
+		}
+		window.requestAnimationFrame(frame);
+	}
+
+	/** 首屏进入：错峰上浮 + 数字滚动 + 进度条从 0 长出 */
+	function decorateView() {
+		if (REDUCE) {
+			return;
+		}
+		Array.prototype.forEach.call(view.children, function (el, i) {
+			el.style.setProperty('--i', String(Math.min(i, 6)));
+		});
+		view.classList.add('is-enter');
+
+		view.querySelectorAll('.mrf-kpi > b, .mrf-deptcard-main b, .mrf-setstats b, .mrf-sumbar b').forEach(countUp);
+
+		view.querySelectorAll('.mrf-bar i').forEach(function (bar) {
+			var target = bar.style.width;
+			if (!target) {
+				return;
+			}
+			bar.style.width = '0%';
+			window.requestAnimationFrame(function () {
+				window.requestAnimationFrame(function () {
+					bar.style.width = target;
+				});
+			});
+		});
+
+		// 动画结束后摘掉标记，后续局部重绘不再整页闪一下
+		window.setTimeout(function () {
+			view.classList.remove('is-enter');
+		}, 900);
+	}
+
+	if (window.MutationObserver) {
+		var entered = false;
+		var observer = new MutationObserver(function () {
+			if (entered || view.querySelector('.mrf-loading')) {
+				return;
+			}
+			entered = true;
+			decorateView();
+		});
+		observer.observe(view, {childList: true});
+	}
+
+	/* ---------- 启动 ---------- */
+
+	function start() {
+		if (state.page === 'dashboard') {
+			renderDashboard();
+		} else if (state.page === 'reports') {
+			renderReports();
+		} else if (state.page === 'projects') {
+			renderProjects();
+		} else if (state.page === 'project') {
+			renderProject(state.projectId);
+		} else if (state.page === 'team') {
+			renderTeam();
+		} else if (state.page === 'review') {
+			renderReview();
+		} else if (state.page === 'settings') {
+			renderSettings();
+		}
+	}
+
+	start();
+})();

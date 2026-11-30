@@ -1,0 +1,11 @@
+# deploy archives
+*.tar.gz
+*.tgz
+# snapshots
+*.bak*
+reports.bak*/
+# editor / os
+.DS_Store
+Thumbs.db
+*.swp
+node_modules/
