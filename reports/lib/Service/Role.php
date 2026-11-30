@@ -14,7 +14,8 @@ namespace OCA\MsflReport\Service;
  *     dept3  本部门（业务主管）
  *     self   本人（客户经理）
  *  2. 管理幅度 edit：all / dept2 / dept3 / own / none
- *  3. 附加权限：team 看团队汇报、create 新建项目、delete 删项目、configure 改配置
+ *  3. 附加权限：team 看团队汇报、create 新建项目、delete 删项目、
+ *     configure 改配置、manage 管理他人周报（退回 / 封存）
  *
  * 角色从 Nextcloud 组识别，组名支持：
  *   总经理 / gm / role-gm
@@ -43,43 +44,43 @@ class Role {
 		'sysadmin' => [
 			'name' => '系统管理员', 'level' => 1, 'scope' => 'root', 'rank' => 200,
 			'duty' => '维护组织、岗位与人员配置，不参与业务',
-			'can' => ['team' => true, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => true],
+'can' => ['team' => true, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => true, 'manage' => true],
 			'fixed' => true,
 		],
 		'gm' => [
 			'name' => '总经理', 'level' => 1, 'scope' => 'root', 'rank' => 100,
 			'duty' => '全辖经营、审批与人事',
-			'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => true, 'configure' => true],
+'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => true, 'configure' => true, 'manage' => true],
 		],
 		'gm_assist' => [
 			'name' => '总经理助理', 'level' => 1, 'scope' => 'root', 'rank' => 90,
 			'duty' => '协助总经理督办全辖事项',
-			'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => true, 'configure' => true],
+'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => true, 'configure' => true, 'manage' => true],
 		],
 		'ops' => [
 			'name' => '运营经理', 'level' => 1, 'scope' => 'root', 'rank' => 70,
 			'duty' => '中后台运营，维护在管项目与投放台账',
-			'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => false, 'configure' => false],
+'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => false, 'configure' => false, 'manage' => false],
 		],
 		'channel' => [
 			'name' => '渠道经理', 'level' => 1, 'scope' => 'root', 'rank' => 65,
 			'duty' => '渠道与同业合作，全辖项目可见',
-			'can' => ['team' => true, 'create' => true, 'edit' => 'own', 'delete' => false, 'configure' => false],
+'can' => ['team' => true, 'create' => true, 'edit' => 'own', 'delete' => false, 'configure' => false, 'manage' => false],
 		],
 		'director' => [
 			'name' => '区域总监', 'level' => 2, 'scope' => 'dept2', 'rank' => 60,
 			'duty' => '本省经营指标与团队管理',
-			'can' => ['team' => true, 'create' => true, 'edit' => 'dept2', 'delete' => true, 'configure' => false],
+'can' => ['team' => true, 'create' => true, 'edit' => 'dept2', 'delete' => true, 'configure' => false, 'manage' => false],
 		],
 		'supervisor' => [
 			'name' => '业务主管', 'level' => 3, 'scope' => 'dept3', 'rank' => 45,
 			'duty' => '本部门项目推进与周报把关',
-			'can' => ['team' => true, 'create' => true, 'edit' => 'dept3', 'delete' => true, 'configure' => false],
+'can' => ['team' => true, 'create' => true, 'edit' => 'dept3', 'delete' => true, 'configure' => false, 'manage' => false],
 		],
 		'am' => [
 			'name' => '客户经理', 'level' => 3, 'scope' => 'self', 'rank' => 20,
 			'duty' => '自营客户拓展、项目推进与周报',
-			'can' => ['team' => false, 'create' => true, 'edit' => 'own', 'delete' => true, 'configure' => false],
+'can' => ['team' => false, 'create' => true, 'edit' => 'own', 'delete' => true, 'configure' => false, 'manage' => false],
 		],
 	];
 
@@ -411,7 +412,7 @@ class Role {
 			'dept2' => $dept2,
 			'scopeLabel' => $scopeLabel,
 			'label' => $deptLabel . ' · ' . $role['name'],
-			'can' => $role['can'] + ['configure' => false],
+'can' => $role['can'] + ['configure' => false, 'manage' => false],
 		];
 	}
 
@@ -426,7 +427,7 @@ class Role {
 			'dept2' => '',
 			'scopeLabel' => '无',
 			'label' => '未分配角色',
-			'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => false],
+'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => false, 'manage' => false],
 		];
 	}
 

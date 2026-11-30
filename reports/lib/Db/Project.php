@@ -53,6 +53,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setCreatedAt(int $createdAt)
  * @method int getUpdatedAt()
  * @method void setUpdatedAt(int $updatedAt)
+ * @method int getDeletedAt()
+ * @method void setDeletedAt(int $deletedAt)
+ * @method string getDeletedBy()
+ * @method void setDeletedBy(string $deletedBy)
  */
 class Project extends Entity {
 	protected $name;
@@ -77,6 +81,10 @@ class Project extends Entity {
 	protected $reviewedAt = 0;
 	protected $createdAt;
 	protected $updatedAt;
+	/** 软删除时间戳，0 = 未删除 */
+	protected $deletedAt = 0;
+	/** 谁删的 */
+	protected $deletedBy = '';
 
 	public function __construct() {
 		$this->addType('amount', 'integer');
@@ -84,6 +92,7 @@ class Project extends Entity {
 		$this->addType('reviewedAt', 'integer');
 		$this->addType('createdAt', 'integer');
 		$this->addType('updatedAt', 'integer');
+		$this->addType('deletedAt', 'integer');
 	}
 
 	public function toApi(): array {
@@ -110,6 +119,8 @@ class Project extends Entity {
 			'reviewerId' => (string)($this->getReviewerId() ?? ''),
 			'reviewedAt' => (int)$this->getReviewedAt(),
 			'updatedAt' => (int)$this->getUpdatedAt(),
+			'deletedAt' => (int)$this->getDeletedAt(),
+			'deletedBy' => (string)($this->getDeletedBy() ?? ''),
 		];
 	}
 }

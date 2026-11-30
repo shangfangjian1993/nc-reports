@@ -5,14 +5,28 @@ declare(strict_types=1);
 namespace OCA\MsflReport\Service;
 
 use DateTimeImmutable;
+use DateTimeZone;
 
 /**
  * ISO 周次工具：周次统一用 "2026-W48" 形式，与 PHP 的 o-\WW 一致
+ *
+ * 所有时间一律按 Asia/Shanghai 算。容器里 PHP 默认时区是 UTC，
+ * 以前 range() 用了默认时区、和 current() 不一致，周报页「本周完成」
+ * 在周边界会算错，这里统一。
  */
 class Week {
 
+	public const TZ = 'Asia/Shanghai';
+
+	/** 周报截止时间：周五 17:00 */
+	public const DEADLINE_HOUR = 17;
+
+	public static function tz(): DateTimeZone {
+		return new DateTimeZone(self::TZ);
+	}
+
 	public static function current(): string {
-		return (new DateTimeImmutable('now', new \DateTimeZone('Asia/Shanghai')))->format('o-\WW');
+		return (new DateTimeImmutable('now', self::tz()))->format('o-\WW');
 	}
 
 	public static function of(DateTimeImmutable $date): string {
@@ -26,8 +40,19 @@ class Week {
 		$parts = explode('-W', $weekKey);
 		$year = (int)($parts[0] ?? date('o'));
 		$week = (int)($parts[1] ?? date('W'));
-		$start = (new DateTimeImmutable())->setISODate($year, $week, 1)->setTime(0, 0, 0);
+		$start = (new DateTimeImmutable('now', self::tz()))
+			->setISODate($year, $week, 1)
+			->setTime(0, 0, 0);
 		return [$start, $start->modify('+6 days')->setTime(23, 59, 59)];
+	}
+
+	/**
+	 * 本周提交截止时间：周五 17:00（Asia/Shanghai）的 unix 秒。
+	 */
+	public static function deadline(string $weekKey): int {
+		[$start] = self::range($weekKey);
+		// 周一 +4 天 = 周五
+		return $start->modify('+4 days')->setTime(self::DEADLINE_HOUR, 0, 0)->getTimestamp();
 	}
 
 	public static function label(string $weekKey): string {

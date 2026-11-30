@@ -84,7 +84,8 @@
 		create: !!ME.can.create,
 		edit: ME.can.edit || 'none',
 		del: !!ME.can.delete,
-		configure: !!ME.can.configure
+		configure: !!ME.can.configure,
+		manage: !!ME.can.manage
 	};
 	var ROLES = [];
 	try {
@@ -537,6 +538,96 @@
 		});
 	}
 
+	/* ---------- 操作留痕 / 回收站 / 周报锁定 ---------- */
+
+	var AUDIT_LABEL = {
+		create: '新建',
+		update: '修改',
+		delete: '删除',
+		restore: '恢复',
+		stage: '推进阶段',
+		submit: '提交周报',
+		unlock: '退回修改',
+		lock: '封存周报'
+	};
+
+	function auditText(a) {
+		var label = AUDIT_LABEL[a.action] || a.action;
+		var who = a.actorName || a.actorId || '系统';
+		var when = a.createdAt ? fmtStamp(a.createdAt) : '';
+		return {
+			label: label,
+			who: who,
+			when: when,
+			detail: a.detail || '',
+			full: label + ' · ' + who + (when ? ' · ' + when : '') + (a.detail ? ' · ' + a.detail : '')
+		};
+	}
+
+	function auditListHtml(rows, emptyText) {
+		if (!rows || !rows.length) {
+			return '<p class="mrf-hint">' + esc(emptyText || '还没有操作记录。') + '</p>';
+		}
+		var html = '<ul class="mrf-auditlist">';
+		rows.forEach(function (a) {
+			var t = auditText(a);
+			html += '<li><span class="mrf-audit-act">' + esc(t.label) + '</span>'
+				+ '<span class="mrf-audit-who">' + esc(t.who) + '</span>'
+				+ '<span class="mrf-audit-when">' + esc(t.when) + '</span>'
+				+ (t.detail ? '<span class="mrf-audit-detail">' + esc(t.detail) + '</span>' : '')
+				+ '</li>';
+		});
+		return html + '</ul>';
+	}
+
+	/* ---------- 回收站 ---------- */
+
+	function renderRecycle() {
+		var box = document.getElementById('mrf-recycle');
+		if (!box) {
+			return;
+		}
+		api('/api/projects/deleted').then(function (data) {
+			var list = data.projects || [];
+			if (!list.length) {
+				box.innerHTML = '<p class="mrf-hint">回收站是空的。</p>';
+				return;
+			}
+			var html = '<div class="mrf-mtable-wrap"><table class="mrf-mtable"><thead><tr>'
+				+ '<th>项目</th><th>客户</th><th>金额</th><th>删除人</th><th>删除时间</th><th class="mrf-rowact"><span class="mrf-sronly">操作</span></th>'
+				+ '</tr></thead><tbody>';
+			list.forEach(function (p) {
+				html += '<tr data-uid="' + esc(p.id) + '">';
+				html += '<td data-label="项目">' + esc(p.name) + '</td>';
+				html += '<td data-label="客户">' + esc(p.clientName || '—') + '</td>';
+				html += '<td data-label="金额">' + (p.amount ? num(p.amount) + ' 万' : '—') + '</td>';
+				html += '<td data-label="删除人">' + esc(p.deletedByName || '—') + '</td>';
+				html += '<td data-label="删除时间">' + esc(p.deletedAt ? fmtStamp(p.deletedAt) : '—') + '</td>';
+				html += '<td class="mrf-rowact"><button type="button" class="mrf-btn sm" data-restore="' + esc(p.id) + '">恢复</button></td>';
+				html += '</tr>';
+			});
+			html += '</tbody></table></div>';
+			box.innerHTML = html;
+			box.querySelectorAll('[data-restore]').forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					btn.disabled = true;
+					api('/api/project/' + btn.dataset.restore + '/restore', 'POST').then(function () {
+						toast('已恢复');
+						renderRecycle();
+						if (state.page === 'projects') {
+							renderProjects();
+						}
+					}).catch(function (err) {
+						btn.disabled = false;
+						toast('恢复失败：' + err.message, true);
+					});
+				});
+			});
+		}).catch(function (err) {
+			box.innerHTML = '<p class="mrf-hint">回收站加载失败：' + esc(err.message) + '</p>';
+		});
+	}
+
 	/* ---------- 每周汇报 ---------- */
 
 	function renderReports() {
@@ -549,6 +640,7 @@
 			var html = '<div class="mrf-cols">';
 
 			html += '<section class="mrf-panel mrf-panel-form">';
+			html += '<div id="mrf-report-locked"></div>';
 			html += '<form class="mrf-form" id="mrf-report-form">';
 
 			html += '<div class="mrf-form-head">';
@@ -558,7 +650,7 @@
 					: '')
 				+ (ME.name ? '<span class="mrf-deptchip is-role" title="' + esc(ME.hint || '') + '">' + esc(ME.name) + '</span>' : '')
 				+ '</h2>'
-				+ '<p>按板块填，明细一行一条、可增删；周五 17:00 前提交，提交后仍可修改。</p></div>';
++ '<p>按板块填，明细一行一条、可增删；周五 17:00 截止，草稿随时可存，提交后仍可改。</p></div>';
 			html += '<div class="mrf-moods" id="mrf-moods">';
 			MOODS.forEach(function (m) {
 				var on = (report.mood || '正常') === m;
@@ -614,7 +706,8 @@
 
 			html += '<div class="mrf-form-foot">';
 			html += '<span class="mrf-save-hint" id="mrf-save-hint"></span>';
-			html += '<button type="submit" class="mrf-btn">保存汇报</button>';
+			html += '<button type="submit" class="mrf-btn ghost" data-submit="0">保存草稿</button>';
+			html += '<button type="submit" class="mrf-btn" data-submit="1">提交汇报</button>';
 			html += '</div>';
 
 			html += '</form></section>';
@@ -647,7 +740,7 @@
 			view.innerHTML = html;
 			bindMoods();
 			bindRows();
-			bindReportForm(week.key);
+			bindReportForm(week.key, data.myLock);
 			bindDoneTasks(done);
 			loadHistory();
 			if (CAN.team) {
@@ -998,14 +1091,28 @@
 		});
 	}
 
-	function bindReportForm(weekKey) {
+	function bindReportForm(weekKey, lock) {
 		var form = document.getElementById('mrf-report-form');
 		if (!form) {
 			return;
 		}
+		lock = lock || {};
+		if (lock.locked) {
+			var holder = document.getElementById('mrf-report-locked');
+			if (holder) {
+				holder.innerHTML = '<div class="mrf-notice is-lock"><b>' + esc(lock.label || '已锁定')
+					+ '</b><span>' + esc(lock.hint || '') + '</span></div>';
+			}
+			form.querySelectorAll('input, select, textarea, button').forEach(function (el) {
+				el.disabled = true;
+			});
+			return;
+		}
 		form.addEventListener('submit', function (e) {
 			e.preventDefault();
-			var btn = form.querySelector('button[type="submit"]');
+			var submitter = e.submitter;
+			var isSubmit = !!(submitter && submitter.dataset && submitter.dataset.submit === '1');
+			var btn = submitter || form.querySelector('button[data-submit="1"]');
 			btn.disabled = true;
 			btn.textContent = '保存中…';
 			var rows = collectRows(form);
@@ -1024,20 +1131,36 @@
 				leaseText: rows.leaseText || '',
 				nextLeaseCount: parseInt(form.nextLeaseCount.value, 10) || 0,
 				nextLeaseAmount: parseInt(form.nextLeaseAmount.value, 10) || 0,
-				nextLeaseText: rows.nextLeaseText || ''
+				nextLeaseText: rows.nextLeaseText || '',
+				submit: isSubmit ? true : false
 			};
-			api('/api/report', 'POST', payload).then(function () {
-				toast('已保存');
+			api('/api/report', 'POST', payload).then(function (res) {
+				toast(isSubmit ? '已提交' : '已保存');
 				var hint = document.getElementById('mrf-save-hint');
 				if (hint) {
-					hint.textContent = '已保存 · ' + new Date().toLocaleTimeString();
+					hint.textContent = (isSubmit ? '已提交' : '已保存') + ' · ' + new Date().toLocaleTimeString();
 				}
 				btn.disabled = false;
-				btn.textContent = '保存汇报';
+				btn.textContent = isSubmit ? '提交汇报' : '保存草稿';
+				var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]');
+				if (other) {
+					other.disabled = false;
+				}
+				if (isSubmit && res && res.lock) {
+					var holder = document.getElementById('mrf-report-locked');
+					if (holder) {
+						holder.innerHTML = '<div class="mrf-notice is-lock"><b>' + esc(res.lock.label)
+							+ '</b><span>' + esc(res.lock.hint) + '</span></div>';
+					}
+				}
 			}).catch(function (err) {
 				toast('保存失败：' + err.message, true);
 				btn.disabled = false;
-				btn.textContent = '保存汇报';
+				btn.textContent = isSubmit ? '提交汇报' : '保存草稿';
+				var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]');
+				if (other) {
+					other.disabled = false;
+				}
 			});
 		});
 	}
@@ -1183,10 +1306,39 @@
 					});
 					html += '</div>';
 				}
+				if (CAN.manage) {
+					html += '<div class="mrf-teamrows">';
+					group.forEach(function (r) {
+						var lk = r.lock || {};
+						html += '<div class="mrf-teamrow">';
+						html += '<span class="mrf-teamrow-name">' + esc(r.name) + '</span>';
+						html += '<span class="mrf-teamrow-state is-' + esc(lk.state || 'open') + '">'
+							+ esc(lk.label || (r.submitted ? '已提交' : '未提交')) + '</span>';
+						if (lk.state === 1) {
+							html += '<button type="button" class="mrf-btn ghost sm" data-return="' + esc(r.uid) + '">退回修改</button>';
+						} else if (lk.state === 2) {
+							html += '<span class="mrf-teamrow-note">已退回，等他补交</span>';
+						}
+						html += '</div>';
+					});
+					html += '</div>';
+				}
 				html += '</div>';
 			});
 
 			box.innerHTML = html;
+			box.querySelectorAll('[data-return]').forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					btn.disabled = true;
+					api('/api/report/return', 'POST', {uid: btn.dataset.return, weekKey: data.week.key}).then(function () {
+						toast('已退回，等他重新提交');
+						loadTeam();
+					}).catch(function (err) {
+						btn.disabled = false;
+						toast('退回失败：' + err.message, true);
+					});
+				});
+			});
 		}).catch(function () {
 			var box = document.getElementById('mrf-team');
 			if (box) {
@@ -1222,6 +1374,10 @@
 
 			html += '<div id="mrf-project-form"></div>';
 			html += '<div id="mrf-dept-filter"></div>';
+			if (CAN.manage) {
+				html += '<details class="mrf-recycle" id="mrf-recycle-wrap"><summary>回收站</summary>'
+					+ '<div id="mrf-recycle"></div></details>';
+			}
 			html += '<div class="mrf-panel-body" id="mrf-proj-wrap"></div>';
 			html += '</section>';
 
@@ -1327,6 +1483,17 @@
 
 			paintFilter();
 			paintList();
+
+			var recycleWrap = document.getElementById('mrf-recycle-wrap');
+			if (recycleWrap) {
+				var recycleLoaded = false;
+				recycleWrap.addEventListener('toggle', function () {
+					if (recycleWrap.open && !recycleLoaded) {
+						recycleLoaded = true;
+						renderRecycle();
+					}
+				});
+			}
 
 			var newBtn = document.getElementById('mrf-new-project');
 			if (newBtn) {
@@ -1554,6 +1721,11 @@
 			html += '</section>';
 
 			html += '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>操作记录</h2></div>';
+			html += '<div class="mrf-panel-body">' + auditListHtml(data.audit || [], '还没有操作记录。') + '</div>';
+			html += '</section>';
+
+			html += '<section class="mrf-panel">';
 			html += '<div class="mrf-panel-head"><h2>阶段任务<span class="mrf-count">' + tasks.length + '</span></h2>'
 				+ '<button type="button" class="mrf-btn sm ghost" id="mrf-new-task">添加任务</button></div>';
 			html += '<div id="mrf-task-form"></div>';
@@ -1696,10 +1868,11 @@
 		var delBtn = document.getElementById('mrf-del-project');
 		if (delBtn) {
 			delBtn.addEventListener('click', function () {
-				if (!window.confirm('删除项目「' + projectTitle(project) + '」及其全部任务？')) {
+			if (!window.confirm('把项目「' + projectTitle(project) + '」移到回收站？\n\n任务会一并保留，可以随时恢复。')) {
 					return;
 				}
 				api('/api/project/' + project.id, 'DELETE').then(function () {
+					toast('已移到回收站');
 					window.location.href = url('/projects');
 				}).catch(function (err) {
 					toast('删除失败：' + err.message, true);

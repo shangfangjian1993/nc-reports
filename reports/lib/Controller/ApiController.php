@@ -6,12 +6,15 @@ namespace OCA\MsflReport\Controller;
 
 use OCA\MsflReport\AppInfo\Application;
 use OCA\MsflReport\Db\Project;
+use OCA\MsflReport\Db\Audit;
+use OCA\MsflReport\Db\AuditMapper;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Db\Report;
 use OCA\MsflReport\Db\ReportMapper;
 use OCA\MsflReport\Db\Task;
 use OCA\MsflReport\Db\TaskMapper;
 use OCA\MsflReport\Service\Org;
+use OCA\MsflReport\Service\ReportLock;
 use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\Settings;
 use OCA\MsflReport\Service\Week;
@@ -39,6 +42,7 @@ class ApiController extends Controller {
 		private ReportMapper $reportMapper,
 		private ProjectMapper $projectMapper,
 		private TaskMapper $taskMapper,
+		private AuditMapper $auditMapper,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -177,6 +181,21 @@ class ApiController extends Controller {
 		return $out;
 	}
 
+	/**
+	 * 记一笔操作留痕。
+	 */
+	private function audit(string $entity, int $entityId, string $action, string $detail = ''): void {
+		$user = $this->userSession->getUser();
+		$this->auditMapper->log(
+			$entity,
+			$entityId,
+			$action,
+			$user?->getUID() ?? '',
+			$user?->getDisplayName() ?? '',
+			$detail
+		);
+	}
+
 	private function progress(int $total, int $done): int {
 		return $total === 0 ? 0 : (int)round($done * 100 / $total);
 	}
@@ -269,6 +288,7 @@ class ApiController extends Controller {
 		return new JSONResponse([
 			'week' => $this->weekPayloadEnd($week),
 			'myReport' => $report?->toApi(),
+			'myLock' => ReportLock::describe($report, $me),
 			'team' => $team,
 			'weekStats' => $this->weekStatsOf($weekReports),
 			'portfolio' => $this->portfolio($projects),
@@ -498,6 +518,7 @@ class ApiController extends Controller {
 		int $nextLeaseCount = 0,
 		int $nextLeaseAmount = 0,
 		string $nextLeaseText = '',
+		bool $submit = false,
 	): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -526,6 +547,11 @@ class ApiController extends Controller {
 			$report->setUserId($uid);
 			$report->setWeekKey($weekKey);
 			$report->setCreatedAt($now);
+		} else {
+			// 封存后本人不能改；管理员可以（用于代改与修正）
+			if (ReportLock::isLocked($report, $this->me(), $now)) {
+				return new JSONResponse(['error' => 'locked', 'message' => '本周汇报已锁定，如需修改请联系总经理退回。'], Http::STATUS_FORBIDDEN);
+			}
 		}
 		$report->setDoneText($doneText);
 		$report->setPlanText($planText);
@@ -543,11 +569,75 @@ class ApiController extends Controller {
 		$report->setNextLeaseText($nextLeaseText);
 		$report->setUpdatedAt($now);
 
+		if ($submit) {
+			$report->setSubmittedAt($now);
+			// 提交后回到「开放」态：下次过了截止时间仍会自动封存
+			if ((int)$report->getLockState() === ReportLock::RETURNED) {
+				$report->setLockState(ReportLock::OPEN);
+			}
+		}
+
 		$saved = $report->getId() === null
 			? $this->reportMapper->insert($report)
 			: $this->reportMapper->update($report);
 
-		return new JSONResponse(['ok' => true, 'report' => $saved->toApi()]);
+		if ($submit) {
+			$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_SUBMIT, Week::label($weekKey));
+		}
+
+		return new JSONResponse([
+			'ok' => true,
+			'report' => $saved->toApi(),
+			'lock' => ReportLock::describe($saved, $this->me(), $now),
+		]);
+	}
+
+	/**
+	 * 退回某人的周报让他改（管理员）。
+	 */
+	#[NoAdminRequired]
+	public function returnReport(string $uid = '', string $weekKey = ''): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$me = $this->me();
+		if (!ReportLock::canManage($me)) {
+			return $this->denied();
+		}
+		$weekKey = $weekKey !== '' && Week::isValid($weekKey) ? $weekKey : Week::current();
+		$report = $this->reportMapper->findByUserAndWeek($uid, $weekKey);
+		if ($report === null) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		$report->setLockState(ReportLock::RETURNED);
+		$report->setUpdatedAt(time());
+		$saved = $this->reportMapper->update($report);
+		$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_UNLOCK, '退回 ' . $this->nameOf($uid) . ' 的 ' . Week::label($weekKey));
+		return new JSONResponse(['ok' => true, 'report' => $saved->toApi(), 'lock' => ReportLock::describe($saved, $me)]);
+	}
+
+	/**
+	 * 封存某人的周报（管理员）。
+	 */
+	#[NoAdminRequired]
+	public function lockReport(string $uid = '', string $weekKey = ''): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$me = $this->me();
+		if (!ReportLock::canManage($me)) {
+			return $this->denied();
+		}
+		$weekKey = $weekKey !== '' && Week::isValid($weekKey) ? $weekKey : Week::current();
+		$report = $this->reportMapper->findByUserAndWeek($uid, $weekKey);
+		if ($report === null) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		$report->setLockState(ReportLock::LOCKED);
+		$report->setUpdatedAt(time());
+		$saved = $this->reportMapper->update($report);
+		$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_LOCK, '封存 ' . $this->nameOf($uid) . ' 的 ' . Week::label($weekKey));
+		return new JSONResponse(['ok' => true, 'report' => $saved->toApi(), 'lock' => ReportLock::describe($saved, $me)]);
 	}
 
 	#[NoAdminRequired]
@@ -598,6 +688,7 @@ class ApiController extends Controller {
 				'roleLevel' => $m['roleLevel'],
 				'submitted' => $has,
 				'report' => $byUser[$m['uid']] ?? null,
+				'lock' => ReportLock::describe($byUser[$m['uid']] ?? null, $me),
 			];
 		}
 		return new JSONResponse([
@@ -701,9 +792,16 @@ class ApiController extends Controller {
 		$project->setDeptId($deptId);
 		$project->setUpdatedAt($now);
 
-		$saved = $project->getId() === null
+		$isNew = $project->getId() === null;
+		$saved = $isNew
 			? $this->projectMapper->insert($project)
 			: $this->projectMapper->update($project);
+		$this->audit(
+			Audit::ENTITY_PROJECT,
+			(int)$saved->getId(),
+			$isNew ? Audit::ACTION_CREATE : Audit::ACTION_UPDATE,
+			(string)$saved->getName()
+		);
 
 		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
 	}
@@ -720,9 +818,87 @@ class ApiController extends Controller {
 		if (!Role::canDeleteProject($this->me(), $project->toApi())) {
 			return $this->denied();
 		}
-		$this->taskMapper->deleteByProject($id);
-		$this->projectMapper->delete($project);
-		return new JSONResponse(['ok' => true]);
+		// 软删除：记录是谁删的，任务保留，随时能恢复
+		$project->setDeletedAt(time());
+		$project->setDeletedBy($this->uid());
+		$project->setUpdatedAt(time());
+		$this->projectMapper->update($project);
+		$this->audit(Audit::ENTITY_PROJECT, $id, Audit::ACTION_DELETE, (string)$project->getName());
+		return new JSONResponse(['ok' => true, 'restorable' => true]);
+	}
+
+	/**
+	 * 回收站：已删除的项目。
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function deletedProjects(): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$me = $this->me();
+		if (empty($me['can']['manage'])) {
+			return $this->denied();
+		}
+		$out = [];
+		foreach ($this->projectMapper->findDeleted(100) as $p) {
+			$out[] = $p->toApi() + [
+				'ownerName' => $this->nameOf($p->getOwnerId()),
+				'deletedByName' => $this->nameOf((string)$p->getDeletedBy()),
+			];
+		}
+		return new JSONResponse(['projects' => $out]);
+	}
+
+	/**
+	 * 恢复被删的项目。
+	 */
+	#[NoAdminRequired]
+	public function restoreProject(int $id): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$me = $this->me();
+		if (empty($me['can']['manage'])) {
+			return $this->denied();
+		}
+		$project = $this->projectMapper->findById($id, true);
+		if ($project === null) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		if ((int)$project->getDeletedAt() === 0) {
+			return new JSONResponse(['error' => 'not-deleted'], Http::STATUS_BAD_REQUEST);
+		}
+		$project->setDeletedAt(0);
+		$project->setDeletedBy('');
+		$project->setUpdatedAt(time());
+		$saved = $this->projectMapper->update($project);
+		$this->audit(Audit::ENTITY_PROJECT, $id, Audit::ACTION_RESTORE, (string)$project->getName());
+		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
+	}
+
+	/**
+	 * 某项目的操作留痕。
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function projectAudit(int $id): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$project = $this->projectMapper->findById($id, true);
+		if ($project === null) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		$me = $this->me();
+		if (!Role::canViewProject($me, $project->toApi()) && empty($me['can']['manage'])) {
+			return $this->denied();
+		}
+		$out = [];
+		foreach ($this->auditMapper->findByEntity(Audit::ENTITY_PROJECT, $id, 50) as $a) {
+			$out[] = $a->toApi();
+		}
+		return new JSONResponse(['audit' => $out]);
 	}
 
 	#[NoAdminRequired]
@@ -741,9 +917,12 @@ class ApiController extends Controller {
 		if (!Role::canEditProject($this->me(), $project->toApi())) {
 			return $this->denied();
 		}
+		$from = (string)$project->getStage();
 		$project->setStage($stage);
 		$project->setUpdatedAt(time());
-		return new JSONResponse(['ok' => true, 'project' => $this->projectMapper->update($project)->toApi()]);
+		$saved = $this->projectMapper->update($project);
+		$this->audit(Audit::ENTITY_PROJECT, $id, Audit::ACTION_STAGE, $from . ' → ' . $stage);
+		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
 	}
 
 	#[NoAdminRequired]
@@ -782,6 +961,8 @@ class ApiController extends Controller {
 			'members' => $this->assignableMembers(),
 			'canEdit' => Role::canEditProject($me, $base),
 			'canDelete' => Role::canDeleteProject($me, $base),
+			'canManage' => ReportLock::canManage($me),
+			'audit' => $this->auditRows(Audit::ENTITY_PROJECT, $id),
 			'me' => $me,
 		]);
 	}
@@ -791,6 +972,19 @@ class ApiController extends Controller {
 	 *
 	 * @return array<int, array>
 	 */
+	/**
+	 * 留痕转成给前端的数组。
+	 *
+	 * @return array<int, array>
+	 */
+	private function auditRows(string $entity, int $entityId): array {
+		$out = [];
+		foreach ($this->auditMapper->findByEntity($entity, $entityId, 50) as $a) {
+			$out[] = $a->toApi();
+		}
+		return $out;
+	}
+
 	private function assignableMembers(): array {
 		$me = $this->me();
 		$all = $this->staffMembers();

@@ -43,6 +43,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setCreatedAt(int $createdAt)
  * @method int getUpdatedAt()
  * @method void setUpdatedAt(int $updatedAt)
+ * @method int getSubmittedAt()
+ * @method void setSubmittedAt(int $submittedAt)
+ * @method int getLockState()
+ * @method void setLockState(int $lockState)
  */
 class Report extends Entity {
 	protected $userId;
@@ -72,6 +76,10 @@ class Report extends Entity {
 	protected $nextLeaseText;
 	protected $createdAt;
 	protected $updatedAt;
+	/** 正式提交时间，0 = 还是草稿 */
+	protected $submittedAt = 0;
+	/** 0 开放 / 1 已封存 / 2 已退回修改 */
+	protected $lockState = 0;
 
 	public function __construct() {
 		$this->addType('investAmount', 'integer');
@@ -82,6 +90,8 @@ class Report extends Entity {
 		$this->addType('nextLeaseAmount', 'integer');
 		$this->addType('createdAt', 'integer');
 		$this->addType('updatedAt', 'integer');
+		$this->addType('submittedAt', 'integer');
+		$this->addType('lockState', 'integer');
 	}
 
 	public function toApi(): array {
@@ -104,6 +114,8 @@ class Report extends Entity {
 			'nextLeaseAmount' => (int)$this->getNextLeaseAmount(),
 			'nextLeaseText' => (string)$this->getNextLeaseText(),
 			'updatedAt' => (int)$this->getUpdatedAt(),
+			'submittedAt' => (int)$this->getSubmittedAt(),
+			'lockState' => (int)$this->getLockState(),
 		];
 	}
 }

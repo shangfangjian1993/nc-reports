@@ -6,6 +6,7 @@ namespace OCA\MsflReport\Db;
 
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
 /**
@@ -18,22 +19,46 @@ class ProjectMapper extends QBMapper {
 	}
 
 	/**
+	 * 在用的项目（未软删除）。
+	 *
 	 * @return Project[]
 	 */
 	public function findAllOrdered(): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
+			->where($qb->expr()->eq('deleted_at', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
 			->orderBy('status', 'ASC')
 			->addOrderBy('updated_at', 'DESC');
 		return $this->findEntities($qb);
 	}
 
-	public function findById(int $id): ?Project {
+	/**
+	 * 回收站：已软删除的项目。
+	 *
+	 * @return Project[]
+	 */
+	public function findDeleted(int $limit = 100): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
-			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, $qb::PARAM_INT)));
+			->where($qb->expr()->gt('deleted_at', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->orderBy('deleted_at', 'DESC')
+			->setMaxResults($limit);
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * 取项目（含已软删除的）。恢复操作要用。
+	 */
+	public function findById(int $id, bool $includeDeleted = false): ?Project {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+		if (!$includeDeleted) {
+			$qb->andWhere($qb->expr()->eq('deleted_at', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
+		}
 		try {
 			return $this->findEntity($qb);
 		} catch (DoesNotExistException) {
