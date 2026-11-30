@@ -16,6 +16,7 @@ use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\IGroupManager;
+use OCP\IRequest;
 use OCP\IUserManager;
 use OCP\IUserSession;
 
@@ -34,7 +35,7 @@ abstract class BaseApiController extends Controller {
 
 	public function __construct(
 		string $appName,
-		\OCP\AppFramework\IRequest $request,
+		\OCP\IRequest $request,
 		protected IUserSession $userSession,
 		protected IGroupManager $groupManager,
 		protected IUserManager $userManager,

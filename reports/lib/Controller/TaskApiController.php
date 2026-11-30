@@ -20,7 +20,7 @@ class TaskApiController extends BaseApiController {
 
 	public function __construct(
 		string $appName,
-		\OCP\AppFramework\IRequest $request,
+		\OCP\IRequest $request,
 		\OCP\IUserSession $userSession,
 		\OCP\IGroupManager $groupManager,
 		\OCP\IUserManager $userManager,
