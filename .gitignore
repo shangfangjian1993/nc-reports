@@ -12,3 +12,6 @@ node_modules/
 
 # preview 截图产物
 preview/shots/
+
+# 测试用的 app password 临时文件
+tok.txt
