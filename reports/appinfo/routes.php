@@ -11,7 +11,6 @@ return [
 		['name' => 'page#projects', 'url' => '/projects', 'verb' => 'GET'],
 		['name' => 'page#project', 'url' => '/projects/{id}', 'verb' => 'GET'],
 		['name' => 'page#team', 'url' => '/team', 'verb' => 'GET'],
-		['name' => 'page#review', 'url' => '/review', 'verb' => 'GET'],
 		['name' => 'page#settings', 'url' => '/settings', 'verb' => 'GET'],
 
 		// 接口
@@ -23,7 +22,6 @@ return [
 		['name' => 'api#deleteProject', 'url' => '/api/project/{id}', 'verb' => 'DELETE'],
 		['name' => 'api#moveStage', 'url' => '/api/project/{id}/stage', 'verb' => 'POST'],
 		['name' => 'api#projectDetail', 'url' => '/api/project/{id}', 'verb' => 'GET'],
-		['name' => 'api#saveReview', 'url' => '/api/project/{id}/review', 'verb' => 'POST'],
 		['name' => 'api#orgChart', 'url' => '/api/org', 'verb' => 'GET'],
 		['name' => 'api#saveTask', 'url' => '/api/task', 'verb' => 'POST'],
 		['name' => 'api#moveTask', 'url' => '/api/task/{id}/status', 'verb' => 'POST'],

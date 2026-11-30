@@ -10,6 +10,7 @@ Util::addScript('reports', 'app');
 
 $page = $_['page'] ?? 'dashboard';
 $allowed = (bool)($_['allowed'] ?? false);
+$excluded = (bool)($_['excluded'] ?? false);
 $urls = $_['urls'] ?? [];
 $role = $_['myRole'] ?? [];
 $unassigned = (string)($_['org']['unassigned'] ?? '未分配');
@@ -19,9 +20,6 @@ $tabs = [
 	'projects' => '项目',
 	'team' => '组织',
 ];
-if (!empty($_['canReview'])) {
-	$tabs['review'] = '信审';
-}
 if (!empty($_['canConfigure'])) {
 	$tabs['settings'] = '设置';
 }
@@ -41,8 +39,7 @@ $active = $page === 'project' ? 'projects' : $page;
 	 data-my-dept="<?php p($_['myDept3'] ?? ''); ?>"
 	 data-my-dept2="<?php p($_['myDept2'] ?? ''); ?>"
 	 data-my-dept-label="<?php p($_['myDeptLabel'] ?? ''); ?>"
-	 data-can-configure="<?php p(!empty($_['canConfigure']) ? '1' : '0'); ?>"
-	 data-can-review="<?php p(!empty($_['canReview']) ? '1' : '0'); ?>">
+	 data-can-configure="<?php p(!empty($_['canConfigure']) ? '1' : '0'); ?>">
 
 	<header class="mrf-head">
 		<div>
@@ -71,7 +68,12 @@ $active = $page === 'project' ? 'projects' : $page;
 		<?php endforeach; ?>
 	</nav>
 
-	<?php if (!$allowed): ?>
+	<?php if ($excluded): ?>
+	<div class="mrf-empty">
+		<p>这个应用只给业务人员使用，你所在的 <strong><?php p($_['creditDept'] ?? '信审'); ?></strong> 组不参与周报与项目流程。</p>
+		<p class="mrf-hint">如果你实际在做业务，请联系管理员把你移出该组，并加入部门组和岗位组。</p>
+	</div>
+	<?php elseif (!$allowed): ?>
 		<div class="mrf-empty">
 			<p>这个应用只对 <strong><?php p(implode(' / ', \OCA\MsflReport\Service\Settings::staffGroups())); ?></strong> 组成员开放。</p>
 			<p class="mrf-hint">如需使用，请联系管理员把你加进上面这些组（管理员可在「设置 → 成员池」里调整）。</p>

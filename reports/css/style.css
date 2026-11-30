@@ -1630,7 +1630,7 @@
 /* 三列表单行 */
 .mrf-three {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 16px;
 }
 
@@ -2152,145 +2152,8 @@
 	color: var(--mrf-muted);
 }
 
-/* ---------- 项目详情 · 信审结论 ---------- */
-
-.mrf-review {
-	margin: 14px 0 0;
-	padding: 12px 14px 13px;
-	border: 1px solid var(--mrf-line);
-	border-radius: 10px;
-	background: var(--mrf-soft);
-}
-
-.mrf-review.is-reject {
-	border-color: color-mix(in srgb, #d92d20 38%, transparent);
-	background: color-mix(in srgb, #d92d20 6%, transparent);
-}
-
-.mrf-review-head {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	font-size: 12.5px;
-	font-weight: 600;
-}
-
-.mrf-review-head em {
-	margin-left: auto;
-	font-style: normal;
-	font-weight: 400;
-	font-size: 11.5px;
-	color: var(--mrf-muted);
-}
-
-.mrf-review-note {
-	margin: 9px 0 0;
-	font-size: 13px;
-	line-height: 1.6;
-	white-space: pre-wrap;
-	word-break: break-word;
-}
-
-.mrf-review-note.is-muted {
-	color: var(--mrf-muted);
-}
-
-.mrf-review-form {
-	display: grid;
-	grid-template-columns: 132px minmax(0, 1fr) auto;
-	gap: 8px;
-	align-items: start;
-	margin-top: 11px;
-}
-
-.mrf-review-form select,
-.mrf-review-form textarea {
-	width: 100%;
-	min-width: 0;
-	font-size: 13px;
-}
-
-.mrf-review-form textarea {
-	resize: vertical;
-	min-height: 38px;
-}
-
-/* ---------- 信审队列 ---------- */
-
-.mrf-rqlist {
-	list-style: none;
-	margin: 0;
-	padding: 0;
-}
-
-.mrf-rqrow {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) 108px 78px 96px;
-	gap: 10px;
-	align-items: center;
-	padding: 11px 2px;
-	border-bottom: 1px solid color-mix(in srgb, var(--mrf-line) 70%, transparent);
-	cursor: pointer;
-	transition: background .12s ease;
-}
-
-.mrf-rqrow:last-child {
-	border-bottom: 0;
-}
-
-.mrf-rqrow:hover {
-	background: var(--mrf-soft);
-}
-
-.mrf-rq-main {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-
-.mrf-rq-main b {
-	font-size: 13.5px;
-	font-weight: 600;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.mrf-rq-main span {
-	font-size: 11.5px;
-	color: var(--mrf-muted);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.mrf-rq-note {
-	font-style: normal;
-	font-size: 11.5px;
-	color: var(--mrf-muted);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	padding-left: 8px;
-	border-left: 2px solid color-mix(in srgb, var(--mrf-primary) 30%, transparent);
-}
-
-.mrf-rq-amt {
-	text-align: right;
-	font-size: 13.5px;
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
-}
-
-.mrf-rq-amt small {
-	font-size: 11px;
-	color: var(--mrf-muted);
-}
-
-.mrf-rq-stage,
-.mrf-rq-status {
-	justify-self: end;
+.mrf-roleline.is-fixed {
+	opacity: .75;
 }
 
 /* ---------- 组织架构 ---------- */
@@ -2365,10 +2228,6 @@
 	border-radius: 10px;
 }
 
-.mrf-orgdept.is-credit {
-	border-color: color-mix(in srgb, var(--mrf-primary) 28%, transparent);
-	background: color-mix(in srgb, var(--mrf-primary) 4%, transparent);
-}
 
 .mrf-orgdept.is-void {
 	border-style: dashed;
@@ -2551,32 +2410,6 @@
 		text-align: center;
 	}
 
-	.mrf-review {
-		padding: 11px 12px;
-	}
-
-	.mrf-review-form {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
-	.mrf-review-form button {
-		justify-self: start;
-	}
-
-	.mrf-rqrow {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px 10px;
-	}
-
-	.mrf-rq-main {
-		flex: 1 1 100%;
-	}
-
-	.mrf-rq-amt {
-		margin-right: auto;
-		text-align: left;
 	}
 
 	.mrf-rolebadge em {
@@ -2586,7 +2419,6 @@
 	.mrf-orgdept {
 		padding: 10px 11px;
 	}
-}
 
 @media (max-width: 400px) {
 	.mrf-rolebadge {
@@ -3900,7 +3732,6 @@
 .mrf-cell,
 .mrf-tagx,
 .mrf-prow,
-.mrf-rqrow,
 .mrf-deptcard,
 .mrf-mtable tbody tr,
 .mrf-mood {
@@ -3963,7 +3794,6 @@
 
 /* 可点击行统一 hover 反馈 */
 .mrf-prow:hover,
-.mrf-rqrow:hover,
 .mrf-mtable tbody tr:hover {
 	background: var(--mrf-tap);
 }

@@ -47,15 +47,27 @@ class ApiController extends Controller {
 		return $this->userSession->getUser()?->getUID() ?? '';
 	}
 
-	private function isStaff(): bool {
+	private function isAdmin(): bool {
 		$uid = $this->uid();
-		if ($uid === '') {
+		return $uid !== '' && $this->groupManager->isAdmin($uid);
+	}
+
+	/**
+	 * 能否进入应用：管理员，或成员池成员；信审组成员一律不算。
+	 */
+	private function isStaff(): bool {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
 			return false;
 		}
-		if ($this->groupManager->isAdmin($uid)) {
+		$groups = $this->groupManager->getUserGroupIds($user);
+		if (Role::isExcluded($groups)) {
+			return false;
+		}
+		if ($this->groupManager->isAdmin($user->getUID())) {
 			return true;
 		}
-		return $this->inAnyGroup($uid, Settings::staffGroups());
+		return $this->inAnyGroup($user->getUID(), Settings::staffGroups());
 	}
 
 	/**
@@ -88,15 +100,12 @@ class ApiController extends Controller {
 				'id' => Role::NONE, 'name' => '未登录', 'level' => 0, 'scope' => 'none',
 				'duty' => '', 'dept3' => '', 'dept2' => '', 'scopeLabel' => '无',
 				'label' => '未登录', 'uid' => '', 'displayName' => '', 'deptLabel' => '',
-				'hint' => '未登录', 'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'review' => false],
+				'hint' => '未登录', 'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => false],
 			];
 			return $this->meCache;
 		}
 		$groups = $this->groupManager->getUserGroupIds($user);
-		if ($this->groupManager->isAdmin($user->getUID()) && !in_array('总经理', $groups, true)) {
-			$groups[] = '总经理';
-		}
-		$role = Role::context($groups);
+		$role = Role::context($groups, $this->groupManager->isAdmin($user->getUID()));
 		$role['uid'] = $user->getUID();
 		$role['displayName'] = $user->getDisplayName();
 		$role['hint'] = Role::scopeHint($role);
@@ -127,6 +136,8 @@ class ApiController extends Controller {
 	}
 
 	/**
+	 * 业务人员名单：成员池里的人，去掉信审组成员与系统管理员（他们不参与汇报统计）。
+	 *
 	 * @return array<int, array{uid: string, name: string, dept3: string, dept2: string, deptName: string, roleId: string, roleName: string, roleLevel: int, roleLabel: string, scope: string}>
 	 */
 	private function staffMembers(): array {
@@ -144,6 +155,9 @@ class ApiController extends Controller {
 				}
 				$seen[$uid] = true;
 				$groups = $this->groupManager->getUserGroupIds($user);
+				if (Role::isExcluded($groups) || $this->groupManager->isAdmin($uid)) {
+					continue;
+				}
 				$role = Role::context($groups);
 				$out[] = [
 					'uid' => $uid,
@@ -488,6 +502,10 @@ class ApiController extends Controller {
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}
+		// 系统管理员不参与汇报
+		if ($this->me()['id'] === Role::SYSADMIN) {
+			return $this->denied();
+		}
 		$weekKey = $weekKey !== '' ? $weekKey : Week::current();
 		if (!Week::isValid($weekKey)) {
 			return new JSONResponse(['error' => 'bad-week'], Http::STATUS_BAD_REQUEST);
@@ -759,13 +777,11 @@ class ApiController extends Controller {
 				'progress' => $this->progress($stats['total'], $stats['done']),
 				'taskTotal' => $stats['total'],
 				'taskDone' => $stats['done'],
-				'reviewerName' => $project->getReviewerId() ? $this->nameOf($project->getReviewerId()) : '',
 			],
 			'tasks' => $tasks,
 			'members' => $this->assignableMembers(),
 			'canEdit' => Role::canEditProject($me, $base),
 			'canDelete' => Role::canDeleteProject($me, $base),
-			'canReview' => !empty($me['can']['review']),
 			'me' => $me,
 		]);
 	}
@@ -779,7 +795,7 @@ class ApiController extends Controller {
 		$me = $this->me();
 		$all = $this->staffMembers();
 		$scope = $me['scope'];
-		if ($scope === 'root' || $scope === 'credit') {
+		if ($scope === 'root') {
 			return $all;
 		}
 		if ($scope === 'dept2') {
@@ -895,49 +911,8 @@ class ApiController extends Controller {
 	}
 
 	/**
-	 * 信审结论：通过 / 有条件通过 / 否决 / 审查中，可附意见。
-	 */
-	#[NoAdminRequired]
-	public function saveReview(int $id, string $status = '', string $note = ''): JSONResponse {
-		if (!$this->isStaff()) {
-			return $this->denied();
-		}
-		$me = $this->me();
-		if (empty($me['can']['review'])) {
-			return $this->denied();
-		}
-		$project = $this->projectMapper->findById($id);
-		if ($project === null) {
-			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
-		}
-		if (!Role::canViewProject($me, $project->toApi())) {
-			return $this->denied();
-		}
-		$allowed = ['', 'doing', 'pass', 'cond', 'reject'];
-		if (!in_array($status, $allowed, true)) {
-			return new JSONResponse(['error' => 'bad-status'], Http::STATUS_BAD_REQUEST);
-		}
-		if ($status !== '' && $project->getStage() === 'reserve') {
-			return new JSONResponse(['error' => 'stage-not-ready'], Http::STATUS_BAD_REQUEST);
-		}
-		$note = trim($note);
-		$now = time();
-		$project->setReviewStatus($status);
-		$project->setReviewNote($note !== '' ? $note : null);
-		$project->setReviewerId($status !== '' ? $this->uid() : null);
-		$project->setReviewedAt($status !== '' ? $now : 0);
-		$project->setUpdatedAt($now);
-		$saved = $this->projectMapper->update($project);
-		return new JSONResponse([
-			'ok' => true,
-			'project' => $saved->toApi() + [
-				'reviewerName' => $saved->getReviewerId() ? $this->nameOf($saved->getReviewerId()) : '',
-			],
-		]);
-	}
-
-	/**
-	 * 组织架构：一级本部、四个省（含三级部门）、信审团队、未配置人员。
+	 * 组织架构：一级本部、各省（含三级部门）、未配置人员。
+	 * 信审组不是业务岗位，不在这里出现。
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -961,7 +936,6 @@ class ApiController extends Controller {
 				'children' => $children,
 			];
 		}
-		$credit = ['lead' => [], 'managers' => []];
 		$unassigned = [];
 
 		foreach ($members as $m) {
@@ -993,12 +967,6 @@ class ApiController extends Controller {
 						$unassigned[] = $row;
 					}
 					break;
-				case 'credit_lead':
-					$credit['lead'][] = $row;
-					break;
-				case 'credit_mgr':
-					$credit['managers'][] = $row;
-					break;
 				case 'am':
 					if ($m['dept2'] !== '' && isset($depts[$m['dept2']]['children'][$m['dept3']])) {
 						$depts[$m['dept2']]['children'][$m['dept3']]['members'][] = $row;
@@ -1023,7 +991,6 @@ class ApiController extends Controller {
 			'root' => Org::root(),
 			'hq' => $hq,
 			'depts' => $list,
-			'credit' => $credit,
 			'unassigned' => $unassigned,
 			'total' => count($members),
 			'roles' => $this->roleCounts($members),

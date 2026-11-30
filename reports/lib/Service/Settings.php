@@ -13,9 +13,8 @@ use OCP\Server;
  *
  * 存在 Nextcloud appconfig 的 org_config 键里，一段 JSON：
  *   root        一级部门名
- *   creditDept  信审团队名
+ *   creditDept  信审组名（成员不参与本应用：进不来、不统计、不催报；留空 = 不排除任何组）
  *   staffGroups 成员池组名（应用只对这些人开放）
- *   managerGroups 管理组名（没有岗位组时的兜底）
  *   tree        二级部门 + 三级部门
  *   roleGroups  角色 id => 组名别名列表
  *
@@ -34,7 +33,8 @@ class Settings {
 
 	private const KEY_AT = 'org_config_at';
 
-	public const ROLE_IDS = ['gm', 'gm_assist', 'channel', 'ops', 'director', 'supervisor', 'am', 'credit_lead', 'credit_mgr'];
+	/** 可配置组名的岗位。系统管理员不在此列：它只认 Nextcloud admin 账号。 */
+	public const ROLE_IDS = ['gm', 'gm_assist', 'channel', 'ops', 'director', 'supervisor', 'am'];
 
 	/** @var array|null 单请求缓存 */
 	private static ?array $cache = null;
@@ -43,16 +43,15 @@ class Settings {
 	private static ?array $aliasCache = null;
 
 	/**
-	 * 出厂默认：与 1.7 版本里的常量一致。
+	 * 出厂默认。
 	 *
-	 * @return array{root: string, creditDept: string, staffGroups: string[], managerGroups: string[], tree: array, roleGroups: array<string, string[]>}
+	 * @return array{root: string, creditDept: string, staffGroups: string[], tree: array, roleGroups: array<string, string[]>}
 	 */
 	public static function defaults(): array {
 		return [
 			'root' => self::ROOT_NAME,
 			'creditDept' => self::CREDIT_DEPT_NAME,
 			'staffGroups' => ['staff'],
-			'managerGroups' => ['managers'],
 			'tree' => [
 				['id' => 'hb', 'name' => '湖北业务部', 'children' => [
 					['id' => 'hb1', 'name' => '湖北一部'],
@@ -80,8 +79,6 @@ class Settings {
 				'director' => ['区域总监'],
 				'supervisor' => ['业务主管'],
 				'am' => ['客户经理'],
-				'credit_lead' => ['信审主管'],
-				'credit_mgr' => ['信审经理'],
 			],
 		];
 	}
@@ -105,18 +102,18 @@ class Settings {
 			return self::$cache;
 		}
 		$out = $defaults;
-		foreach (['root', 'creditDept'] as $k) {
-			if (isset($saved[$k]) && is_string($saved[$k]) && trim($saved[$k]) !== '') {
-				$out[$k] = trim($saved[$k]);
-			}
+		if (isset($saved['root']) && is_string($saved['root']) && trim($saved['root']) !== '') {
+			$out['root'] = trim($saved['root']);
 		}
-		foreach (['staffGroups', 'managerGroups'] as $k) {
-			if (isset($saved[$k]) && is_array($saved[$k]) && $saved[$k] !== []) {
-				$out[$k] = array_values(array_filter(array_map(
-					static fn ($v): string => trim((string)$v),
-					$saved[$k]
-				), static fn (string $v): bool => $v !== ''));
-			}
+		// creditDept 允许存空串 = 不排除任何组
+		if (isset($saved['creditDept']) && is_string($saved['creditDept'])) {
+			$out['creditDept'] = trim($saved['creditDept']);
+		}
+		if (isset($saved['staffGroups']) && is_array($saved['staffGroups']) && $saved['staffGroups'] !== []) {
+			$out['staffGroups'] = array_values(array_filter(array_map(
+				static fn ($v): string => trim((string)$v),
+				$saved['staffGroups']
+			), static fn (string $v): bool => $v !== ''));
 		}
 		if (isset($saved['tree']) && is_array($saved['tree']) && $saved['tree'] !== []) {
 			$out['tree'] = self::normalizeTree($saved['tree']);
@@ -144,18 +141,17 @@ class Settings {
 		return self::UNASSIGNED_NAME;
 	}
 
+	/**
+	 * 信审组名。空串表示没有排除组。
+	 */
 	public static function creditDept(): string {
-		return self::config()['creditDept'];
+		$cfg = self::config();
+		return is_string($cfg['creditDept'] ?? null) ? $cfg['creditDept'] : '';
 	}
 
 	/** @return string[] */
 	public static function staffGroups(): array {
 		return self::config()['staffGroups'];
-	}
-
-	/** @return string[] */
-	public static function managerGroups(): array {
-		return self::config()['managerGroups'];
 	}
 
 	/** @return array<string, string[]> */
@@ -219,15 +215,14 @@ class Settings {
 	/**
 	 * 保存配置。返回 ['ok' => bool, 'errors' => string[]]。
 	 *
-	 * @param array $in 允许 root / creditDept / staffGroups / managerGroups / tree / roleGroups
+	 * @param array $in 允许 root / creditDept / staffGroups / tree / roleGroups
 	 */
 	public static function save(array $in): array {
 		$defaults = self::defaults();
 		$clean = [
 			'root' => isset($in['root']) ? trim((string)$in['root']) : $defaults['root'],
-			'creditDept' => isset($in['creditDept']) ? trim((string)$in['creditDept']) : $defaults['creditDept'],
+			'creditDept' => array_key_exists('creditDept', $in) ? trim((string)$in['creditDept']) : $defaults['creditDept'],
 			'staffGroups' => self::cleanList($in['staffGroups'] ?? $defaults['staffGroups']),
-			'managerGroups' => self::cleanList($in['managerGroups'] ?? $defaults['managerGroups']),
 			'tree' => self::normalizeTree(is_array($in['tree'] ?? null) ? $in['tree'] : $defaults['tree']),
 			'roleGroups' => [],
 		];
@@ -307,14 +302,19 @@ class Settings {
 		} elseif (mb_strlen($clean['root']) > 40) {
 			$errors[] = '一级部门名称最多 40 个字。';
 		}
-		if ($clean['creditDept'] === '') {
-			$errors[] = '信审团队名称不能为空。';
+		if (mb_strlen($clean['creditDept']) > 30) {
+			$errors[] = '信审组名称最多 30 个字。';
 		}
 		if ($clean['staffGroups'] === []) {
 			$errors[] = '成员池组名至少要填一个，否则没人能进入应用。';
 		}
-		if ($clean['managerGroups'] === []) {
-			$errors[] = '管理组名至少要填一个。';
+		$creditKey = self::norm($clean['creditDept']);
+		if ($creditKey !== '') {
+			foreach ($clean['staffGroups'] as $g) {
+				if (self::norm($g) === $creditKey) {
+					$errors[] = '信审组「' . $clean['creditDept'] . '」不能同时是成员池组，否则所有人都进不了应用。';
+				}
+			}
 		}
 
 		$tree = $clean['tree'];
@@ -369,6 +369,9 @@ class Settings {
 				$key = self::norm($alias);
 				if (isset($aliasOwner[$key]) && $aliasOwner[$key] !== $id) {
 					$errors[] = '组名「' . $alias . '」不能同时给「' . Role::roleName($aliasOwner[$key]) . '」和「' . Role::roleName($id) . '」。';
+				}
+				if ($creditKey !== '' && $key === $creditKey) {
+					$errors[] = '组名「' . $alias . '」不能同时是信审组，否则这个岗位的人会被整个排除出应用。';
 				}
 				$aliasOwner[$key] = $id;
 			}

@@ -18,7 +18,7 @@ use OCP\IRequest;
 use OCP\IUserSession;
 
 /**
- * 组织与岗位配置接口：读写都在这里，只有管理员与总经理/助理能改。
+ * 组织与岗位配置接口：读写都在这里，只有系统管理员与总经理/助理能改。
  * 人员归属（谁在哪个部门、什么岗位）也走这里，见 roster / assign。
  */
 class SettingsController extends Controller {
@@ -186,8 +186,9 @@ class SettingsController extends Controller {
 		$noDept = 0;
 		$noRole = 0;
 		$noPool = 0;
+		$sysadmin = 0;
 		foreach ($members as $m) {
-			$cross = in_array($m['scope'], ['root', 'credit'], true);
+			$cross = $m['scope'] === 'root';
 			if ($m['dept3'] !== '' || $m['dept2'] !== '' || $cross) {
 				$assigned++;
 			} else {
@@ -199,6 +200,9 @@ class SettingsController extends Controller {
 			if (empty($m['inPool'])) {
 				$noPool++;
 			}
+			if (!empty($m['isAdmin'])) {
+				$sysadmin++;
+			}
 		}
 		return [
 			'members' => $members,
@@ -208,6 +212,7 @@ class SettingsController extends Controller {
 				'noDept' => $noDept,
 				'noRole' => $noRole,
 				'noPool' => $noPool,
+				'sysadmin' => $sysadmin,
 			],
 			'unassigned' => Org::unassigned(),
 			'creditDept' => Settings::creditDept(),
@@ -227,7 +232,7 @@ class SettingsController extends Controller {
 
 		foreach ($members as $m) {
 			$byRole[$m['roleId']] = ($byRole[$m['roleId']] ?? 0) + 1;
-			$cross = in_array($m['scope'], ['root', 'credit'], true);
+			$cross = $m['scope'] === 'root';
 			if ($m['dept3'] !== '') {
 				$byDept[$m['dept3']] = ($byDept[$m['dept3']] ?? 0) + 1;
 			} elseif (!$cross) {

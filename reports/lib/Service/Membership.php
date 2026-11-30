@@ -17,7 +17,7 @@ use OCP\IUserManager;
  *   部门组  湖北一部 / 湖北业务部        （名字取自组织配置）
  *   岗位组  客户经理 / 区域总监-湖北业务部（名字取自岗位配置）
  *
- * 其他组（成员池、管理组、管理员组、别的应用的组）一律不动。
+ * 其他组（成员池、信审组、管理员组、别的应用的组）一律不动。
  * 改过的组名会记在 appconfig 的 managed_groups 里，这样以后在设置页改了
  * 部门名或组名，前台调整时还能把老组清理掉，不会留下两套归属。
  */
@@ -41,8 +41,9 @@ class Membership {
 
 	/**
 	 * 成员清单：成员池里的人，加上已经落在部门组/岗位组里的人。
+	 * 信审组成员不参与本应用，不列在这里。
 	 *
-	 * @return array<int, array{uid: string, name: string, dept3: string, dept2: string, deptLabel: string, roleId: string, roleName: string, roleLabel: string, scope: string, scopeLabel: string, inPool: bool, groups: string[]}>
+	 * @return array<int, array{uid: string, name: string, dept3: string, dept2: string, deptLabel: string, roleId: string, roleName: string, roleLabel: string, scope: string, scopeLabel: string, inPool: bool, groups: string[], isAdmin: bool}>
 	 */
 	public function roster(): array {
 		$users = [];
@@ -67,6 +68,9 @@ class Membership {
 
 		$rows = [];
 		foreach ($users as $user) {
+			if (Role::isExcluded($this->groupManager->getUserGroupIds($user))) {
+				continue;
+			}
 			$state = $this->stateOf($user);
 			$rows[] = [
 				'uid' => $user->getUID(),
@@ -81,6 +85,7 @@ class Membership {
 				'scopeLabel' => $state['scopeLabel'],
 				'inPool' => $this->inPool($state['groups']),
 				'groups' => $state['appGroups'],
+				'isAdmin' => $this->groupManager->isAdmin($user->getUID()),
 			];
 		}
 		usort($rows, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
@@ -90,7 +95,7 @@ class Membership {
 	/**
 	 * 单人归属：部门名 + 岗位。
 	 *
-	 * dept 传三级 id / 二级 id / 信审团队别名 / 空串；
+	 * dept 传三级 id / 二级 id / 空串；
 	 * 传 null 表示「部门不动」，roleId 传 null 表示「岗位不动」，两个都 null 会被拒绝。
 	 *
 	 * @return array{uid: string, ok: bool, error: string, name: string, dept3: string, dept2: string, deptLabel: string, roleId: string, roleName: string, added: string[], removed: string[], notes: string[]}
@@ -106,16 +111,20 @@ class Membership {
 		if ($user === null) {
 			return $fail('用户不存在：' . $uid);
 		}
+		$curGroups = $this->groupManager->getUserGroupIds($user);
+		if (Role::isExcluded($curGroups)) {
+			return $fail('该账号属于信审组，不参与本应用；要做业务请先在 Nextcloud 里把他移出该组');
+		}
 		$cur = $this->stateOf($user);
+		$isAdmin = $this->groupManager->isAdmin($uid);
 
-		// 管理员固定按总经理处理，避免界面上显示成客户经理、实际却全辖可见
-		if ($this->groupManager->isAdmin($uid) && $roleId !== null && $roleId !== ''
-			&& !in_array($roleId, ['gm', ''], true)) {
-			return $fail('这是 Nextcloud 管理员账号，固定按总经理处理，不能在这里改岗位');
+		// 管理员固定为系统管理员：不靠组，岗位与部门都不在这里调
+		if ($isAdmin) {
+			return $fail('这是 Nextcloud 管理员账号，固定为系统管理员，不参与人员归属调整');
 		}
 
 		$wantRole = $roleId === null ? $cur['roleId'] : trim($roleId);
-		if ($wantRole !== '' && !in_array($wantRole, Settings::ROLE_IDS, true)) {
+		if ($wantRole !== '' && $wantRole !== Role::NONE && !in_array($wantRole, Settings::ROLE_IDS, true)) {
 			return $fail('没有这个岗位：' . $wantRole);
 		}
 		// 不给自己改岗位，避免把最后一个能配置的人改瞎
@@ -130,7 +139,7 @@ class Membership {
 		if ($dept === null) {
 			$dept3 = $cur['dept3'];
 			$dept2 = $cur['dept2'];
-		} elseif ($dept === '' || $dept === 'credit' || Settings::norm($dept) === Settings::norm(Settings::creditDept())) {
+		} elseif ($dept === '') {
 			$dept3 = '';
 			$dept2 = '';
 		} elseif (Org::isValidLeaf($dept)) {
@@ -143,8 +152,8 @@ class Membership {
 			return $fail('部门不存在：' . $dept . '（可能刚被删掉，刷新页面再试）');
 		}
 
-		// 按岗位口径收敛部门：本部/信审跨部门，总监到省，主管与客户经理到部
-		if ($scope === 'root' || $scope === 'credit') {
+		// 按岗位口径收敛部门：本部跨部门，总监到省，主管与客户经理到部
+		if ($scope === 'root') {
 			if ($dept3 !== '' || $dept2 !== '') {
 				$notes[] = '「' . Role::roleName($wantRole) . '」是跨部门岗位，已清空部门归属';
 			}
@@ -276,16 +285,8 @@ class Membership {
 	public function stateOf(IUser $user): array {
 		$groups = $this->groupManager->getUserGroupIds($user);
 
-		// 管理员默认按总经理看待（与页面上的角色判定保持一致）
-		$eff = $groups;
-		if ($this->groupManager->isAdmin($user->getUID())) {
-			$gmGroup = Settings::groupOf('gm');
-			$mine = array_map([Settings::class, 'norm'], $groups);
-			if ($gmGroup !== '' && !in_array(Settings::norm($gmGroup), $mine, true)) {
-				$eff[] = $gmGroup;
-			}
-		}
-		$role = Role::context($eff);
+		// 管理员直接是系统管理员（与页面上的角色判定保持一致）
+		$role = Role::context($groups, $this->groupManager->isAdmin($user->getUID()));
 
 		$appGroups = [];
 		foreach ($groups as $group) {
@@ -416,7 +417,7 @@ class Membership {
 	}
 
 	/**
-	 * 绝对不动的组：成员池、管理组、管理员组。
+	 * 绝对不动的组：成员池、信审组、管理员组。
 	 *
 	 * @return array<string, bool>
 	 */
@@ -425,7 +426,11 @@ class Membership {
 			return self::$protectedCache;
 		}
 		$out = ['admin' => true];
-		foreach (array_merge(Settings::staffGroups(), Settings::managerGroups()) as $name) {
+		$names = Settings::staffGroups();
+		if (Settings::creditDept() !== '') {
+			$names[] = Settings::creditDept();
+		}
+		foreach ($names as $name) {
 			$out[Settings::norm($name)] = true;
 		}
 		self::$protectedCache = $out;

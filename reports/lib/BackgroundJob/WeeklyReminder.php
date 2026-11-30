@@ -8,6 +8,7 @@ use DateTime;
 use DateTimeZone;
 use OCA\MsflReport\AppInfo\Application;
 use OCA\MsflReport\Db\ReportMapper;
+use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\Settings;
 use OCA\MsflReport\Service\Week;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -60,7 +61,12 @@ class WeeklyReminder extends TimedJob {
 				continue;
 			}
 			foreach ($group->getUsers() as $user) {
-				$members[$user->getUID()] = $user;
+				$uid = $user->getUID();
+				// 信审组不参与汇报；系统管理员不需要填周报
+				if (Role::isExcluded($this->groupManager->getUserGroupIds($user)) || $this->groupManager->isAdmin($uid)) {
+					continue;
+				}
+				$members[$uid] = $user;
 			}
 		}
 		if ($members === []) {

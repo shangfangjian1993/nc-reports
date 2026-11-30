@@ -13,77 +13,81 @@ namespace OCA\MsflReport\Service;
  *     dept2  本省（区域总监）
  *     dept3  本部门（业务主管）
  *     self   本人（客户经理）
- *     credit 全辖只读 + 审查（信审团队）
  *  2. 管理幅度 edit：all / dept2 / dept3 / own / none
- *  3. 附加权限：team 看团队汇报、create 新建项目、delete 删项目、review 出信审结论
+ *  3. 附加权限：team 看团队汇报、create 新建项目、delete 删项目、configure 改配置
  *
  * 角色从 Nextcloud 组识别，组名支持：
  *   总经理 / gm / role-gm
  *   区域总监-湖北 / 区域总监-湖北业务部 / director-hb
  *   业务主管-湖北一部 / supervisor-hb1
- *   信审经理 / credit_mgr
  * 不带部门的「区域总监」「业务主管」也能识别，部门取用户所在部门组。
+ *
+ * 信审团队不是岗位：他们不参与周报与项目流程，只是一个被排除的组
+ * （Settings::creditDept()），见 isExcluded()。
+ *
+ * 系统管理员（sysadmin）不走组，只认 Nextcloud 的 admin 账号，
+ * 通过 context($groups, $isAdmin) 的第二个参数传入。
  */
 class Role {
 
 	public const NONE = 'none';
 
-	/** @deprecated 用 Settings::creditDept() */
-	public const CREDIT_DEPT = Settings::CREDIT_DEPT_NAME;
-
-	/** 权限位可配？暂不开放，仅组名与部门可配。 */
+	public const SYSADMIN = 'sysadmin';
 
 	/**
 	 * 角色目录。rank 仅用于一个人身兼多组时取最高权限。
+	 *
+	 * can 字段：team / create / edit / delete / configure
 	 */
 	private const CATALOG = [
+		'sysadmin' => [
+			'name' => '系统管理员', 'level' => 1, 'scope' => 'root', 'rank' => 200,
+			'duty' => '维护组织、岗位与人员配置，不参与业务',
+			'can' => ['team' => true, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => true],
+			'fixed' => true,
+		],
 		'gm' => [
 			'name' => '总经理', 'level' => 1, 'scope' => 'root', 'rank' => 100,
 			'duty' => '全辖经营、审批与人事',
-			'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => true, 'review' => true],
+			'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => true, 'configure' => true],
 		],
 		'gm_assist' => [
 			'name' => '总经理助理', 'level' => 1, 'scope' => 'root', 'rank' => 90,
 			'duty' => '协助总经理督办全辖事项',
-			'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => true, 'review' => true],
+			'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => true, 'configure' => true],
 		],
 		'ops' => [
 			'name' => '运营经理', 'level' => 1, 'scope' => 'root', 'rank' => 70,
 			'duty' => '中后台运营，维护在管项目与投放台账',
-			'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => false, 'review' => false],
+			'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => false, 'configure' => false],
 		],
 		'channel' => [
 			'name' => '渠道经理', 'level' => 1, 'scope' => 'root', 'rank' => 65,
 			'duty' => '渠道与同业合作，全辖项目可见',
-			'can' => ['team' => true, 'create' => true, 'edit' => 'own', 'delete' => false, 'review' => false],
+			'can' => ['team' => true, 'create' => true, 'edit' => 'own', 'delete' => false, 'configure' => false],
 		],
 		'director' => [
 			'name' => '区域总监', 'level' => 2, 'scope' => 'dept2', 'rank' => 60,
 			'duty' => '本省经营指标与团队管理',
-			'can' => ['team' => true, 'create' => true, 'edit' => 'dept2', 'delete' => true, 'review' => false],
+			'can' => ['team' => true, 'create' => true, 'edit' => 'dept2', 'delete' => true, 'configure' => false],
 		],
 		'supervisor' => [
 			'name' => '业务主管', 'level' => 3, 'scope' => 'dept3', 'rank' => 45,
 			'duty' => '本部门项目推进与周报把关',
-			'can' => ['team' => true, 'create' => true, 'edit' => 'dept3', 'delete' => true, 'review' => false],
-		],
-		'credit_lead' => [
-			'name' => '信审主管', 'level' => 0, 'scope' => 'credit', 'rank' => 42,
-			'duty' => '全辖信审分工与结论复核',
-			'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'review' => true],
-		],
-		'credit_mgr' => [
-			'name' => '信审经理', 'level' => 0, 'scope' => 'credit', 'rank' => 40,
-			'duty' => '全辖项目审查，出具信审意见',
-			'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'review' => true],
+			'can' => ['team' => true, 'create' => true, 'edit' => 'dept3', 'delete' => true, 'configure' => false],
 		],
 		'am' => [
 			'name' => '客户经理', 'level' => 3, 'scope' => 'self', 'rank' => 20,
 			'duty' => '自营客户拓展、项目推进与周报',
-			'can' => ['team' => false, 'create' => true, 'edit' => 'own', 'delete' => true, 'review' => false],
+			'can' => ['team' => false, 'create' => true, 'edit' => 'own', 'delete' => true, 'configure' => false],
 		],
 	];
 
+	/**
+	 * 岗位目录（供前端展示与选项）。按 level 从高到低。
+	 *
+	 * @return array<int, array{id: string, name: string, level: int, scope: string, duty: string, can: array, groups: string[], group: string, fixed: bool}>
+	 */
 	public static function catalog(): array {
 		$groups = Settings::roleGroups();
 		$out = [];
@@ -97,14 +101,17 @@ class Role {
 				'can' => $role['can'],
 				'groups' => $groups[$id] ?? [],
 				'group' => (($groups[$id] ?? [])[0]) ?? '',
+				'fixed' => !empty($role['fixed']),
 			];
 		}
-		usort($out, static fn (array $a, array $b): int => $b['level'] <=> $a['level']);
+		// 先按 rank 降序（同一 level 内保持权限从高到低），再稳定排序
+		usort($out, static fn (array $a, array $b): int => (self::CATALOG[$b['id']]['rank'] <=> self::CATALOG[$a['id']]['rank']));
 		return $out;
 	}
 
 	/**
 	 * 建议在 Nextcloud 里建的组（组名 = 配置里的主组名 + 部门）。
+	 * 系统管理员不靠组，不在这里。
 	 *
 	 * @return array<int, array{group: string, role: string, scope: string}>
 	 */
@@ -128,13 +135,9 @@ class Role {
 				$out[] = ['group' => $supervisor . '-' . $leaf['name'], 'role' => self::roleName('supervisor'), 'scope' => $leaf['name']];
 			}
 		}
-		foreach (['am', 'credit_lead', 'credit_mgr'] as $id) {
-			$name = self::groupOf($id);
-			if ($name === '') {
-				continue;
-			}
-			$scope = $id === 'am' ? '本人' : '全辖（只读）';
-			$out[] = ['group' => $name, 'role' => self::roleName($id), 'scope' => $scope];
+		$am = self::groupOf('am');
+		if ($am !== '') {
+			$out[] = ['group' => $am, 'role' => self::roleName('am'), 'scope' => '本人'];
 		}
 		return $out;
 	}
@@ -145,10 +148,15 @@ class Role {
 	 * 与 resolve() 的区别：岗位组里自带的部门提示（区域总监-湖北业务部、
 	 * 业务主管-湖北一部）优先于部门组，跨部门岗位一律清空部门。
 	 *
+	 * $isAdmin 为真时直接返回系统管理员，不再看组。
+	 *
 	 * @param string[] $groups
 	 * @return array{id: string, name: string, level: int, scope: string, duty: string, dept3: string, dept2: string, scopeLabel: string, label: string, deptLabel: string, can: array}
 	 */
-	public static function context(array $groups): array {
+	public static function context(array $groups, bool $isAdmin = false): array {
+		if ($isAdmin) {
+			return self::build(self::SYSADMIN, '', '');
+		}
 		$org = Org::fromGroups($groups);
 		$role = self::resolve($groups, $org['dept3'], $org['dept2']);
 
@@ -173,12 +181,30 @@ class Role {
 	}
 
 	/**
-	 * 部门展示名：本部 / 信审 / 三级 / 二级 / 未分配。
+	 * 是否在「不参与本应用」的组里（信审团队）。
+	 *
+	 * @param string[] $groups
+	 */
+	public static function isExcluded(array $groups): bool {
+		$credit = Settings::creditDept();
+		if ($credit === '') {
+			return false;
+		}
+		$key = Settings::norm($credit);
+		foreach ($groups as $g) {
+			if (Settings::norm((string)$g) === $key) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * 部门展示名：本部 / 三级 / 二级 / 未分配。
 	 */
 	public static function deptLabelOf(string $id, string $dept3, string $dept2): string {
 		return match (self::scopeOf($id)) {
 			'root' => Org::root(),
-			'credit' => Settings::creditDept(),
 			'dept2' => Org::level2Name($dept2) !== '' ? Org::level2Name($dept2) : Org::unassigned(),
 			default => $dept3 !== ''
 				? Org::leafName($dept3)
@@ -208,10 +234,10 @@ class Role {
 	}
 
 	/**
-	 * 是否跨部门岗位（本部与信审不落到具体省市）。
+	 * 是否跨部门岗位（本部与系统管理员不落到具体省市）。
 	 */
 	public static function isCrossDept(string $id): bool {
-		return in_array(self::scopeOf($id), ['root', 'credit'], true);
+		return self::scopeOf($id) === 'root';
 	}
 
 	/**
@@ -224,21 +250,19 @@ class Role {
 	}
 
 	/**
-	 * 能否改组织与人员配置：管理员或总经理/助理。
+	 * 能否改组织与人员配置：系统管理员、总经理、总经理助理。
 	 *
 	 * @param string[] $groups
 	 */
 	public static function canConfigure(array $groups, bool $isAdmin): bool {
-		if ($isAdmin) {
-			return true;
-		}
-		$org = Org::fromGroups($groups);
-		$role = self::resolve($groups, $org['dept3'], $org['dept2']);
-		return in_array($role['id'], ['gm', 'gm_assist'], true);
+		return !empty(self::context($groups, $isAdmin)['can']['configure']);
 	}
 
 	/**
-	 * 从组推断角色。没有角色组时：managers → 总经理，staff → 客户经理。
+	 * 从组推断角色。没有岗位组时：staff → 客户经理（未分配部门）。
+	 *
+	 * 注意：这里没有「管理组兜底成总经理」了。管理权必须显式通过岗位组授予，
+	 * 否则任何被顺手加进某个通用管理组的人都会拿到全辖删除权。
 	 *
 	 * @param string[] $groups
 	 * @return array{id: string, name: string, level: int, scope: string, duty: string, dept3: string, dept2: string, scopeLabel: string, label: string, can: array}
@@ -264,16 +288,13 @@ class Role {
 		}
 
 		if ($best === null) {
-			$norm = static fn (array $list): array => array_map([Settings::class, 'norm'], array_map('strval', $list));
-			$mine = $norm($groups);
-			$hasManager = array_intersect($mine, $norm(Settings::managerGroups())) !== [];
-			$hasStaff = array_intersect($mine, $norm(Settings::staffGroups())) !== [];
-			$id = $hasManager ? 'gm' : ($hasStaff ? 'am' : '');
-			if ($id === '') {
+			$mine = array_map([Settings::class, 'norm'], array_map('strval', $groups));
+			$hasStaff = array_intersect($mine, array_map([Settings::class, 'norm'], Settings::staffGroups())) !== [];
+			if (!$hasStaff) {
 				return self::guest();
 			}
-			$best = $id;
-			$bestDept = self::deptFor($id, '', $dept3, $dept2);
+			$best = 'am';
+			$bestDept = self::deptFor($best, '', $dept3, $dept2);
 		}
 
 		return self::build($best, $bestDept['dept3'], $bestDept['dept2']);
@@ -362,7 +383,7 @@ class Role {
 			$leaf = $hintLeaf !== '' ? $hintLeaf : $dept3;
 			return ['dept3' => $leaf, 'dept2' => $leaf !== '' ? Org::level2Of($leaf) : ($hintDept2 !== '' ? $hintDept2 : $dept2)];
 		}
-		// 本部与信审是跨部门岗位
+		// 本部与系统管理员是跨部门岗位
 		return ['dept3' => '', 'dept2' => ''];
 	}
 
@@ -370,7 +391,6 @@ class Role {
 		$role = self::CATALOG[$id];
 		$deptLabel = match ($role['scope']) {
 			'root' => Org::root(),
-			'credit' => Settings::creditDept(),
 			'dept2' => Org::level2Name($dept2) !== '' ? Org::level2Name($dept2) : Org::unassigned(),
 			default => $dept3 !== '' ? Org::leafName($dept3) : (Org::level2Name($dept2) !== '' ? Org::level2Name($dept2) : Org::unassigned()),
 		};
@@ -379,7 +399,6 @@ class Role {
 			'dept2' => '本省',
 			'dept3' => '本部门',
 			'self' => '本人',
-			'credit' => '全辖只读',
 			default => '无',
 		};
 		return [
@@ -392,7 +411,7 @@ class Role {
 			'dept2' => $dept2,
 			'scopeLabel' => $scopeLabel,
 			'label' => $deptLabel . ' · ' . $role['name'],
-			'can' => $role['can'],
+			'can' => $role['can'] + ['configure' => false],
 		];
 	}
 
@@ -407,7 +426,7 @@ class Role {
 			'dept2' => '',
 			'scopeLabel' => '无',
 			'label' => '未分配角色',
-			'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'review' => false],
+			'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => false],
 		];
 	}
 
@@ -422,7 +441,7 @@ class Role {
 	 */
 	public static function canViewProject(array $me, array $p): bool {
 		$scope = $me['scope'] ?? 'none';
-		if ($scope === 'root' || $scope === 'credit') {
+		if ($scope === 'root') {
 			return true;
 		}
 		if ($scope === 'self') {
@@ -467,13 +486,16 @@ class Role {
 
 	/**
 	 * 部门是否落在自己的管理幅度内（不带 owner 语义）。
+	 *
+	 * 只表达地理范围：root 全辖、dept2 本省、dept3 本部门。
+	 * self / none 一律 false——「能不能改自己的项目」由 canEditProject 的 edit=own 决定。
 	 */
 	public static function inScope(array $me, string $deptId): bool {
 		if ($deptId === '') {
 			return false;
 		}
 		$scope = $me['scope'] ?? 'none';
-		if ($scope === 'root' || $scope === 'credit') {
+		if ($scope === 'root') {
 			return true;
 		}
 		if ($scope === 'dept2') {
@@ -491,11 +513,12 @@ class Role {
 	public static function scopeHint(array $me): string {
 		$scope = $me['scope'] ?? 'none';
 		return match ($scope) {
-			'root' => '可见全辖 4 个二级部门、9 个三级部门的项目与周报',
+			'root' => ($me['id'] ?? '') === self::SYSADMIN
+				? '系统管理员：可见全辖项目与周报，可维护组织、岗位与人员配置，不参与业务操作'
+				: '可见全辖 ' . count(Org::level2()) . ' 个二级部门、' . count(Org::leaves()) . ' 个三级部门的项目与周报',
 			'dept2' => '可见本省（' . (Org::level2Name($me['dept2'] ?? '') ?: '未设置') . '）全部项目与周报',
 			'dept3' => '可见本部门（' . (Org::leafName($me['dept3'] ?? '') ?: '未设置') . '）的项目与周报',
 			'self' => '只可见本人主办的项目与本人周报',
-			'credit' => '可见全辖项目并出具信审结论，不能修改项目要素',
 			default => '未配置角色，暂无数据权限',
 		};
 	}
