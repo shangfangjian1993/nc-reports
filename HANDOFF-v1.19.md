@@ -1,0 +1,542 @@
+# 接手文档 · Nextcloud「周报与项目」应用
+
+> 写给：下一个接手这个项目的 agent / 开发者
+> 文档时间：2026-12-01
+> 当前生产版本：**1.18.5**
+> 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
+
+---
+
+## 0. 三分钟上手
+
+```bash
+# 1. 本地仓库（权威副本）
+cd /vol2/@appshare/fn-deepseek-harness/projects/reports
+git log --oneline | head -20
+
+# 2. 跑静态自检（部署前必过，见 §5.1）
+NAS_PASS='Sfj921215.' bash scripts/sanity.sh
+
+# 3. 跑单元测试（33 个用例）
+NAS_PASS='Sfj921215.' bash scripts/test.sh
+
+# 4. 本地 UI 预览 + 截图 + 溢出探针
+python3 -m http.server 8899 --directory . &
+bash preview/shot.sh              # 截图 + 探针
+bash preview/regress.sh gm        # 密集宽度回归（26 个宽度 × 5 页）
+
+# 5. 部署
+NAS_PASS='Sfj921215.' bash scripts/deploy.sh
+
+# 6. 部署后校验
+NAS_PASS='Sfj921215.' bash scripts/verify.sh
+```
+
+**线上地址**：`http://10.0.0.8:8080/apps/reports/`（内网）
+
+---
+
+## 1. 这是什么
+
+Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业务周报 + 项目台账**。
+
+| 模块 | 说明 |
+|---|---|
+| 概览 | 本周提交情况、部门看板、项目组合、个人待办 |
+| 每周汇报 | 每人每周一份：本周拜访 / 本周起租 / 本周完成 / 下周计划 / 下周起租 |
+| 项目 | 租赁项目台账，8 个阶段推进 |
+| 组织 | 组织架构树 + 岗位说明 + 人员卡片 |
+| 设置 | 部门树、岗位组名、成员池、信审组、人员归属（可批量导入） |
+
+**技术栈刻意简单**：PHP 8.5 + 原生 JS，无框架、无 npm、无构建、无 gitignore 之外的工程化。
+改完直接部署，没有 CI。
+
+### 关键约束（别改坏）
+
+1. **改 PHP 后必须重启容器** —— `opcache.validate_timestamps=Off`，不重启用的还是旧字节码
+2. **改 JS / CSS 必须升 `appinfo/info.xml` 的 `<version>`** —— 静态资源 URL 由「版本号 + 文件内容」生成，不升版本浏览器继续用缓存
+3. **周报明细是 `\t` 分隔的纯文本，不是关联表** —— `visit_text` / `lease_text` / `next_lease_text` 三列，每行一条，列之间用 `\t`
+4. **明细第 4 列存 project_id**（v1.17 加的）—— 用来把周报和项目台账对上，老数据只有 3 列，读出来第 4 格为空，保存时尾部空值自动去掉
+5. **权限判断只有两个入口** —— `Role::context($groups, $isAdmin)` 回答「我是谁」，`Policy::xxx()` 回答「我能做什么」。控制器里不允许再出现 `in_array($me['scope'], ...)`
+6. **组织真相在 Nextcloud 群组里** —— 数据库不存部门归属，全靠组名反查（`Org::matchDept()`）
+
+---
+
+## 2. 位置速查
+
+### 本地仓库
+
+```
+/vol2/@appshare/fn-deepseek-harness/projects/reports/   ← git 仓库根
+├── reports/                  ← Nextcloud 应用本体（部署的就是它）
+│   ├── appinfo/
+│   │   ├── info.xml          版本号、导航、后台任务注册
+│   │   └── routes.php        32 条路由（页面 7 + 接口 25）
+│   ├── lib/
+│   │   ├── AppInfo/Application.php
+│   │   ├── Controller/
+│   │   │   ├── BaseApiController.php    公共：身份、准入、留痕
+│   │   │   ├── ReportApiController.php  周报（578 行）
+│   │   │   ├── ProjectApiController.php 项目（573 行）
+│   │   │   ├── TaskApiController.php    任务（164 行）
+│   │   │   ├── OrgApiController.php     组织（156 行）
+│   │   │   ├── PageController.php       页面
+│   │   │   └── SettingsController.php   配置与人员归属
+│   │   ├── Db/               Project / Report / Task / Audit / StageLog(WIP) + 各自 Mapper
+│   │   ├── Migration/        6 个迁移（最新 Version11900… 是 WIP）
+│   │   ├── Service/
+│   │   │   ├── Settings.php  组织配置（appconfig 一行 JSON）
+│   │   │   ├── Org.php       部门树与组名反查
+│   │   │   ├── Role.php      岗位目录与识别
+│   │   │   ├── Policy.php    权限判定的唯一出口
+│   │   │   ├── Membership.php 人员归属写操作
+│   │   │   ├── ReportLock.php 周报锁定
+│   │   │   └── Week.php      周次与截止时间
+│   │   ├── BackgroundJob/WeeklyReminder.php  周五 15:30 催报
+│   │   └── Notification/Notifier.php
+│   ├── templates/main.php    单页外壳（85 行）
+│   ├── css/style.css         4740 行
+│   ├── js/app.js              4400 行
+│   └── tests/                 ★ 单元测试（在应用目录内，会一起部署）
+│       ├── bootstrap.php
+│       ├── phpunit.xml
+│       └── Unit/{BaseTestCase,PolicyTest,RoleTest,OrgTest}.php
+├── scripts/
+│   ├── deploy.sh             打包→上传→备份→解压→upgrade→重启→md5 校验
+│   ├── verify.sh             部署后校验（12 项）
+│   ├── test.sh               跑单元测试
+│   └── sanity.sh             ★ 静态自检（部署前必过）
+├── preview/                  本地 UI 预览壳（不入应用）
+│   ├── index.html  stub.js  probe.js  mobile.html
+│   └── shot.sh  regress.sh
+└── .tools/                   ★ 一次性脚本（拆分控制器、改 CSS 等），可删
+```
+
+### 生产
+
+| 项 | 位置 |
+|---|---|
+| 宿主机 | `shangfangjian@10.0.0.8`（SSH 密码 `Sfj921215.` —— **末尾有点**） |
+| 应用目录 | `/share/Container/nextcloud/nextcloud/html/custom_apps/reports` |
+| docker | `/share/ZFS1_DATA/.qpkg/container-station/bin/docker` |
+| 数据库 | MariaDB 10.11，容器 `nextcloud-db`，库 `nextcloud`，前缀 `oc_` |
+| phpunit.phar | `/share/Container/nextcloud/tools/phpunit.phar`（**在 web 根目录之外**，不会被公网访问到） |
+| 备份 | `/tmp/reports.bak.<时间戳>`（每次 deploy 自动留一份） |
+
+### 生产数据现状（2026-12-01）
+
+```
+项目 1 条 / 周报 0 条 / 任务 3 条 / 留痕 0 条
+用户 52 人（staff 组 52 人，其中 45 人没归部门）
+```
+
+**应用还没被真正用起来。** 已有的岗位组只有 8 个人有身份：
+
+| 组 | 成员 |
+|---|---|
+| 总经理 | chenfei |
+| 总经理助理 | wangyingjie |
+| 渠道经理 | shangfangjian |
+| 运营经理 | yangyiqun |
+| 区域总监-河南业务部 | yanqiliang |
+| 业务主管-湖北三部 | zhouchenglin |
+| 客户经理 | liujun / liukang / liuzhuo / zhaoxin |
+| 信审经理（排除组） | chenyanfang / raosiqi |
+
+---
+
+## 3. 剩下的活（按建议做，共 6 项）
+
+### ⚠️ 先看这里：有一个半成品
+
+`cda2130` 提交了 v1.19.0 的**开头**（`StageLog.php` + 迁移文件），**功能没做完**：
+
+- ❌ `StageLogMapper` 没写
+- ❌ `moveStage` 没接 `note` 参数，也没写 stage_log
+- ❌ `projectDetail` 没返回时间线
+- ❌ 前端阶段条没改成「推进时问理由」
+- ❌ `info.xml` 版本号还是 1.18.5（**故意的**，避免半成品被部署）
+- ⚠️ 迁移文件一旦跑就会建表但没功能用上 —— 接手的人要么补完，要么先删掉这个迁移文件
+
+---
+
+### 任务 A：阶段推进留痕（对应原建议 #10）
+
+**为什么做**：现在推进阶段只改一个字段，`audit` 表里留一行 `reserve → dd` 的摘要，没有「为什么」。金融租赁的台账需要可追溯的推进记录。
+
+**已完成**：
+- `reports/lib/Migration/Version11900Date20261201010000.php` —— 建 `msflreport_stage_log`
+  （id / project_id / from_stage / to_stage / note / actor_id / actor_name / created_at）
+- `reports/lib/Db/StageLog.php` —— 实体，`toApi()` 已写好
+
+**待做**：
+1. `reports/lib/Db/StageLogMapper.php` —— 照 `AuditMapper` 抄：
+   - `log(projectId, fromStage, toStage, note, actorId, actorName)`
+   - `findByProject(int $projectId, int $limit = 50)` —— 按 created_at DESC
+2. `BaseApiController` 注入 `StageLogMapper`（**注意：所有子类构造器也要加参数**，见 §5.2）
+3. `ProjectApiController::moveStage`：
+   - 签名加 `string $note = ''`
+   - 推进时写一条 stage_log
+   - 保留现有的 `audit(... ACTION_STAGE ...)`（总留痕里还要有摘要）
+   - **建议**：同阶段重复推进要拒绝；从后面的阶段回退到前面的阶段要不要允许？**我倾向允许但必须填理由**
+4. `ProjectApiController::projectDetail` 返回 `'timeline' => [...]`
+5. 前端：
+   - `bindStageBar` 里点击阶段 → 先弹确认框（复用 `confirmDialog`），要填理由
+   - `confirmDialog` 目前只支持纯文本，需要扩展成支持一个输入框（见 §5.3）
+   - 项目详情页加「阶段时间线」区块，显示：谁 · 什么时候 · 从哪到哪 · 理由
+
+**参考实现**：项目详情页已有「操作记录」区块（`auditListHtml(data.audit)`），时间线可以照它的样式做。
+
+---
+
+### 任务 B：周目标与达成率（对应原建议 #13 的后半段）
+
+**为什么做**：环比已经做了（v1.15.0，概览 KPI 显示「本周全辖投放 ▲+28%」），但**没有目标**，业务看不出「投得够不够」。
+
+**设计**：
+- 目标存 `appconfig` 的 `org_config` 里，加一个 `targets` 字段：`{ "hb3": 1000, "he": 800 }`（三级部门 id → 周投放目标，万元）
+  - **不用新表**，加在 org_config JSON 里即可，零迁移
+  - `Settings` 里加 `targets()` / `save()` 里加校验（目标不能是负数）
+- 设置页加一个「周目标」区块（放在「岗位与组名」下面），能按部门填目标
+- 概览 KPI：本周投放 / 目标 = 达成率，超过 100% 用涨红跌绿里的「好」色
+
+**注意**：达成率的分母对不同 scope 不同——全辖看合计，省级看本省合计，三级看本部门。`deptBoard()` 已经有按部门汇总的口径，可以直接复用。
+
+---
+
+### 任务 C：下周动作自动进周报（对应原建议 #12）
+
+**为什么做**：项目里的「下一步动作」现在要手抄进周报的计划区。
+
+**设计**（纯前端，不用后端）：
+- `renderReports` 里已经有 `data.projects`
+- 打开周报页时，从项目里筛出：
+  - `nextAction` 非空
+  - `nextDate` 落在**下周**
+  - `status !== 'done'`
+- 预填到「下周计划」区（`planText` 的行编辑器），格式 `动作 / 项目名 / 日期`
+- **必须做成「建议」而不是自动写入**：用户能删、能改。建议在「下周计划」区上方加一条提示条：「有 3 个项目的下一步动作落在下周，点『带入』」，点了才填
+
+**注意**：现有代码里已经有类似机制 —— 「本周完成」区的「全部带入」按钮（`bindDoneTasks` / `pullLine`），照着做即可。
+
+---
+
+### 任务 D：表格排序分页补全（对应原建议 #17 的剩余部分）
+
+**已做**：项目列表有搜索 + 排序（最近更新/金额/名称/阶段）+ 分页（每页 20 条，`mrf-pager`）
+**没做**：
+- **人员归属表**（`memberRows()`）：加排序（姓名/岗位/部门）+ 分页
+- **回收站**（`renderRecycle()`）：加排序（按删除时间倒序/正序）
+
+**参考**：项目列表的排序实现是 `state.projSort` + `PROJ_SORT` 映射 + `projSortButton()`，照这个模式写。
+
+---
+
+### 任务 E：空状态 CTA 补全（对应原建议 #20 的剩余部分）
+
+**已做**：项目页三种空状态（搜不到 / 筛选下没有 / 一个都没有→给「新建第一个项目」按钮）
+**没做**（现在还是纯文字 `<p class="mrf-muted">`）：
+- 概览页「还没有项目。」→ 给「新建项目」按钮
+- 概览页「暂时没有指派给你的任务。」→ 改文案即可
+- 项目详情「还没有任务，点右上角「添加任务」。」→ 改成带按钮的空状态
+- 历史汇报「还没有历史记录」→ 改文案
+- 组织页「还没有配置总经理、助理、渠道经理、运营经理」→ 给「去设置」按钮（`CAN_CONFIGURE` 时）
+
+**已有组件**：`emptyState(title, desc, actionHtml)`（app.js 第 2987 行附近）
+
+---
+
+### 任务 F：测试补全（对应原建议 #31 的剩余部分）
+
+**已测**（33 个用例 / 70 断言）：`Role`(13) / `Policy`(12) / `Org`(8)
+**没测**（按价值排序）：
+
+| 类 | 为什么该测 | 难度 |
+|---|---|---|
+| **`Membership::assign`** | 「人员归属」的核心写操作，一改就是几十个人的组归属。校验分支多（部门不存在、选了总监没选省、选了主管只到二级、改自己、改 admin、岗位没配组名…） | 高，需要 mock `IGroupManager` / `IUserManager` / `IConfig` |
+| `ReportLock` | 锁定三态（开放/封存/退回）+ 截止时间判定，纯逻辑 | 低 |
+| `Settings::save()` 的校验 | 组名重复、信审组与岗位组冲突、信审组与成员池冲突… | 低 |
+
+**已测的三个类怎么写的**：`reports/tests/Unit/BaseTestCase.php` 固定组织配置、跑完还原，**不依赖线上配置**。照这个模式写新的。
+
+---
+
+### 明确不做
+
+- ❌ **Excel 导出** —— 用户明确要求不做
+- ❌ **信审流转通知** —— 信审模块已在 v1.12.0 整体删除，此项作废
+
+### 需要业务方提供信息才能做（做不了就别硬做）
+
+- **各省真实的三级部门数量** —— 现在是「湖北 3 个、河南/湖南/江西各 2 个」的占位假设
+- **约 45 人「未归部门」的名单** —— 需要业务方导 Excel，用已做好的「设置 → 人员归属 → 下载模板 → 批量导入」跑一遍
+
+---
+
+## 4. 权限模型速览
+
+### 九种岗位（`Role::CATALOG`）
+
+| id | 名称 | level | scope | rank | 关键权限 |
+|---|---|---|---|---|---|
+| `sysadmin` | 系统管理员 | 1 | root | 200 | 配置 + 全辖可见，**不参与业务**（不建不改不删项目、不填周报、不计统计） |
+| `gm` | 总经理 | 1 | root | 100 | 全辖 + 可删 + 可配置 + 可 manage |
+| `gm_assist` | 总经理助理 | 1 | root | 90 | 同 gm |
+| `ops` | 运营经理 | 1 | root | 70 | 全辖可见可改，不可删，不可配置 |
+| `channel` | 渠道经理 | 1 | root | 65 | 全辖可见，只改自己的 |
+| `director` | 区域总监 | 2 | dept2 | 60 | 本省，可删 |
+| `supervisor` | 业务主管 | 3 | dept3 | 45 | 本部门，可删 |
+| `am` | 客户经理 | 3 | self | 20 | 只看自己的，可建可改可删 |
+
+`manage` 权限位只有 sysadmin / gm / gm_assist 有 —— 「能不能退回别人的周报」看它。
+
+### 组名规则
+
+```
+纯岗位组：  客户经理 / 业务主管 / 区域总监
+组合组：    客户经理-湖北一部 / 业务主管-湖北三部 / 区域总监-湖北业务部
+```
+
+- 组合组自带的部门**优先于**部门组（`Role::deptFor()`）
+- `-` 前后可有空格，`-` 可用 `－`/`—` 全角变体
+- 不带部门的岗位组，部门取用户所在的其他部门组
+
+### 三个排除/提权相关的历史决策
+
+1. **`managers` 组不再提权成总经理**（v1.12.0）—— 之前任何在 `managers` 组的人自动是总经理，是个隐形提权通道。现在无岗位组的 staff 成员一律按「客户经理 · 未分配」
+2. **信审组是排除组不是岗位**（v1.12.0）—— 信审不参与周报与项目流程的任何节点，只是一个可配置的排除组（`Settings::creditDept()`，默认「信审经理」）。组内成员：打不开应用、不计入统计、不收催报、不进人员归属表
+3. **`admin` 账号 = 系统管理员**（v1.12.0）—— 用户选了「B 方案：admin 固定只做系统管理员，业务另建账号」。chenfei 是总经理，业务线不受影响
+
+---
+
+## 5. 工具链与必须遵守的规矩
+
+### 5.1 `scripts/sanity.sh` —— 部署前必过
+
+**背景**：v1.18 那次重构连续翻了 4 次车，每次都是「`php -l` 通过、线上 500/403」。`php -l` 只查语法，**不查类是否存在、特性有没有、路由对不对得上**。
+
+sanity.sh 现在查 5 项：
+
+```
+1.  控制器里的短类名是否都有来源
+1b. 在容器里用反射把每个控制器类都加载一遍 + 检查每个参数类型是否存在
+2.  32 条路由 → 控制器 → 方法 是否对得上
+2b. 有没有跨控制器调用（该搬进 Base 的没搬）
+3.  20 个业务方法是否都带 #[NoAdminRequired]
+```
+
+**已接进 `deploy.sh` 的部署前检查，不过就不部署。** 改完代码先跑它。
+
+### 5.2 改控制器构造器时的坑
+
+如果给 `BaseApiController` 加了新依赖（注入新 Mapper），**四个子类都要同步改**：
+
+```
+BaseApiController       构造函数加参数
+ReportApiController     构造函数加参数 + 传给 parent::__construct
+ProjectApiController    同上
+TaskApiController       同上
+OrgApiController        同上
+```
+
+漏改任何一个 → 那个控制器的接口全 500。sanity.sh 的「跨控制器调用检查」和「类加载检查」能兜住一部分，但**改完一定要跑测试 + 手工打一遍接口**。
+
+### 5.3 `confirmDialog` 目前只支持纯文本
+
+`app.js` 里的 `confirmDialog({title, body, okText, danger})` 返回 `Promise<boolean>`。
+任务 A 需要「推进时填理由」，得扩展成支持一个输入框。建议加一个 `input` 选项：
+
+```js
+confirmDialog({
+    title: '推进到「尽调」',
+    body: '推进理由（会记进阶段时间线）',
+    input: {name: 'note', placeholder: '例如：已收到近三年审计报告', required: true},
+    okText: '确认推进'
+}).then(function (v) {
+    // v === false 表示取消；v === {note: '...'} 表示确认
+});
+```
+
+### 5.4 CRLF 换行
+
+**`css/style.css` 和 `js/app.js` 是 CRLF（Windows 换行）**，PHP 文件是 LF。
+
+用 `edit`/`write` 工具改这两个文件会破坏换行，导致整个文件被 diff 成全变。**用 Python 脚本改**，仓库里有现成的：
+
+```python
+# .tools/crlf_edit.py —— 空白容错的精确替换，保留 CRLF
+python3 ../.tools/crlf_edit.py reports/js/app.js ../.tools/你的脚本.py
+```
+
+`.tools/` 里还有 `split_controller.py`（拆控制器）、`policy_migrate.py`（权限迁移）、`rm_method.py`（按方法名删方法），可以参考写法。
+
+### 5.5 预览壳
+
+```bash
+python3 -m http.server 8899 --directory . &
+bash preview/shot.sh                    # 截图 + 溢出探针
+bash preview/regress.sh gm              # 密集宽度回归
+```
+
+- `preview/stub.js` 里的桩数据**字段形状严格对齐生产 API**，改 API 返回结构时要同步改
+- **chromium headless 最小视口宽度是 500px**，测窄屏必须走 `preview/mobile.html`（iframe 壳）
+- chromium 在沙箱里需要 `--disable-crash-reporter` + 自定义 `HOME` + `--user-data-dir`，`shot.sh` 里已经配好
+
+### 5.6 测试
+
+```bash
+NAS_PASS='Sfj921215.' bash scripts/test.sh
+```
+
+- 测试在**应用目录内**（`reports/tests/`），会一起部署
+- `bootstrap.php` 注册了自己的 autoloader，指向**当前这份代码**，所以测的是「准备部署的那份」，不是线上已部署的
+- 线上 appconfig 的组织配置在测试期间会被改掉再还原（`BaseTestCase`），**别在测试跑的时候让人改配置**
+
+---
+
+## 6. 数据模型
+
+三张主表 + 留痕表（+ WIP 的阶段留痕表）：
+
+### `msflreport_reports`（周报）
+`user_id` / `week_key`（`2026-W48` 形式，唯一索引 user+week）/ `mood` / `invest_amount` / `lease_count` / `approve_count` / `visit_count` / `next_lease_count` / `next_lease_amount` / **`submitted_at`** / **`lock_state`** / 三个明细文本列 / `created_at` / `updated_at`
+
+`lock_state`：`0` 开放（过周五 17:00 自动封存）/ `1` 已封存 / `2` 已退回修改
+
+明细列格式：`客户\t对接人\t结论\tproject_id`（老数据 3 列）
+
+### `msflreport_projects`（项目）
+`name` / `client_name` / `biz_type`（direct/saleback/operating/sublease）/ `asset_desc` / `amount`（万元，整数）/ `term_months` / `rate` / `stage`（8 个）/ `next_action` / `next_date` / `dept_id`（三级部门 id）/ `owner_id` / `status` / **`deleted_at`** / **`deleted_by`** / `created_at` / `updated_at`
+
+阶段：`reserve` 储备 → `initiate` 立项 → `dd` 尽调 → `risk` 风审 → `approve` 审批 → `sign` 签约 → `fund` 起租 → `post` 租后
+
+### `msflreport_tasks`（任务）
+`project_id` / `title` / `description` / `assignee_id` / `status`（todo/doing/done）/ `priority` / `due_date` / 时间戳
+
+### `msflreport_audit`（操作留痕）
+`entity` / `entity_id` / `action`（create/update/delete/restore/stage/submit/unlock/lock）/ `actor_id` / `actor_name` / `detail` / `created_at`
+
+### `msflreport_stage_log`（WIP，阶段留痕）
+见 §3 任务 A
+
+### 配置存在 appconfig
+
+`reports/org_config` 一行 JSON：
+
+```json
+{
+  "root": "华中业务部",
+  "creditDept": "信审经理",
+  "staffGroups": ["staff"],
+  "tree": [{"id": "hb", "name": "湖北业务部", "children": [{"id": "hb1", "name": "湖北一部"}]}],
+  "roleGroups": {"gm": ["总经理"], "am": ["客户经理"], ...}
+}
+```
+
+任务 B 的 `targets` 字段加在这里。
+
+---
+
+## 7. 本轮踩过的坑（照着避）
+
+### 7.1 `php -l` 通过 ≠ 能跑
+
+v1.18 的重构连续 4 次线上事故，全是语法没错行为变了：
+
+| 版本 | 症状 | 根因 |
+|---|---|---|
+| 1.18.0 | 全部接口 403 | 按文本搬代码时丢了 `#[NoAdminRequired]` 特性 |
+| 1.18.1 | 全部接口 500 | `IRequest` 写成了不存在的 `OCP\AppFramework\IRequest`（正确是 `OCP\IRequest`） |
+| 1.18.2 | 大部分 500 | use 列表配漏，`ReportMapper` / `Project` 解析到了当前命名空间 |
+| 1.18.3 | `/api/org` 500 | `roleCounts` 该搬进 Base 却留在 Report |
+
+**教训**：凡是「用脚本搬代码」，搬完必须**逐项比对**原文件的特性数、use 数、类型提示，不能只看 `php -l`。sanity.sh 就是为这个写的。
+
+### 7.2 `ssh` 会吃掉循环的 stdin
+
+```bash
+while read -r f; do
+  ssh host "md5sum $f"     # ← ssh 读了 stdin，find 的输出被吃掉，循环只跑第一个
+done < <(find ...)
+```
+
+修法：`ssh ... < /dev/null`。这个坑让 `verify.sh` 一度只校验了 1 个 PHP 文件。
+
+### 7.3 静态缓存没清
+
+`Settings` 有静态缓存但**没有 flush 方法**，`Org::flush()` 也不重置它 → 改了配置本进程内还读到旧值。已补 `Settings::flush()`，`Org::flush()` 现在会一起清。写单测时一定会踩。
+
+### 7.4 部署后必须打一遍接口
+
+`deploy.sh` 的 md5 校验只能证明「文件传上去了」，不能证明「路由能用」。部署完至少打一遍所有接口（见 §0 的验证清单）。
+
+---
+
+## 8. 部署流程与回滚
+
+```bash
+NAS_PASS='Sfj921215.' bash scripts/deploy.sh
+```
+
+依次做：静态自检 → 打包 → 上传 → 备份旧版到 `/tmp/reports.bak.<时间戳>` → 解压覆盖 → `occ upgrade` → `docker restart nextcloud` → md5 校验 → `app:list` 确认版本。
+
+**回滚**：
+
+```bash
+NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.20261201-001722
+```
+
+回滚只恢复代码 + 重启。**数据库列是 `ADD COLUMN` 加的，回滚代码不会破坏数据**（多余列无视即可）。
+
+---
+
+## 9. 已完成的历史（不用重做）
+
+| 版本 | 内容 |
+|---|---|
+| v1.12.0 | 移除信审模块 / 新增系统管理员岗位 / 去掉 managers 兜底 |
+| v1.13.0 | CSV 批量导入人员归属 / 组织配置向导 / 校验+部署脚本 |
+| v1.14.0 | 项目软删除 + 操作留痕 + 周报提交锁定 |
+| v1.14.1 | 修 `Role::build()` 漏 `deptLabel`（admin 打开概览页报错） |
+| v1.15.0 | 色值收敛到 token 层 / 断点 12→3 档 / 阶段色语义化 / 等宽数字 / 点击区 / 打印样式 / 预览壳 |
+| v1.16.0 | 确认对话框 / 删除撤销 / 搜索 / 排序分页 / 粘贴多行 / 空状态 |
+| v1.17.0 | 周报明细关联项目 / 项目批量导入 |
+| v1.18.0~5 | 拆 ApiController（1431→5 个文件）/ Policy 类 / 33 个单元测试 |
+
+**原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
+
+---
+
+## 10. 建议的推进顺序
+
+1. **先删掉 WIP 的迁移文件**（`Version11900…`），从干净状态开始做任务 A
+2. **任务 A（阶段留痕）** —— 有迁移、有明确的数据结构，收益最直接
+3. **任务 B（周目标）** —— 零迁移，改 appconfig + 设置页 + 概览
+4. **任务 C（自动带动作）** —— 纯前端，复用已有的「带入」机制
+5. **任务 F（测试补全）** —— 趁 A/B/C 刚改完，把 `Membership::assign` 的测试补上（改权限体系后必须有）
+6. **任务 D / E（UI 补全）** —— 锦上添花，不影响业务跑
+
+---
+
+## 11. 一句话提醒
+
+**应用至今 0 周报、1 个项目、45 人没归位。** 技术债已经还到 28/34，剩下这些功能再漂亮，没人往里填数据也白搭。
+
+如果时间有限，**更划算的做法是陪 chenfei 把人导进去、把台账录起来**，用一周真实使用暴露问题，比照着建议清单猜需求准得多。
+
+---
+
+## 12. 附录：关键文件位置速查
+
+| 想改什么 | 去看哪 |
+|---|---|
+| 某个接口的逻辑 | `reports/lib/Controller/*ApiController.php` |
+| 权限规则 | `reports/lib/Service/Policy.php`（判定）、`Role.php`（识别） |
+| 部门/组名解析 | `reports/lib/Service/Org.php` |
+| 组织配置 | `reports/lib/Service/Settings.php` |
+| 页面外壳 | `reports/templates/main.php`（data-* 传给前端） |
+| 前端入口与分派 | `reports/js/app.js` 的 `start()` |
+| 样式 | `reports/css/style.css`（token 在文件开头和末尾两处） |
+| 设计规范 | 交接文档里 §4/§5 的字号、圆角、过渡、颜色 token 规则 |
+| 数据库结构 | `reports/lib/Migration/` |
+| 路由 | `reports/appinfo/routes.php` |
