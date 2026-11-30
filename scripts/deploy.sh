@@ -58,6 +58,16 @@ if ! grep -q '<version>' "$APPROOT/reports/appinfo/info.xml"; then
   echo "info.xml 里没有 <version>，先升版本号再部署" >&2
   exit 1
 fi
+# 静态自检：抓 php -l 抓不到、但会让线上 500 的问题（类不存在、特性丢失、路由对不上）
+if [ -f "$HERE/sanity.sh" ]; then
+  echo "     静态自检…"
+  if ! bash "$HERE/sanity.sh" >/tmp/msfl-sanity.log 2>&1; then
+    cat /tmp/msfl-sanity.log >&2
+    echo "静态自检没过，先别部署" >&2
+    exit 1
+  fi
+  echo "     静态自检通过"
+fi
 
 echo "== 1. 打包 =="
 tar czf "$TMP/reports.tar.gz" -C "$APPROOT" reports

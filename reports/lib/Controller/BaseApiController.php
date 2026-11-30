@@ -6,7 +6,6 @@ namespace OCA\MsflReport\Controller;
 
 use OCA\MsflReport\Db\Audit;
 use OCA\MsflReport\Db\AuditMapper;
-use OCA\MsflReport\Db\Project;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Db\TaskMapper;
 use OCA\MsflReport\Service\Policy;
@@ -35,7 +34,7 @@ abstract class BaseApiController extends Controller {
 
 	public function __construct(
 		string $appName,
-		\OCP\IRequest $request,
+		IRequest $request,
 		protected IUserSession $userSession,
 		protected IGroupManager $groupManager,
 		protected IUserManager $userManager,
@@ -150,5 +149,47 @@ abstract class BaseApiController extends Controller {
 	 */
 	protected function canSeeMember(array $me, array $m): bool {
 		return Policy::canSeeMember($me, $m);
+	}
+
+	/**
+	 * 业务人员名单：成员池里的人，去掉信审组成员与系统管理员（他们不参与汇报统计）。
+	 *
+	 * @return array<int, array{uid: string, name: string, dept3: string, dept2: string, deptName: string, roleId: string, roleName: string, roleLevel: int, roleLabel: string, scope: string}>
+	 */
+	protected function staffMembers(): array {
+		$out = [];
+		$seen = [];
+		foreach (Settings::staffGroups() as $groupName) {
+			$group = $this->groupManager->get($groupName);
+			if ($group === null) {
+				continue;
+			}
+			foreach ($group->getUsers() as $user) {
+				$uid = $user->getUID();
+				if (isset($seen[$uid])) {
+					continue;
+				}
+				$seen[$uid] = true;
+				$groups = $this->groupManager->getUserGroupIds($user);
+				if (Role::isExcluded($groups) || $this->groupManager->isAdmin($uid)) {
+					continue;
+				}
+				$role = Role::context($groups);
+				$out[] = [
+					'uid' => $uid,
+					'name' => $user->getDisplayName(),
+					'dept3' => $role['dept3'],
+					'dept2' => $role['dept2'],
+					'deptName' => $role['deptLabel'],
+					'roleId' => $role['id'],
+					'roleName' => $role['name'],
+					'roleLevel' => $role['level'],
+					'roleLabel' => $role['label'],
+					'scope' => $role['scope'],
+				];
+			}
+		}
+		usort($out, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
+		return $out;
 	}
 }

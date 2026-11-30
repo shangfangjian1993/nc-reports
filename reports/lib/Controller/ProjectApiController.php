@@ -5,16 +5,28 @@ declare(strict_types=1);
 namespace OCA\MsflReport\Controller;
 
 use OCA\MsflReport\Db\Audit;
+use OCA\MsflReport\Db\AuditMapper;
 use OCA\MsflReport\Db\Project;
+use OCA\MsflReport\Db\ProjectMapper;
+use OCA\MsflReport\Db\Report;
+use OCA\MsflReport\Db\ReportMapper;
+use OCA\MsflReport\Db\Task;
+use OCA\MsflReport\Db\TaskMapper;
 use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
+use OCA\MsflReport\Service\ReportLock;
 use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\Settings;
 use OCA\MsflReport\Service\Week;
+use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\JSONResponse;
+use OCP\IGroupManager;
+use OCP\IRequest;
+use OCP\IUserManager;
+use OCP\IUserSession;
 
 /**
  * 项目台账接口：增删改查、回收站、批量导入、操作留痕、被周报提及。
@@ -25,7 +37,7 @@ class ProjectApiController extends BaseApiController {
 
 	public function __construct(
 		string $appName,
-		\OCP\IRequest $request,
+		\OCP\AppFramework\IRequest $request,
 		\OCP\IUserSession $userSession,
 		\OCP\IGroupManager $groupManager,
 		\OCP\IUserManager $userManager,

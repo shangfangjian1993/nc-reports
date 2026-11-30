@@ -4,17 +4,29 @@ declare(strict_types=1);
 
 namespace OCA\MsflReport\Controller;
 
+use OCA\MsflReport\Db\Audit;
+use OCA\MsflReport\Db\AuditMapper;
+use OCA\MsflReport\Db\Project;
+use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Db\Report;
 use OCA\MsflReport\Db\ReportMapper;
+use OCA\MsflReport\Db\Task;
+use OCA\MsflReport\Db\TaskMapper;
+use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\ReportLock;
 use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\Settings;
 use OCA\MsflReport\Service\Week;
+use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\JSONResponse;
+use OCP\IGroupManager;
+use OCP\IRequest;
+use OCP\IUserManager;
+use OCP\IUserSession;
 
 /**
  * 周报相关接口：概览、保存 / 提交、团队周报、退回与封存。
@@ -25,7 +37,7 @@ class ReportApiController extends BaseApiController {
 
 	public function __construct(
 		string $appName,
-		\OCP\IRequest $request,
+		\OCP\AppFramework\IRequest $request,
 		\OCP\IUserSession $userSession,
 		\OCP\IGroupManager $groupManager,
 		\OCP\IUserManager $userManager,
@@ -552,48 +564,6 @@ class ReportApiController extends BaseApiController {
 			'scope' => $me['scope'],
 			'scopeLabel' => $me['scopeLabel'],
 		]);
-	}
-
-	/**
-	 * 业务人员名单：成员池里的人，去掉信审组成员与系统管理员（他们不参与汇报统计）。
-	 *
-	 * @return array<int, array{uid: string, name: string, dept3: string, dept2: string, deptName: string, roleId: string, roleName: string, roleLevel: int, roleLabel: string, scope: string}>
-	 */
-	protected function staffMembers(): array {
-		$out = [];
-		$seen = [];
-		foreach (Settings::staffGroups() as $groupName) {
-			$group = $this->groupManager->get($groupName);
-			if ($group === null) {
-				continue;
-			}
-			foreach ($group->getUsers() as $user) {
-				$uid = $user->getUID();
-				if (isset($seen[$uid])) {
-					continue;
-				}
-				$seen[$uid] = true;
-				$groups = $this->groupManager->getUserGroupIds($user);
-				if (Role::isExcluded($groups) || $this->groupManager->isAdmin($uid)) {
-					continue;
-				}
-				$role = Role::context($groups);
-				$out[] = [
-					'uid' => $uid,
-					'name' => $user->getDisplayName(),
-					'dept3' => $role['dept3'],
-					'dept2' => $role['dept2'],
-					'deptName' => $role['deptLabel'],
-					'roleId' => $role['id'],
-					'roleName' => $role['name'],
-					'roleLevel' => $role['level'],
-					'roleLabel' => $role['label'],
-					'scope' => $role['scope'],
-				];
-			}
-		}
-		usort($out, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
-		return $out;
 	}
 
 	protected function projectPayload(Project $p, array $stats): array {
