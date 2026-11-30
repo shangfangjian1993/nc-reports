@@ -92,6 +92,21 @@
 			updatedAt: 1796023000}
 	];
 
+	// 演示数据：凑够 25 个项目，用来验证分页
+	for (var i = 5; i <= 25; i++) {
+		PROJECTS.push({
+			id: i, name: '演示项目 ' + i + ' · 某某设备融资租赁', description: '',
+			ownerId: 'liujun', ownerName: '刘军', status: 'active',
+			clientName: '演示客户 ' + i, bizType: ['direct', 'saleback', 'operating', 'sublease'][i % 4],
+			assetDesc: '设备一批', amount: 1000 + i * 137, termMonths: 24 + (i % 4) * 12,
+			rate: 4.5 + (i % 5) * 0.2, stage: ['reserve', 'initiate', 'dd', 'risk', 'approve', 'sign', 'fund', 'post'][i % 8],
+			nextAction: '', nextDate: '', deptId: 'hb3',
+			reviewStatus: '', reviewNote: '', reviewerId: '', reviewedAt: 0,
+			taskTotal: i % 5, taskDone: i % 3, progress: (i % 5) ? Math.round((i % 3) * 100 / (i % 5)) : 0,
+			updatedAt: 1796020000 + i * 1000
+		});
+	}
+
 	var MEMBERS = [
 		{uid: 'liujun', name: '刘军', dept3: 'hb3', dept2: 'hb', deptName: '湖北三部', roleId: 'am', roleName: '客户经理', roleLevel: 3, roleLabel: '湖北三部 · 客户经理', scope: 'self'},
 		{uid: 'liukang', name: '刘康', dept3: 'hb3', dept2: 'hb', deptName: '湖北三部', roleId: 'am', roleName: '客户经理', roleLevel: 3, roleLabel: '湖北三部 · 客户经理', scope: 'self'},

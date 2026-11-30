@@ -20,7 +20,10 @@
 		projectFormOpen: false,
 		taskFormOpen: false,
 		deptFilter: 'all',
-		dept3Filter: ''
+		dept3Filter: '',
+		projQuery: '',
+		projSort: 'updated',
+		projPage: 1
 	};
 
 	/* ---------- 组织架构 ---------- */
@@ -148,6 +151,127 @@
 			: (diff > 0 ? '较上周增加 ' : '较上周减少 ') + num(Math.abs(diff)) + (unit || '');
 		return '<span class="mrf-delta ' + cls + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">'
 			+ esc(text) + '</span>';
+	}
+
+	/* ---------- 确认对话框 ---------- */
+
+	/**
+	 * 设计系统内的确认框，替代原生 window.confirm。
+	 * 返回 Promise<boolean>：确认 true，取消 false。
+	 *
+	 * @param {object} opt {title, body, okText, cancelText, danger}
+	 */
+	function confirmDialog(opt) {
+		opt = opt || {};
+		return new Promise(function (resolve) {
+			var back = document.createElement('div');
+			back.className = 'mrf-dialog-back';
+			back.innerHTML = '<div class="mrf-dialog" role="dialog" aria-modal="true">'
+				+ '<h3>' + esc(opt.title || '确认操作') + '</h3>'
+				+ (opt.body ? '<p>' + esc(opt.body) + '</p>' : '')
+				+ '<div class="mrf-dialog-foot">'
+				+ '<button type="button" class="mrf-btn ghost" data-cancel>' + esc(opt.cancelText || '取消') + '</button>'
+				+ '<button type="button" class="mrf-btn' + (opt.danger ? ' danger' : '') + '" data-ok>'
+				+ esc(opt.okText || '确定') + '</button>'
+				+ '</div></div>';
+			document.body.appendChild(back);
+
+			function close(v) {
+				back.classList.add('is-out');
+				window.setTimeout(function () {
+					back.remove();
+				}, 160);
+				document.removeEventListener('keydown', onKey);
+				resolve(v);
+			}
+			function onKey(e) {
+				if (e.key === 'Escape') {
+					close(false);
+				}
+			}
+			document.addEventListener('keydown', onKey);
+			back.querySelector('[data-ok]').addEventListener('click', function () {
+				close(true);
+			});
+			back.querySelector('[data-cancel]').addEventListener('click', function () {
+				close(false);
+			});
+			back.addEventListener('click', function (e) {
+				if (e.target === back) {
+					close(false);
+				}
+			});
+			window.setTimeout(function () {
+				var ok = back.querySelector('[data-ok]');
+				if (ok) {
+					ok.focus();
+				}
+			}, 30);
+		});
+	}
+
+	/* ---------- 带操作的提示条 ---------- */
+
+	/**
+	 * toast 的加强版：可以带一个动作按钮（比如「撤销」）。
+	 * @param {string} message 文字
+	 * @param {object} opt {error, actionText, onAction, ms}
+	 */
+	function toastAction(message, opt) {
+		opt = opt || {};
+		var el = document.createElement('div');
+		el.className = 'mrf-toast' + (opt.error ? ' is-error' : '') + ' has-action';
+		el.innerHTML = '<span>' + esc(message) + '</span>';
+		var btn = null;
+		if (opt.actionText && typeof opt.onAction === 'function') {
+			btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'mrf-toast-action';
+			btn.textContent = opt.actionText;
+			btn.addEventListener('click', function () {
+				opt.onAction();
+				dismiss();
+			});
+			el.appendChild(btn);
+		}
+		var timer;
+		function dismiss() {
+			window.clearTimeout(timer);
+			el.classList.add('is-out');
+			window.setTimeout(function () {
+				el.remove();
+			}, 220);
+		}
+		document.body.appendChild(el);
+		timer = window.setTimeout(dismiss, opt.ms || (btn ? 6000 : 2200));
+		return dismiss;
+	}
+
+	/* ---------- 项目列表：搜索 / 排序 / 分页 ---------- */
+
+	var PROJ_SORT = {
+		updated: {label: '最近更新', cmp: function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); }},
+		amount: {label: '金额从大到小', cmp: function (a, b) { return (b.amount || 0) - (a.amount || 0); }},
+		name: {label: '按名称', cmp: function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN'); }},
+		stage: {label: '按阶段', cmp: function (a, b) { return (STAGE_INDEX[b.stage] || 0) - (STAGE_INDEX[a.stage] || 0); }}
+	};
+
+	var PAGE_SIZE = 20;
+
+	function matchSearch(p, q) {
+		if (!q) {
+			return true;
+		}
+		var hay = [
+			p.name, p.clientName, p.assetDesc, p.ownerName,
+			p.description, deptLabelOf(p.deptId), BIZ_TYPES[p.bizType]
+		].join(' ').toLowerCase();
+		return hay.indexOf(q.toLowerCase()) >= 0;
+	}
+
+	function projSortButton(key, label) {
+		return '<button type="button" class="mrf-fbtn' + (state.projSort === key ? ' is-on' : '') + '" data-sort="' + key + '">'
+			+ esc(label) + '</button>';
 	}
 
 	/* ---------- 工具 ---------- */
@@ -988,6 +1112,9 @@
 		if (!form) {
 			return;
 		}
+		form.querySelectorAll('.mrf-rows').forEach(function (box) {
+			bindRowPaste(box);
+		});
 		form.addEventListener('click', function (e) {
 			var add = e.target.closest('.mrf-rowadd');
 			if (add) {
@@ -1403,6 +1530,14 @@
 			html += '</div>';
 
 			html += '<div id="mrf-project-form"></div>';
+			html += '<div class="mrf-searchbar">'
+				+ '<input type="search" id="mrf-proj-q" class="mrf-msearch" placeholder="搜项目名、客户、负责人" value="' + esc(state.projQuery) + '">'
+				+ '<div class="mrf-sortbar">'
+				+ projSortButton('updated', '最近更新')
+				+ projSortButton('amount', '金额')
+				+ projSortButton('name', '名称')
+				+ projSortButton('stage', '阶段')
+				+ '</div></div>';
 			html += '<div id="mrf-dept-filter"></div>';
 			if (CAN.manage) {
 				html += '<details class="mrf-recycle" id="mrf-recycle-wrap"><summary>回收站</summary>'
@@ -1414,21 +1549,69 @@
 			view.innerHTML = html;
 
 			function paintList() {
-				var list = projects.filter(matchDept);
+				var q = state.projQuery.trim();
+				var list = projects.filter(matchDept).filter(function (p) {
+					return matchSearch(p, q);
+				});
+				var sort = PROJ_SORT[state.projSort] || PROJ_SORT.updated;
+				list = list.slice().sort(sort.cmp);
+				var total = list.length;
+				var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+				if (state.projPage > pages) {
+					state.projPage = pages;
+				}
+				var from = (state.projPage - 1) * PAGE_SIZE;
+				var pageItems = list.slice(from, from + PAGE_SIZE);
 				var wrap = document.getElementById('mrf-proj-wrap');
 				if (!wrap) {
 					return;
 				}
-				wrap.innerHTML = list.length
-					? projectList(list)
-					: '<p class="mrf-muted">' + (projects.length ? '这个部门下还没有项目。' : '还没有项目，点右上角新建。') + '</p>';
+				if (!total) {
+					if (q) {
+						wrap.innerHTML = emptyState('没找到匹配的项目', '换个关键词，或清掉搜索条件看看全部。');
+					} else if (projects.length) {
+						wrap.innerHTML = emptyState('这个筛选下还没有项目', '换个部门，或点右上角新建。');
+					} else {
+						wrap.innerHTML = emptyState('还没有项目', '项目台账是这里的核心，先建一个试试。',
+							CAN.create ? '<button type="button" class="mrf-btn" id="mrf-empty-new">新建第一个项目</button>' : '');
+					}
+				} else {
+					wrap.innerHTML = projectList(pageItems);
+					if (pages > 1) {
+						wrap.innerHTML += '<div class="mrf-pager">'
+							+ '<button type="button" class="mrf-btn ghost sm" data-page-no="1"'
+							+ (state.projPage <= 1 ? ' disabled' : '') + '>上一页</button>'
+							+ '<span>第 ' + state.projPage + ' / ' + pages + ' 页 · 共 ' + total + ' 个</span>'
+							+ '<button type="button" class="mrf-btn ghost sm" data-page-no="' + (state.projPage + 1) + '"'
+							+ (state.projPage >= pages ? ' disabled' : '') + '>下一页</button>'
+							+ '</div>';
+					}
+				}
 				var count = document.getElementById('mrf-proj-count');
 				if (count) {
-					count.textContent = list.length === projects.length
+					count.textContent = total === projects.length
 						? String(projects.length)
-						: list.length + ' / ' + projects.length;
+						: total + ' / ' + projects.length;
 				}
 				bindProjectRows();
+				bindPager();
+			}
+
+			function bindPager() {
+				view.querySelectorAll('[data-page-no]').forEach(function (btn) {
+					btn.addEventListener('click', function () {
+						state.projPage = parseInt(btn.dataset.pageNo, 10) || 1;
+						paintList();
+					});
+				});
+				var emptyNew = document.getElementById('mrf-empty-new');
+				if (emptyNew) {
+					emptyNew.addEventListener('click', function () {
+						var slot = document.getElementById('mrf-project-form');
+						state.projectFormOpen = true;
+						renderProjectForm(slot, null);
+					});
+				}
 			}
 
 			function paintFilter() {
@@ -1513,6 +1696,25 @@
 
 			paintFilter();
 			paintList();
+
+			var qInput = document.getElementById('mrf-proj-q');
+			if (qInput) {
+				qInput.addEventListener('input', function () {
+					state.projQuery = qInput.value;
+					state.projPage = 1;
+					paintList();
+				});
+			}
+			view.querySelectorAll('[data-sort]').forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					state.projSort = btn.dataset.sort;
+					state.projPage = 1;
+					view.querySelectorAll('[data-sort]').forEach(function (b) {
+						b.classList.toggle('is-on', b.dataset.sort === state.projSort);
+					});
+					paintList();
+				});
+			});
 
 			var recycleWrap = document.getElementById('mrf-recycle-wrap');
 			if (recycleWrap) {
@@ -1872,13 +2074,21 @@
 		});
 		box.querySelectorAll('[data-del-task]').forEach(function (btn) {
 			btn.addEventListener('click', function () {
-				if (!window.confirm('删除这个任务？')) {
-					return;
-				}
-				api('/api/task/' + btn.dataset.delTask, 'DELETE').then(function () {
-					reloadProject();
-				}).catch(function (err) {
-					toast('删除失败：' + err.message, true);
+				confirmDialog({
+					title: '删除任务',
+					body: '删除后不能恢复，确定删除这一项任务？',
+					okText: '删除',
+					danger: true
+				}).then(function (ok) {
+					if (!ok) {
+						return;
+					}
+					api('/api/task/' + btn.dataset.delTask, 'DELETE').then(function () {
+						toast('已删除');
+						reloadProject();
+					}).catch(function (err) {
+						toast('删除失败：' + err.message, true);
+					});
 				});
 			});
 		});
@@ -1898,14 +2108,35 @@
 		var delBtn = document.getElementById('mrf-del-project');
 		if (delBtn) {
 			delBtn.addEventListener('click', function () {
-			if (!window.confirm('把项目「' + projectTitle(project) + '」移到回收站？\n\n任务会一并保留，可以随时恢复。')) {
-					return;
-				}
-				api('/api/project/' + project.id, 'DELETE').then(function () {
-					toast('已移到回收站');
-					window.location.href = url('/projects');
-				}).catch(function (err) {
-					toast('删除失败：' + err.message, true);
+				confirmDialog({
+					title: '移到回收站',
+					body: '项目「' + projectTitle(project) + '」会移到回收站，任务一并保留，随时可以恢复。',
+					okText: '移到回收站',
+					danger: true
+				}).then(function (ok) {
+					if (!ok) {
+						return;
+					}
+					api('/api/project/' + project.id, 'DELETE').then(function () {
+						window.location.href = url('/projects');
+						// 上一页加载完再挂撤销，避免跳转期间 toast 被刷掉
+						window.setTimeout(function () {
+							toastAction('已移到回收站', {
+								actionText: '撤销',
+								ms: 8000,
+								onAction: function () {
+									api('/api/project/' + project.id + '/restore', 'POST').then(function () {
+										toast('已恢复');
+										renderProjects();
+									}).catch(function (err) {
+										toast('恢复失败：' + err.message, true);
+									});
+								}
+							});
+						}, 260);
+					}).catch(function (err) {
+						toast('删除失败：' + err.message, true);
+					});
 				});
 			});
 		}
@@ -2523,6 +2754,84 @@
 				reader.readAsText(f, 'UTF-8');
 			});
 		}
+	}
+
+	/**
+	 * 粘贴多行多列：从 Excel / 表格里复制过来，直接拆成多行。
+	 * 监听在行编辑器的输入框上，paste 时读剪贴板文本。
+	 */
+	function bindRowPaste(box) {
+		var cols = ROW_COLS[box.dataset.rows] || ['内容'];
+		box.addEventListener('paste', function (e) {
+			var target = e.target;
+			if (!target || !target.classList || !target.classList.contains('mrf-cell')) {
+				return;
+			}
+			var text = (e.clipboardData || window.clipboardData || {}).getData
+				? (e.clipboardData || window.clipboardData).getData('text/plain')
+				: '';
+			if (!text || text.indexOf('\n') < 0) {
+				return;
+			}
+			var lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+			while (lines.length && lines[lines.length - 1].trim() === '') {
+				lines.pop();
+			}
+			if (!lines.length) {
+				return;
+			}
+			e.preventDefault();
+			var row = target.closest('.mrf-row');
+			if (!row) {
+				return;
+			}
+			var body = box.querySelector('.mrf-rows-body');
+			// 从当前行开始覆盖：先清掉当前行后面的内容
+			var rows = Array.prototype.slice.call(body.querySelectorAll('.mrf-row'));
+			var at = rows.indexOf(row);
+			var cells = Array.prototype.slice.call(row.querySelectorAll('.mrf-cell'));
+			var colIdx = cells.indexOf(target);
+			if (colIdx < 0) {
+				colIdx = 0;
+			}
+			lines.forEach(function (line, li) {
+				var parts = line.split('\t');
+				var r = body.querySelectorAll('.mrf-row')[at + li];
+				if (!r) {
+					addRow(box, []);
+					r = body.querySelectorAll('.mrf-row')[at + li];
+				}
+				if (!r) {
+					return;
+				}
+				var inputs = r.querySelectorAll('.mrf-cell');
+				for (var ci = 0; ci < inputs.length; ci++) {
+					// 粘贴起点之前的列保持原值，之后的列按粘贴内容填
+					if (ci >= colIdx) {
+						inputs[ci].value = parts[ci - colIdx] || '';
+					}
+				}
+			});
+			// 多余的旧行删掉
+			var all = body.querySelectorAll('.mrf-row');
+			for (var k = at + lines.length; k < all.length; k++) {
+				all[k].remove();
+			}
+			updateRowFoot(box);
+			toast('已粘贴 ' + lines.length + ' 行');
+		});
+	}
+
+	/**
+	 * 空状态：给一句话 + 一个明确的下一步。
+	 */
+	function emptyState(title, desc, actionHtml) {
+		return '<div class="mrf-empty-state">'
+			+ '<div class="mrf-empty-mark" aria-hidden="true">∅</div>'
+			+ '<b>' + esc(title) + '</b>'
+			+ (desc ? '<p>' + esc(desc) + '</p>' : '')
+			+ (actionHtml ? '<div class="mrf-empty-act">' + actionHtml + '</div>' : '')
+			+ '</div>';
 	}
 
 	/* ---------- 配置向导 ---------- */
@@ -3466,12 +3775,27 @@
 						var used = (SET.lockedIds || {})[id] || 0;
 						var msg = '删除二级部门「' + SET.config.tree[idx].name + '」，它下面的三级部门也会一起删掉。';
 						if (used) {
-							msg += '\n有 ' + used + ' 个项目挂在这个部门上，删除后会掉到「未分配」。';
+							msg += '有 ' + used + ' 个项目挂在这个部门上，删除后会掉到「未分配」。';
 						}
-						if (!window.confirm(msg)) {
-							return;
-						}
-						SET.config.tree.splice(idx, 1);
+						confirmDialog({
+							title: '删除二级部门',
+							body: msg,
+							okText: '删除',
+							danger: true
+						}).then(function (ok) {
+							if (!ok) {
+								return;
+							}
+							SET.config = collectSettings();
+							var i = SET.config.tree.findIndex(function (x) {
+								return x.id === id;
+							});
+							if (i >= 0) {
+								SET.config.tree.splice(i, 1);
+							}
+							paintSettings();
+						});
+						return;
 					} else if (act === 'up' && idx > 0) {
 						var tmp = SET.config.tree[idx - 1];
 						SET.config.tree[idx - 1] = SET.config.tree[idx];
@@ -3498,17 +3822,26 @@
 				var name = node.querySelector('.mrf-l3-name').value || '';
 				var msg = '删除三级部门「' + name + '」？';
 				if (used) {
-					msg += '\n有 ' + used + ' 个项目挂在这个部门上，删除后会掉到「未分配」。';
+					msg += '有 ' + used + ' 个项目挂在这个部门上，删除后会掉到「未分配」。';
 				}
-				if (!window.confirm(msg)) {
-					return;
-				}
-				SET.config.tree.forEach(function (l2) {
-					l2.children = l2.children.filter(function (l3) {
-						return l3.id !== id;
+				confirmDialog({
+					title: '删除三级部门',
+					body: msg,
+					okText: '删除',
+					danger: true
+				}).then(function (ok) {
+					if (!ok) {
+						return;
+					}
+					SET.config = collectSettings();
+					SET.config.tree.forEach(function (l2) {
+						l2.children = l2.children.filter(function (l3) {
+							return l3.id !== id;
+						});
 					});
+					paintSettings();
 				});
-				paintSettings();
+				return;
 			});
 		});
 
@@ -3576,16 +3909,23 @@
 		var reset = document.getElementById('set-reset');
 		if (reset) {
 			reset.addEventListener('click', function () {
-				if (!window.confirm('恢复出厂配置？当前的部门结构与组名映射会被覆盖。')) {
-					return;
-				}
-				api('/api/settings/reset', 'POST', {}).then(function () {
-					setMsg('已恢复出厂配置，正在刷新…');
-					window.setTimeout(function () {
-						window.location.reload();
-					}, 700);
-				}).catch(function (err) {
-					setMsg('恢复失败：' + err.message, true);
+				confirmDialog({
+					title: '恢复出厂配置',
+					body: '当前的部门结构与组名映射会被覆盖，项目数据不受影响。',
+					okText: '恢复默认',
+					danger: true
+				}).then(function (ok) {
+					if (!ok) {
+						return;
+					}
+					api('/api/settings/reset', 'POST', {}).then(function () {
+						setMsg('已恢复出厂配置，正在刷新…');
+						window.setTimeout(function () {
+							window.location.reload();
+						}, 700);
+					}).catch(function (err) {
+						setMsg('恢复失败：' + err.message, true);
+					});
 				});
 			});
 		}

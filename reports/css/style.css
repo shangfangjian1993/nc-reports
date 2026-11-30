@@ -4868,3 +4868,156 @@
 		border-color: #ccc !important;
 	}
 }
+
+/* ---------- 确认对话框 ---------- */
+
+.mrf-dialog-back {
+	position: fixed;
+	inset: 0;
+	z-index: 20000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+	background: rgba(20, 24, 32, .42);
+	opacity: 1;
+	transition: opacity var(--mrf-dur-2) var(--mrf-ease);
+}
+
+.mrf-dialog-back.is-out {
+	opacity: 0;
+}
+
+.mrf-dialog {
+	width: 100%;
+	max-width: 400px;
+	padding: 20px 22px 16px;
+	border: 1px solid var(--mrf-line);
+	border-radius: var(--mrf-r-3, 14px);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	box-shadow: 0 20px 60px -20px rgba(0, 0, 0, .5);
+	transform: translateY(0);
+	transition: transform var(--mrf-dur-2) var(--mrf-ease);
+}
+
+.mrf-dialog-back.is-out .mrf-dialog {
+	transform: translateY(8px);
+}
+
+.mrf-dialog h3 {
+	margin: 0 0 8px;
+	font-size: 15px;
+	font-weight: 650;
+}
+
+.mrf-dialog p {
+	margin: 0;
+	color: var(--mrf-muted);
+	font-size: 13px;
+	line-height: 1.65;
+}
+
+.mrf-dialog-foot {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 18px;
+}
+
+/* ---------- 带操作的提示条 ---------- */
+
+.mrf-toast.has-action {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.mrf-toast-action {
+	padding: 3px 10px;
+	border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+	border-radius: 7px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.mrf-toast-action:hover {
+	background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* ---------- 项目列表：搜索 / 排序 / 分页 ---------- */
+
+.mrf-searchbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 10px;
+}
+
+.mrf-searchbar .mrf-msearch {
+	flex: 1 1 220px;
+	min-width: 0;
+}
+
+.mrf-sortbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.mrf-pager {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	padding: 12px 0 2px;
+	color: var(--mrf-muted);
+	font-size: 12.5px;
+}
+
+.mrf-pager .mrf-btn {
+	min-width: 74px;
+}
+
+/* ---------- 空状态 ---------- */
+
+.mrf-empty-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding: 34px 16px;
+	text-align: center;
+}
+
+.mrf-empty-mark {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	margin-bottom: 4px;
+	border-radius: 50%;
+	background: var(--mrf-soft);
+	color: var(--mrf-muted);
+	font-size: 18px;
+}
+
+.mrf-empty-state b {
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.mrf-empty-state p {
+	margin: 0;
+	color: var(--mrf-muted);
+	font-size: 12.5px;
+}
+
+.mrf-empty-act {
+	margin-top: 8px;
+}
