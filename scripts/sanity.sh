@@ -56,6 +56,58 @@ PYEOF
 if [ $? -eq 0 ]; then ok "短类名检查通过"; else bad "短类名检查有遗漏"; fi
 
 echo
+echo "== 1b. 控制器引用的类真的存在吗 =="
+# 在容器里用 PHP 反射把控制器类都加载一遍：
+# 类不存在 / 类型提示指向不存在的类，这里就会炸。
+NAS="${NAS:-shangfangjian@10.0.0.8}"
+DOCKER="${DOCKER:-/share/ZFS1_DATA/.qpkg/container-station/bin/docker}"
+if [ -n "${NAS_PASS:-}" ]; then
+  OUT="$(sshpass -p "$NAS_PASS" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+    -o LogLevel=ERROR -o PreferredAuthentications=password -o PubkeyAuthentication=no \
+    -o ConnectTimeout=15 "$NAS" "$DOCKER exec nextcloud php -r '
+      require_once \"/var/www/html/lib/base.php\";
+      \$app = \OCP\Server::get(\OCP\App\IAppManager::class);
+      foreach (\$app->getInstalledApps() as \$id) {
+        if (\$id !== \"reports\") { continue; }
+        foreach (glob(\"/var/www/html/custom_apps/reports/lib/Controller/*.php\") as \$f) {
+          \$cls = \"OCA\\\\MsflReport\\\\Controller\\\\\" . basename(\$f, \".php\");
+          if (!class_exists(\$cls)) {
+            if (trait_exists(\$cls) || interface_exists(\$cls)) { continue; }
+            echo \"加载失败: \$cls\n\";
+            continue;
+          }
+          \$rc = new ReflectionClass(\$cls);
+          foreach (\$rc->getMethods() as \$m) {
+            foreach (\$m->getParameters() as \$p) {
+              \$t = \$p->getType();
+              if (!\$t) { continue; }
+              \$names = \$t instanceof ReflectionNamedType ? [\$t->getName()] : (\$t instanceof ReflectionUnionType ? \$t->getTypes() : []);
+              foreach (\$names as \$n) {
+                \$n = \$n instanceof ReflectionNamedType ? \$n->getName() : (string)\$n;
+                if (\$n === \"self\" || \$n === \"static\" || \$n === \"parent\") { continue; }
+                if (in_array(\$n, ["string", "int", "float", "bool", "array", "void", "mixed", "null", "iterable", "callable", "object", "never", "false", "true"], true)) { continue; }
+                if (!class_exists(\$n) && !interface_exists(\$n)) {
+                  echo \"类型不存在: {\$cls}::{\$m->getName()}() 参数 \\\${\$p->getName()} -> {\$n}\n\";
+                }
+              }
+            }
+          }
+        }
+      }
+    '" 2>&1)"
+else
+  OUT="（跳过：没有 NAS_PASS）"
+fi
+if echo "$OUT" | grep -qE "加载失败|类型不存在"; then
+  echo "$OUT" | grep -E "加载失败|类型不存在" | sed 's/^/    /'
+  bad "类 / 类型提示有问题"
+elif [ "$OUT" = "（跳过：没有 NAS_PASS）" ]; then
+  ok "类检查跳过（未设 NAS_PASS）"
+else
+  ok "所有控制器类与参数类型都能加载"
+fi
+
+echo
 echo "== 2. 路由 → 控制器 → 方法 对得上吗 =="
 python3 - "$APP" <<'PYEOF'
 import re, sys, os

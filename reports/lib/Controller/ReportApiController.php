@@ -37,13 +37,13 @@ class ReportApiController extends BaseApiController {
 
 	public function __construct(
 		string $appName,
-		\OCP\AppFramework\IRequest $request,
-		\OCP\IUserSession $userSession,
-		\OCP\IGroupManager $groupManager,
-		\OCP\IUserManager $userManager,
-		\OCA\MsflReport\Db\ProjectMapper $projectMapper,
-		\OCA\MsflReport\Db\TaskMapper $taskMapper,
-		\OCA\MsflReport\Db\AuditMapper $auditMapper,
+		IRequest $request,
+		IUserSession $userSession,
+		IGroupManager $groupManager,
+		IUserManager $userManager,
+		ProjectMapper $projectMapper,
+		TaskMapper $taskMapper,
+		AuditMapper $auditMapper,
 		private ReportMapper $reportMapper,
 
 	) {
