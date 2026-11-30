@@ -310,6 +310,17 @@ class Membership {
 	}
 
 	/**
+	 * 清掉静态缓存。
+	 *
+	 * 缓存里存的是「按当前配置算出来的不许动的组」和「应用动过的组名」，
+	 * 配置改了或单元测试之间要重置，否则拿到的是上一份配置的旧值。
+	 */
+	public static function flush(): void {
+		self::$protectedCache = null;
+		self::$managedCache = null;
+	}
+
+	/**
 	 * @param string[] $groups
 	 */
 	public function inPool(array $groups): bool {
