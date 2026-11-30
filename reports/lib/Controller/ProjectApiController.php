@@ -47,6 +47,7 @@ class ProjectApiController extends BaseApiController {
 		);
 	}
 
+	#[NoAdminRequired]
 	public function saveProject(
 		int $id = 0,
 		string $name = '',
@@ -151,6 +152,7 @@ class ProjectApiController extends BaseApiController {
 		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
 	}
 
+	#[NoAdminRequired]
 	public function deleteProject(int $id): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -171,6 +173,11 @@ class ProjectApiController extends BaseApiController {
 		return new JSONResponse(['ok' => true, 'restorable' => true]);
 	}
 
+	/**
+	 * 回收站：已删除的项目。
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function deletedProjects(): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -189,6 +196,10 @@ class ProjectApiController extends BaseApiController {
 		return new JSONResponse(['projects' => $out]);
 	}
 
+	/**
+	 * 恢复被删的项目。
+	 */
+	#[NoAdminRequired]
 	public function restoreProject(int $id): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -212,6 +223,14 @@ class ProjectApiController extends BaseApiController {
 		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
 	}
 
+	/**
+	 * 批量导入项目：逐行独立成败，返回每行的结果。
+	 *
+	 * body: { rows: [{ name, clientName, bizType, assetDesc, amount, termMonths,
+	 *                  rate, stage, deptId, ownerId, startDate, dueDate,
+	 *                  nextAction, nextDate }] }
+	 */
+	#[NoAdminRequired]
 	public function importProjects(): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -324,6 +343,13 @@ class ProjectApiController extends BaseApiController {
 		]);
 	}
 
+	/**
+	 * 某个项目被哪些周报提到过。
+	 *
+	 * 周报明细的第 4 列存项目 id，这里反查最近若干周。
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function projectMentions(int $id): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -410,6 +436,11 @@ class ProjectApiController extends BaseApiController {
 		return is_array($params) ? $params : [];
 	}
 
+	/**
+	 * 某项目的操作留痕。
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function projectAudit(int $id): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -429,6 +460,7 @@ class ProjectApiController extends BaseApiController {
 		return new JSONResponse(['audit' => $out]);
 	}
 
+	#[NoAdminRequired]
 	public function moveStage(int $id, string $stage = 'reserve'): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -452,6 +484,8 @@ class ProjectApiController extends BaseApiController {
 		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
 	}
 
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function projectDetail(int $id): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -509,7 +543,6 @@ class ProjectApiController extends BaseApiController {
 		}
 		return $out;
 	}
-
 
 	protected function assignableMembers(): array {
 		$me = $this->me();

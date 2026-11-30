@@ -42,6 +42,12 @@ class OrgApiController extends BaseApiController {
 		);
 	}
 
+	/**
+	 * 组织架构：一级本部、各省（含三级部门）、未配置人员。
+	 * 信审组不是业务岗位，不在这里出现。
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function orgChart(): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -123,6 +129,8 @@ class OrgApiController extends BaseApiController {
 		]);
 	}
 
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function members(): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();

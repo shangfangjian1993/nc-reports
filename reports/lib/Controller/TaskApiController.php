@@ -41,6 +41,7 @@ class TaskApiController extends BaseApiController {
 		);
 	}
 
+	#[NoAdminRequired]
 	public function saveTask(
 		int $id = 0,
 		int $projectId = 0,
@@ -103,6 +104,7 @@ class TaskApiController extends BaseApiController {
 		return new JSONResponse(['ok' => true, 'task' => $saved->toApi()]);
 	}
 
+	#[NoAdminRequired]
 	public function moveTask(int $id, string $status = 'todo'): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -125,6 +127,7 @@ class TaskApiController extends BaseApiController {
 		return new JSONResponse(['ok' => true, 'task' => $this->taskMapper->update($task)->toApi()]);
 	}
 
+	#[NoAdminRequired]
 	public function deleteTask(int $id): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();

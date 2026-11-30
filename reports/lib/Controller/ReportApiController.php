@@ -47,6 +47,8 @@ class ReportApiController extends BaseApiController {
 		);
 	}
 
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function dashboard(): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -348,11 +350,11 @@ class ReportApiController extends BaseApiController {
 		return $out;
 	}
 
-
 	protected function weekPayloadEnd(string $week): array {
 		return ['key' => $week, 'label' => Week::label($week)];
 	}
 
+	#[NoAdminRequired]
 	public function saveReport(
 		string $weekKey = '',
 		string $doneText = '',
@@ -443,6 +445,10 @@ class ReportApiController extends BaseApiController {
 		]);
 	}
 
+	/**
+	 * 退回某人的周报让他改（管理员）。
+	 */
+	#[NoAdminRequired]
 	public function returnReport(string $uid = '', string $weekKey = ''): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -463,6 +469,10 @@ class ReportApiController extends BaseApiController {
 		return new JSONResponse(['ok' => true, 'report' => $saved->toApi(), 'lock' => ReportLock::describe($saved, $me)]);
 	}
 
+	/**
+	 * 封存某人的周报（管理员）。
+	 */
+	#[NoAdminRequired]
 	public function lockReport(string $uid = '', string $weekKey = ''): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -483,6 +493,8 @@ class ReportApiController extends BaseApiController {
 		return new JSONResponse(['ok' => true, 'report' => $saved->toApi(), 'lock' => ReportLock::describe($saved, $me)]);
 	}
 
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function myReports(int $limit = 12): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -495,6 +507,8 @@ class ReportApiController extends BaseApiController {
 		return new JSONResponse(['reports' => $out, 'current' => Week::current()]);
 	}
 
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function teamWeek(string $weekKey = ''): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -581,7 +595,6 @@ class ReportApiController extends BaseApiController {
 		usort($out, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
 		return $out;
 	}
-
 
 	protected function projectPayload(Project $p, array $stats): array {
 		$st = $stats[(int)$p->getId()] ?? ['total' => 0, 'done' => 0];
