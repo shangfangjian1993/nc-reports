@@ -1892,6 +1892,489 @@
 		});
 	}
 
+	/* ---------- CSV 批量导入人员归属 ---------- */
+
+	var IMPORT = {rows: [], ready: false, fileName: ''};
+
+	var IMPORT_COLS = {
+		uid: ['账号', '帐号', 'uid', '用户名', '登录名', '用户账号'],
+		name: ['姓名', '名字', '名称', '显示名'],
+		dept2: ['二级部门', '二级', '省', '省部', '所属省部', '所属二级部门'],
+		dept3: ['三级部门', '三级', '科室', '三级部门名称'],
+		role: ['岗位', '职位', '角色', '岗位名称']
+	};
+
+	/**
+	 * CSV 解析：支持 BOM、引号转义（""）、字段内逗号、CRLF/LF。
+	 */
+	function csvParse(text) {
+		if (text.charCodeAt(0) === 0xFEFF) {
+			text = text.slice(1);
+		}
+		var rows = [];
+		var row = [];
+		var field = '';
+		var quoted = false;
+		for (var i = 0; i < text.length; i++) {
+			var c = text.charAt(i);
+			if (quoted) {
+				if (c === '"') {
+					if (text.charAt(i + 1) === '"') {
+						field += '"';
+						i++;
+					} else {
+						quoted = false;
+					}
+				} else {
+					field += c;
+				}
+				continue;
+			}
+			if (c === '"') {
+				quoted = true;
+			} else if (c === ',') {
+				row.push(field);
+				field = '';
+			} else if (c === '\n') {
+				row.push(field);
+				rows.push(row);
+				row = [];
+				field = '';
+			} else if (c !== '\r') {
+				field += c;
+			}
+		}
+		if (field !== '' || row.length) {
+			row.push(field);
+			rows.push(row);
+		}
+		while (rows.length && rows[rows.length - 1].every(function (v) {
+			return String(v || '').trim() === '';
+		})) {
+			rows.pop();
+		}
+		return rows;
+	}
+
+	function csvDownload(filename, text) {
+		var blob = new Blob(['\uFEFF' + text], {type: 'text/csv;charset=utf-8'});
+		var url = URL.createObjectURL(blob);
+		var a = document.createElement('a');
+		a.href = url;
+		a.download = filename;
+		a.style.display = 'none';
+		document.body.appendChild(a);
+		a.click();
+		window.setTimeout(function () {
+			a.remove();
+			URL.revokeObjectURL(url);
+		}, 1000);
+	}
+
+	/** 下载模板：带上当前名册里几个真实的人作为样例。 */
+	function importTemplate() {
+		var lines = ['账号,姓名,二级部门,三级部门,岗位'];
+		var sample = (ROSTER && ROSTER.members) || [];
+		var used = {};
+		for (var i = 0; i < sample.length && lines.length < 6; i++) {
+			var m = sample[i];
+			if (m.isAdmin || used[m.uid]) {
+				continue;
+			}
+			used[m.uid] = true;
+			lines.push([
+				m.uid,
+				m.name || '',
+				m.dept2 ? dept2Name(m.dept2) : '',
+				m.dept3 ? leafNameOf(m.dept3) : '',
+				m.roleName || '客户经理'
+			].join(','));
+		}
+		if (lines.length < 3) {
+			lines.push('zhangsan,张三,湖北业务部,湖北一部,客户经理');
+			lines.push('lisi,李四,,,业务主管');
+		}
+		csvDownload('人员归属模板.csv', lines.join('\n'));
+	}
+
+	function importNorm(s) {
+		return String(s || '').replace(/\s+/g, '').toLowerCase();
+	}
+
+	/** 三级部门名或 id → {id, dept2, dept2Name} */
+	function importFindLeaf(name) {
+		var tree = (SET.config && SET.config.tree) || [];
+		for (var i = 0; i < tree.length; i++) {
+			var l2 = tree[i];
+			var kids = l2.children || [];
+			for (var j = 0; j < kids.length; j++) {
+				if (kids[j].id === name || kids[j].name === name) {
+					return {id: kids[j].id, dept2: l2.id, dept2Name: l2.name};
+				}
+			}
+		}
+		return null;
+	}
+
+	/** 二级部门名或 id → {id, name} */
+	function importFindDept2(name) {
+		var tree = (SET.config && SET.config.tree) || [];
+		for (var i = 0; i < tree.length; i++) {
+			if (tree[i].id === name || tree[i].name === name) {
+				return {id: tree[i].id, name: tree[i].name};
+			}
+		}
+		return null;
+	}
+
+	/** 岗位名或岗位 id → role（系统管理员固定角色不可通过 CSV 指定） */
+	function importFindRole(name) {
+		var key = importNorm(name);
+		if (!key) {
+			return null;
+		}
+		for (var i = 0; i < ROLES.length; i++) {
+			if (ROLES[i].fixed) {
+				continue;
+			}
+			if (importNorm(ROLES[i].id) === key || importNorm(ROLES[i].name) === key) {
+				return ROLES[i];
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * 解析 CSV → 待应用行。每行独立成败，不合法的行只标记不应用。
+	 */
+	function importParse(grid) {
+		if (!grid.length) {
+			return {error: '文件是空的'};
+		}
+		var head = grid[0].map(function (h) {
+			return String(h || '').replace(/^\uFEFF/, '').trim();
+		});
+		var idx = {};
+		head.forEach(function (h, i) {
+			if (h && idx[h] === undefined) {
+				idx[h] = i;
+			}
+		});
+		function findCol(names) {
+			for (var i = 0; i < names.length; i++) {
+				if (idx[names[i]] !== undefined) {
+					return idx[names[i]];
+				}
+			}
+			return -1;
+		}
+		var iUid = findCol(IMPORT_COLS.uid);
+		var iRole = findCol(IMPORT_COLS.role);
+		if (iUid < 0 || iRole < 0) {
+			return {error: '表头缺少「账号」或「岗位」列，请用「下载模板」的格式'};
+		}
+		var iName = findCol(IMPORT_COLS.name);
+		var iDept2 = findCol(IMPORT_COLS.dept2);
+		var iDept3 = findCol(IMPORT_COLS.dept3);
+		function cell(r, i) {
+			return i < 0 ? '' : String(r[i] || '').trim();
+		}
+		var byUid = {};
+		((ROSTER && ROSTER.members) || []).forEach(function (m) {
+			byUid[m.uid] = m;
+			byUid[m.uid.toLowerCase()] = m;
+		});
+
+		var rows = [];
+		for (var r = 1; r < grid.length; r++) {
+			var raw = grid[r];
+			if (!raw || !raw.some(function (v) {
+				return String(v || '').trim() !== '';
+			})) {
+				continue;
+			}
+			var uid = cell(raw, iUid);
+			var name = cell(raw, iName);
+			var row = {
+				uid: uid,
+				name: name,
+				dept: '',
+				deptLabel: '',
+				roleId: '',
+				roleName: '',
+				status: 'error',
+				error: '',
+				note: ''
+			};
+			if (!uid) {
+				row.error = '缺账号';
+				rows.push(row);
+				continue;
+			}
+			var known = byUid[uid] || byUid[uid.toLowerCase()];
+			if (!name && known) {
+				row.name = known.name;
+				name = known.name;
+			}
+			var role = importFindRole(cell(raw, iRole));
+			if (!role) {
+				row.error = cell(raw, iRole) ? ('岗位「' + cell(raw, iRole) + '」不存在') : '缺岗位';
+				rows.push(row);
+				continue;
+			}
+			row.roleId = role.id;
+			row.roleName = role.name;
+
+			var d3 = cell(raw, iDept3);
+			var d2 = cell(raw, iDept2);
+			var leaf = d3 ? importFindLeaf(d3) : null;
+			var d2o = d2 ? importFindDept2(d2) : null;
+
+			if (role.scope === 'root') {
+				row.dept = '';
+				row.deptLabel = '不分部门';
+			} else if (role.scope === 'dept2') {
+				if (leaf) {
+					row.dept = leaf.dept2;
+					row.deptLabel = leaf.dept2Name;
+				} else if (d2o) {
+					row.dept = d2o.id;
+					row.deptLabel = d2o.name;
+				} else {
+					row.error = '「' + role.name + '」要指定到哪个省';
+					rows.push(row);
+					continue;
+				}
+			} else {
+				if (!leaf) {
+					row.error = d3 ? ('三级部门「' + d3 + '」不存在') : ('「' + role.name + '」要指定到具体三级部门');
+					rows.push(row);
+					continue;
+				}
+				row.dept = leaf.id;
+				row.deptLabel = leaf.dept2Name + ' · ' + (LEAVES[leaf.id] ? LEAVES[leaf.id].name : '');
+			}
+			row.status = 'ready';
+			if (!known) {
+				row.note = '不在当前名册，将新建归属';
+			}
+			rows.push(row);
+		}
+		return {rows: rows};
+	}
+
+	function importPreviewHtml() {
+		if (!IMPORT.rows.length) {
+			return '';
+		}
+		var ok = 0;
+		IMPORT.rows.forEach(function (r) {
+			if (r.status === 'ready') {
+				ok++;
+			}
+		});
+		var html = '<div class="mrf-impbox">';
+		html += '<div class="mrf-impbox-head">';
+		html += '<b>' + esc(IMPORT.fileName || '导入文件') + '</b>';
+		html += '<span>' + IMPORT.rows.length + ' 行 · ' + ok + ' 条可应用</span>';
+		if (ok) {
+			html += '<button type="button" class="mrf-btn sm" id="mem-imp-apply">应用 ' + ok + ' 条</button>';
+		}
+		html += '<button type="button" class="mrf-icon" id="mem-imp-close" title="关闭">×</button>';
+		html += '</div>';
+		html += '<div class="mrf-mtable-wrap"><table class="mrf-mtable mrf-imptable"><thead><tr>'
+			+ '<th>账号</th><th>姓名</th><th>部门</th><th>岗位</th><th>状态</th>'
+			+ '</tr></thead><tbody>';
+		IMPORT.rows.forEach(function (r) {
+			html += '<tr class="' + (r.status === 'ready' ? '' : 'is-err') + '">';
+			html += '<td data-label="账号">' + esc(r.uid) + '</td>';
+			html += '<td data-label="姓名">' + esc(r.name || '—') + '</td>';
+			html += '<td data-label="部门">' + esc(r.deptLabel || '—') + '</td>';
+			html += '<td data-label="岗位">' + esc(r.roleName || '—') + '</td>';
+			html += '<td data-label="状态">'
+				+ (r.error
+					? '<span class="mrf-minitag is-warn">' + esc(r.error) + '</span>'
+					: '<span class="mrf-minitag">' + esc(r.note || '待应用') + '</span>')
+				+ '</td>';
+			html += '</tr>';
+		});
+		html += '</tbody></table></div></div>';
+		return html;
+	}
+
+	/**
+	 * 应用导入：按「岗位 + 部门」分组调用现有接口，逐人独立成败。
+	 */
+	function importApply() {
+		var groups = {};
+		var order = [];
+		IMPORT.rows.forEach(function (r) {
+			if (r.status !== 'ready') {
+				return;
+			}
+			var key = r.roleId + '|' + r.dept;
+			if (!groups[key]) {
+				groups[key] = {roleId: r.roleId, dept: r.dept, uids: []};
+				order.push(key);
+			}
+			groups[key].uids.push(r.uid);
+		});
+		var btn = document.getElementById('mem-imp-apply');
+		if (btn) {
+			btn.disabled = true;
+			btn.textContent = '正在应用…';
+		}
+		var done = 0;
+		var failed = 0;
+		var notes = [];
+		var chain = Promise.resolve();
+		order.forEach(function (key) {
+			var g = groups[key];
+			chain = chain.then(function () {
+				return api('/api/member/assign', 'POST', {uids: g.uids, roleId: g.roleId, dept: g.dept})
+					.then(function (res) {
+						(res.results || []).forEach(function (r) {
+							if (r.ok) {
+								done++;
+							} else {
+								failed++;
+							}
+							(r.notes || []).forEach(function (n) {
+								notes.push(n);
+							});
+						});
+					}).catch(function (err) {
+						failed += g.uids.length;
+						notes.push(err.message);
+					});
+			});
+		});
+		return chain.then(function () {
+			IMPORT.rows = [];
+			IMPORT.ready = false;
+			var box = document.getElementById('mem-imp-preview');
+			if (box) {
+				box.innerHTML = '';
+			}
+			refreshMem();
+			var msg = '已调整 ' + done + ' 人' + (failed ? '，失败 ' + failed + ' 人' : '');
+			memMsg(msg + (notes.length ? '；' + notes.slice(0, 2).join('；') : ''));
+			toast(failed ? (msg + '，看下面的提示') : msg, failed > 0);
+			return {done: done, failed: failed};
+		});
+	}
+
+	function bindImportPreview() {
+		var apply = document.getElementById('mem-imp-apply');
+		if (apply) {
+			apply.addEventListener('click', function () {
+				importApply();
+			});
+		}
+		var close = document.getElementById('mem-imp-close');
+		if (close) {
+			close.addEventListener('click', function () {
+				IMPORT.rows = [];
+				var box = document.getElementById('mem-imp-preview');
+				if (box) {
+					box.innerHTML = '';
+				}
+			});
+		}
+	}
+
+	function bindImport() {
+		var tpl = document.getElementById('mem-imp-tpl');
+		if (tpl) {
+			tpl.addEventListener('click', importTemplate);
+		}
+		var file = document.getElementById('mem-imp-file');
+		if (file) {
+			file.addEventListener('change', function () {
+				var f = file.files && file.files[0];
+				if (!f) {
+					return;
+				}
+				IMPORT.fileName = f.name;
+				var reader = new FileReader();
+				reader.onload = function () {
+					var grid = csvParse(String(reader.result || ''));
+					var out = importParse(grid);
+					var box = document.getElementById('mem-imp-preview');
+					if (out.error) {
+						IMPORT.rows = [];
+						if (box) {
+							box.innerHTML = '<div class="mrf-impbox"><div class="mrf-impbox-head"><b>'
+								+ esc(f.name) + '</b><span class="mrf-minitag is-warn">' + esc(out.error)
+								+ '</span></div></div>';
+						}
+						toast(out.error, true);
+						return;
+					}
+					IMPORT.rows = out.rows;
+					if (box) {
+						box.innerHTML = importPreviewHtml();
+						bindImportPreview();
+					}
+				};
+				reader.readAsText(f, 'UTF-8');
+			});
+		}
+	}
+
+	/* ---------- 配置向导 ---------- */
+
+	function wizardHtml() {
+		var cfg = SET.config || {};
+		var tree = cfg.tree || [];
+		var hasDept = tree.length > 0 && leafTotal(tree) > 0;
+		var roleGroups = cfg.roleGroups || {};
+		var roleOk = ROLES.every(function (r) {
+			return r.fixed || (roleGroups[r.id] || []).length > 0;
+		});
+		var st = memStats();
+		var peopleOk = (st.total || 0) > 0 && !st.noDept && !st.noRole;
+		if (hasDept && roleOk && peopleOk) {
+			return '';
+		}
+		var steps = [
+			{
+				ok: hasDept,
+				title: '确认部门结构',
+				desc: hasDept ? ('已配置 ' + tree.length + ' 省 / ' + leafTotal(tree) + ' 部') : '先把省与三级部门填好',
+				tab: 'structure'
+			},
+			{
+				ok: roleOk,
+				title: '核对岗位组名',
+				desc: roleOk ? '每个岗位都认得上组名' : '让岗位名对上 Nextcloud 里真实的组',
+				tab: 'structure'
+			},
+			{
+				ok: peopleOk,
+				title: '归位人员',
+				desc: peopleOk ? '每个人都已归部门、定岗位'
+					: ((st.noDept || 0) + ' 人未归部门 · ' + (st.noRole || 0) + ' 人未定岗位'),
+				tab: 'members'
+			}
+		];
+		var html = '<div class="mrf-wizard">';
+		html += '<div class="mrf-wizard-head"><b>三步把应用用起来</b>'
+			+ '<span class="mrf-hint">前两步在这里改，第三步可以批量导入。</span></div>';
+		html += '<ol class="mrf-wizard-steps">';
+		steps.forEach(function (s) {
+			html += '<li class="' + (s.ok ? 'is-ok' : '') + '">';
+			html += '<span class="mrf-wizard-dot">' + (s.ok ? '✓' : '') + '</span>';
+			html += '<div class="mrf-wizard-txt"><b>' + esc(s.title) + '</b><em>' + esc(s.desc) + '</em></div>';
+			if (!s.ok) {
+				html += '<button type="button" class="mrf-btn ghost sm" data-wizard-tab="' + s.tab + '">去处理</button>';
+			}
+			html += '</li>';
+		});
+		html += '</ol></div>';
+		return html;
+	}
+
 	/* ---------- 设置：组织与岗位 / 人员归属 ---------- */
 
 	var SET = null;
@@ -2034,6 +2517,7 @@
 			+ '<button type="button" class="mrf-btn sm" id="set-save">保存配置</button></div>';
 
 		view.innerHTML = '<div class="mrf-sethead">' + nav + actions + '</div>'
+			+ wizardHtml()
 			+ '<div class="mrf-setpane" data-pane="structure"' + (MEM.tab === 'structure' ? '' : ' hidden') + '>'
 			+ html + '</div>'
 			+ '<div class="mrf-setpane" data-pane="members"' + (MEM.tab === 'members' ? '' : ' hidden') + '>'
@@ -2043,6 +2527,7 @@
 		syncSetHead();
 		bindSettings();
 		bindMembers();
+		bindImport();
 	}
 
 	if (window.addEventListener) {
@@ -2053,27 +2538,36 @@
 		});
 	}
 
+	function switchSetTab(tab) {
+		tab = tab === 'members' ? 'members' : 'structure';
+		if (tab === MEM.tab) {
+			return;
+		}
+		MEM.tab = tab;
+		MEM.editing = '';
+		view.querySelectorAll('.mrf-setnav-btn').forEach(function (b) {
+			b.classList.toggle('is-active', b.dataset.tab === tab);
+		});
+		view.querySelectorAll('.mrf-setpane').forEach(function (pane) {
+			pane.hidden = pane.dataset.pane !== tab;
+		});
+		try {
+			var next = window.location.pathname + (tab === 'members' ? '?tab=members' : '');
+			window.history.replaceState(null, '', next);
+		} catch (e) {
+			// 沙箱里改不了地址就算了
+		}
+	}
+
 	function bindSetNav() {
 		view.querySelectorAll('.mrf-setnav-btn').forEach(function (btn) {
 			btn.addEventListener('click', function () {
-				var tab = btn.dataset.tab === 'members' ? 'members' : 'structure';
-				if (tab === MEM.tab) {
-					return;
-				}
-				MEM.tab = tab;
-				MEM.editing = '';
-				view.querySelectorAll('.mrf-setnav-btn').forEach(function (b) {
-					b.classList.toggle('is-active', b === btn);
-				});
-				view.querySelectorAll('.mrf-setpane').forEach(function (pane) {
-					pane.hidden = pane.dataset.pane !== tab;
-				});
-				try {
-					var next = window.location.pathname + (tab === 'members' ? '?tab=members' : '');
-					window.history.replaceState(null, '', next);
-				} catch (e) {
-					// 沙箱里改不了地址就算了
-				}
+				switchSetTab(btn.dataset.tab);
+			});
+		});
+		view.querySelectorAll('[data-wizard-tab]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				switchSetTab(btn.dataset.wizardTab);
 			});
 		});
 	}
@@ -2105,6 +2599,14 @@
 			+ '系统管理员由 Nextcloud 管理员账号决定，不在这里调。</p>';
 
 		html += '<div class="mrf-setstats is-mem" id="mem-stats">' + memStatsHtml() + '</div>';
+
+		html += '<div class="mrf-importbar">'
+			+ '<button type="button" class="mrf-btn ghost sm" id="mem-imp-tpl">下载模板</button>'
+			+ '<label class="mrf-btn ghost sm mrf-filelabel">选择 CSV 文件'
+			+ '<input type="file" id="mem-imp-file" accept=".csv,text/csv" hidden></label>'
+			+ '<span class="mrf-hint">按模板批量调整部门与岗位，每人独立成败；也可以在上面逐条调整。</span>'
+			+ '</div>';
+		html += '<div id="mem-imp-preview"></div>';
 
 		html += '<div class="mrf-membar">'
 			+ '<input type="search" id="mem-q" class="mrf-msearch" placeholder="搜姓名或账号" value="' + esc(MEM.q) + '">'
