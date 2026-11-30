@@ -25,13 +25,14 @@ ok()  { printf '  \033[32m✓\033[0m %s\n' "$1"; PASS=$((PASS + 1)); }
 bad() { printf '  \033[31m✗\033[0m %s\n' "$1"; FAIL=$((FAIL + 1)); }
 
 nas() {
+  # 注意：ssh 默认会读 stdin，循环里会把 find 的输出吃掉，所以这里断开 stdin
   if [ -n "${NAS_PASS:-}" ]; then
     sshpass -p "$NAS_PASS" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
       -o LogLevel=ERROR -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-      -o ConnectTimeout=15 "$NAS" "$@"
+      -o ConnectTimeout=15 "$NAS" "$@" < /dev/null
   else
     ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-      -o LogLevel=ERROR -o ConnectTimeout=15 "$NAS" "$@"
+      -o LogLevel=ERROR -o ConnectTimeout=15 "$NAS" "$@" < /dev/null
   fi
 }
 
@@ -67,6 +68,7 @@ else
 fi
 
 echo "== 4. md5 一致性 =="
+# JS / CSS / info.xml
 for f in js/app.js css/style.css appinfo/info.xml; do
   L="$(md5sum "$APPDIR/$f" | cut -d' ' -f1)"
   R="$(nas "md5sum $REMOTE/$f 2>/dev/null" | cut -d' ' -f1)"
@@ -76,6 +78,23 @@ for f in js/app.js css/style.css appinfo/info.xml; do
     bad "$f 本地=$L 远端=${R:-（读不到）}"
   fi
 done
+
+# PHP 文件也要逐个比对：版本号一样不代表代码传上去了
+PHP_MISMATCH=0
+PHP_COUNT=0
+while IFS= read -r f; do
+  PHP_COUNT=$((PHP_COUNT + 1))
+  rel="${f#$APPDIR/}"
+  L="$(md5sum "$f" | cut -d' ' -f1)"
+  R="$(nas "md5sum $REMOTE/$rel 2>/dev/null" | cut -d' ' -f1)"
+  if [ -z "$R" ] || [ "$L" != "$R" ]; then
+    bad "PHP $rel 本地=$L 远端=${R:-（读不到）}"
+    PHP_MISMATCH=$((PHP_MISMATCH + 1))
+  fi
+done < <(find "$APPDIR" -name '*.php' | sort)
+if [ "$PHP_MISMATCH" -eq 0 ]; then
+  ok "$PHP_COUNT 个 PHP 文件 md5 全部一致"
+fi
 
 echo "== 5. 应用状态 =="
 LIST="$(nas "$DOCKER exec -u www-data nextcloud php occ app:list 2>/dev/null" | grep -i 'reports:')"
