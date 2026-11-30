@@ -166,9 +166,18 @@
 		return new Promise(function (resolve) {
 			var back = document.createElement('div');
 			back.className = 'mrf-dialog-back';
+			var field = '';
+			if (opt.input) {
+				field = '<label class="mrf-dialog-field">'
+					+ '<span>' + esc(opt.input.label || '说明') + '</span>'
+					+ '<textarea rows="3" data-input placeholder="' + esc(opt.input.placeholder || '') + '"></textarea>'
+					+ '<em class="mrf-dialog-warn" data-warn></em>'
+					+ '</label>';
+			}
 			back.innerHTML = '<div class="mrf-dialog" role="dialog" aria-modal="true">'
 				+ '<h3>' + esc(opt.title || '确认操作') + '</h3>'
 				+ (opt.body ? '<p>' + esc(opt.body) + '</p>' : '')
+				+ field
 				+ '<div class="mrf-dialog-foot">'
 				+ '<button type="button" class="mrf-btn ghost" data-cancel>' + esc(opt.cancelText || '取消') + '</button>'
 				+ '<button type="button" class="mrf-btn' + (opt.danger ? ' danger' : '') + '" data-ok>'
@@ -191,7 +200,24 @@
 			}
 			document.addEventListener('keydown', onKey);
 			back.querySelector('[data-ok]').addEventListener('click', function () {
-				close(true);
+				var box = back.querySelector('[data-input]');
+				if (!box) {
+					close(true);
+					return;
+				}
+				var val = box.value.trim();
+				if (opt.input.required && !val) {
+					var warn = back.querySelector('[data-warn]');
+					if (warn) {
+						warn.textContent = opt.input.requiredText || '这一项必填。';
+					}
+					box.classList.add('is-bad');
+					box.focus();
+					return;
+				}
+				var out = {};
+				out[opt.input.name || 'note'] = val;
+				close(out);
 			});
 			back.querySelector('[data-cancel]').addEventListener('click', function () {
 				close(false);
@@ -202,6 +228,11 @@
 				}
 			});
 			window.setTimeout(function () {
+				var box = back.querySelector('[data-input]');
+				if (box) {
+					box.focus();
+					return;
+				}
 				var ok = back.querySelector('[data-ok]');
 				if (ok) {
 					ok.focus();
@@ -518,6 +549,10 @@
 	});
 
 	var MOODS = ['顺利', '正常', '有风险', '受阻'];
+
+	function stageIndex(key) {
+		return STAGE_INDEX[key] === undefined ? 0 : STAGE_INDEX[key];
+	}
 
 	function stageLabel(key) {
 		return STAGES[STAGE_INDEX[key] || 0].label;
@@ -841,6 +876,27 @@
 				+ '<span class="mrf-audit-who">' + esc(t.who) + '</span>'
 				+ '<span class="mrf-audit-when">' + esc(t.when) + '</span>'
 				+ (t.detail ? '<span class="mrf-audit-detail">' + esc(t.detail) + '</span>' : '')
+				+ '</li>';
+		});
+		return html + '</ul>';
+	}
+
+	/**
+	 * 阶段时间线：谁 · 什么时候 · 从哪到哪 · 为什么。
+	 */
+	function timelineHtml(rows) {
+		if (!rows || !rows.length) {
+			return '<p class="mrf-hint">还没有阶段推进记录。</p>';
+		}
+		var html = '<ul class="mrf-timeline">';
+		rows.forEach(function (r) {
+			var who = r.actorName || r.actorId || '系统';
+			var when = r.createdAt ? fmtStamp(r.createdAt) : '';
+			html += '<li><span class="mrf-tl-move">' + esc(stageLabel(r.fromStage))
+				+ ' <i>→</i> ' + esc(stageLabel(r.toStage)) + '</span>'
+				+ '<span class="mrf-audit-who">' + esc(who) + '</span>'
+				+ '<span class="mrf-audit-when">' + esc(when) + '</span>'
+				+ (r.note ? '<span class="mrf-tl-note">' + esc(r.note) + '</span>' : '')
 				+ '</li>';
 		});
 		return html + '</ul>';
@@ -2112,6 +2168,12 @@
 			html += '</section>';
 
 			html += '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>阶段时间线<span class="mrf-count">'
+				+ (data.timeline || []).length + '</span></h2></div>';
+			html += '<div class="mrf-panel-body">' + timelineHtml(data.timeline || []) + '</div>';
+			html += '</section>';
+
+			html += '<section class="mrf-panel">';
 			html += '<div class="mrf-panel-head"><h2>操作记录</h2></div>';
 			html += '<div class="mrf-panel-body">' + auditListHtml(data.audit || [], '还没有操作记录。') + '</div>';
 			html += '</section>';
@@ -2157,11 +2219,34 @@
 				if (stage === project.stage) {
 					return;
 				}
-				api('/api/project/' + project.id + '/stage', 'POST', { stage: stage }).then(function () {
-					toast('已推进到「' + stageLabel(stage) + '」');
-					renderProject(state.projectId);
-				}).catch(function (err) {
-					toast('操作失败：' + err.message, true);
+				var back = stageIndex(stage) < stageIndex(project.stage);
+				confirmDialog({
+					title: (back ? '回退到「' : '推进到「') + stageLabel(stage) + '」',
+					body: back
+						? '回退要写明原因，原因会记进阶段时间线。'
+						: '推进理由会记进阶段时间线，方便以后回溯。',
+					input: {
+						name: 'note',
+						label: '推进理由',
+						placeholder: back ? '例如：尽调未通过，退回储备' : '例如：已收到近三年审计报告',
+						required: back,
+						requiredText: '回退阶段要写明原因。'
+					},
+					okText: back ? '确认回退' : '确认推进',
+					danger: back
+				}).then(function (v) {
+					if (!v) {
+						return;
+					}
+					api('/api/project/' + project.id + '/stage', 'POST', {
+						stage: stage,
+						note: v.note || ''
+					}).then(function () {
+						toast('已' + (back ? '回退到' : '推进到') + '「' + stageLabel(stage) + '」');
+						renderProject(state.projectId);
+					}).catch(function (err) {
+						toast('操作失败：' + err.message, true);
+					});
 				});
 			});
 		});

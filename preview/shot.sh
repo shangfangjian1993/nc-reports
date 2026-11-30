@@ -7,7 +7,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="${1:-$HERE/shots}"
 mkdir -p "$OUT"
 
-PAGES="dashboard reports projects team settings"
+PAGES="dashboard reports projects project team settings"
 WIDTHS="768 1024 1440"
 NARROW="390 420"
 ROLES="gm am"

@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\MsflReport\Db;
+
+use OCP\AppFramework\Db\QBMapper;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IDBConnection;
+
+/**
+ * 阶段推进留痕。
+ *
+ * @template-extends QBMapper<StageLog>
+ */
+class StageLogMapper extends QBMapper {
+
+	public function __construct(IDBConnection $db) {
+		parent::__construct($db, 'msflreport_stage_log', StageLog::class);
+	}
+
+	/**
+	 * 记一次阶段推进。
+	 *
+	 * 和 AuditMapper 一样，写不进去也不能挡住业务推进本身。
+	 */
+	public function log(
+		int $projectId,
+		string $fromStage,
+		string $toStage,
+		string $note = '',
+		string $actorId = '',
+		string $actorName = '',
+	): void {
+		try {
+			$row = new StageLog();
+			$row->setProjectId($projectId);
+			$row->setFromStage($fromStage);
+			$row->setToStage($toStage);
+			$row->setNote($note);
+			$row->setActorId($actorId);
+			$row->setActorName($actorName);
+			$row->setCreatedAt(time());
+			$this->insert($row);
+		} catch (\Throwable $e) {
+			// 留痕写不进去也不能挡住业务
+		}
+	}
+
+	/**
+	 * 某个项目的阶段时间线（新的在前）。
+	 *
+	 * @return StageLog[]
+	 */
+	public function findByProject(int $projectId, int $limit = 50): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('project_id', $qb->createNamedParameter($projectId, IQueryBuilder::PARAM_INT)))
+			->orderBy('created_at', 'DESC')
+			->addOrderBy('id', 'DESC')
+			->setMaxResults($limit);
+		return $this->findEntities($qb);
+	}
+}

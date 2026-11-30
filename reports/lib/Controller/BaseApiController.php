@@ -6,6 +6,7 @@ namespace OCA\MsflReport\Controller;
 
 use OCA\MsflReport\Db\Audit;
 use OCA\MsflReport\Db\AuditMapper;
+use OCA\MsflReport\Db\StageLogMapper;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Db\TaskMapper;
 use OCA\MsflReport\Service\Policy;
@@ -41,6 +42,7 @@ abstract class BaseApiController extends Controller {
 		protected ProjectMapper $projectMapper,
 		protected TaskMapper $taskMapper,
 		protected AuditMapper $auditMapper,
+		protected StageLogMapper $stageLogMapper,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -137,6 +139,21 @@ abstract class BaseApiController extends Controller {
 			$user?->getUID() ?? '',
 			$user?->getDisplayName() ?? '',
 			$detail
+		);
+	}
+
+	/**
+	 * 记一笔阶段推进留痕：谁在什么时候把项目从哪个阶段推到了哪个阶段，为什么。
+	 */
+	protected function stageLog(int $projectId, string $fromStage, string $toStage, string $note = ''): void {
+		$user = $this->userSession->getUser();
+		$this->stageLogMapper->log(
+			$projectId,
+			$fromStage,
+			$toStage,
+			$note,
+			$user?->getUID() ?? '',
+			$user?->getDisplayName() ?? ''
 		);
 	}
 

@@ -6,6 +6,7 @@ namespace OCA\MsflReport\Controller;
 
 use OCA\MsflReport\Db\Audit;
 use OCA\MsflReport\Db\AuditMapper;
+use OCA\MsflReport\Db\StageLogMapper;
 use OCA\MsflReport\Db\Project;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Db\Report;
@@ -44,6 +45,7 @@ class TaskApiController extends BaseApiController {
 		ProjectMapper $projectMapper,
 		TaskMapper $taskMapper,
 		AuditMapper $auditMapper,
+		StageLogMapper $stageLogMapper,
 
 	) {
 		parent::__construct(
@@ -54,7 +56,8 @@ class TaskApiController extends BaseApiController {
 			$userManager,
 			$projectMapper,
 			$taskMapper,
-			$auditMapper
+			$auditMapper,
+			$stageLogMapper
 		);
 	}
 

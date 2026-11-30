@@ -6,6 +6,7 @@ namespace OCA\MsflReport\Controller;
 
 use OCA\MsflReport\Db\Audit;
 use OCA\MsflReport\Db\AuditMapper;
+use OCA\MsflReport\Db\StageLogMapper;
 use OCA\MsflReport\Db\Project;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Db\Report;
@@ -35,6 +36,21 @@ use OCP\IUserSession;
  */
 class ProjectApiController extends BaseApiController {
 
+	/**
+	 * 阶段顺序：索引越大越靠后。
+	 *
+	 * 前端也有一份同样的顺序（app.js 的 STAGES），改的时候两边要一起改。
+	 */
+	public const STAGE_ORDER = ['reserve', 'initiate', 'dd', 'risk', 'approve', 'sign', 'fund', 'post'];
+
+	/**
+	 * 阶段在顺序里的位置；认不出来按 0（储备）算。
+	 */
+	public static function stageIndex(string $stage): int {
+		$i = array_search($stage, self::STAGE_ORDER, true);
+		return $i === false ? 0 : (int)$i;
+	}
+
 	public function __construct(
 		string $appName,
 		IRequest $request,
@@ -44,6 +60,7 @@ class ProjectApiController extends BaseApiController {
 		ProjectMapper $projectMapper,
 		TaskMapper $taskMapper,
 		AuditMapper $auditMapper,
+		StageLogMapper $stageLogMapper,
 		private ReportMapper $reportMapper,
 
 	) {
@@ -55,7 +72,8 @@ class ProjectApiController extends BaseApiController {
 			$userManager,
 			$projectMapper,
 			$taskMapper,
-			$auditMapper
+			$auditMapper,
+			$stageLogMapper
 		);
 	}
 
@@ -94,8 +112,7 @@ class ProjectApiController extends BaseApiController {
 		if (!in_array($bizType, $allowedBiz, true)) {
 			$bizType = 'direct';
 		}
-		$allowedStage = ['reserve', 'initiate', 'dd', 'risk', 'approve', 'sign', 'fund', 'post'];
-		if (!in_array($stage, $allowedStage, true)) {
+		if (!in_array($stage, self::STAGE_ORDER, true)) {
 			$stage = 'reserve';
 		}
 		$deptId = trim($deptId);
@@ -261,7 +278,6 @@ class ProjectApiController extends BaseApiController {
 		}
 
 		$allowedBiz = ['direct', 'saleback', 'operating', 'sublease'];
-		$allowedStage = ['reserve', 'initiate', 'dd', 'risk', 'approve', 'sign', 'fund', 'post'];
 		$allowedStatus = ['planning', 'active', 'paused', 'done'];
 		$now = time();
 		$results = [];
@@ -309,7 +325,7 @@ class ProjectApiController extends BaseApiController {
 				$bizType = 'direct';
 			}
 			$stage = (string)($row['stage'] ?? 'reserve');
-			if (!in_array($stage, $allowedStage, true)) {
+			if (!in_array($stage, self::STAGE_ORDER, true)) {
 				$stage = 'reserve';
 			}
 			$status = (string)($row['status'] ?? 'active');
@@ -473,12 +489,11 @@ class ProjectApiController extends BaseApiController {
 	}
 
 	#[NoAdminRequired]
-	public function moveStage(int $id, string $stage = 'reserve'): JSONResponse {
+	public function moveStage(int $id, string $stage = 'reserve', string $note = ''): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}
-		$allowed = ['reserve', 'initiate', 'dd', 'risk', 'approve', 'sign', 'fund', 'post'];
-		if (!in_array($stage, $allowed, true)) {
+		if (!in_array($stage, self::STAGE_ORDER, true)) {
 			return new JSONResponse(['error' => 'bad-stage'], Http::STATUS_BAD_REQUEST);
 		}
 		$project = $this->projectMapper->findById($id);
@@ -489,9 +504,18 @@ class ProjectApiController extends BaseApiController {
 			return $this->denied();
 		}
 		$from = (string)$project->getStage();
+		if ($from === $stage) {
+			return new JSONResponse(['error' => 'same-stage', 'message' => '项目已经在这个阶段了。'], Http::STATUS_BAD_REQUEST);
+		}
+		$note = trim($note);
+		// 往回退必须写明原因：台账上回退比前进更需要解释
+		if (self::stageIndex($stage) < self::stageIndex($from) && $note === '') {
+			return new JSONResponse(['error' => 'note-required', 'message' => '回退阶段要写明原因。'], Http::STATUS_BAD_REQUEST);
+		}
 		$project->setStage($stage);
 		$project->setUpdatedAt(time());
 		$saved = $this->projectMapper->update($project);
+		$this->stageLog($id, $from, $stage, $note);
 		$this->audit(Audit::ENTITY_PROJECT, $id, Audit::ACTION_STAGE, $from . ' → ' . $stage);
 		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
 	}
@@ -534,6 +558,7 @@ class ProjectApiController extends BaseApiController {
 			'canDelete' => Policy::canDeleteProject($me, $base),
 			'canManage' => ReportLock::canManage($me),
 			'audit' => $this->auditRows(Audit::ENTITY_PROJECT, $id),
+			'timeline' => $this->timelineRows($id),
 			'me' => $me,
 		]);
 	}
@@ -552,6 +577,19 @@ class ProjectApiController extends BaseApiController {
 		$out = [];
 		foreach ($this->auditMapper->findByEntity($entity, $entityId, 50) as $a) {
 			$out[] = $a->toApi();
+		}
+		return $out;
+	}
+
+	/**
+	 * 阶段时间线：谁在什么时候把项目推到了哪一步，为什么。
+	 *
+	 * @return array<int, array>
+	 */
+	protected function timelineRows(int $projectId): array {
+		$out = [];
+		foreach ($this->stageLogMapper->findByProject($projectId, 50) as $l) {
+			$out[] = $l->toApi();
 		}
 		return $out;
 	}

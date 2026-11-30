@@ -4,7 +4,7 @@
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROLE="${1:-gm}"
-PAGES="dashboard reports projects team settings"
+PAGES="dashboard reports projects project team settings"
 WIDTHS="320 360 375 390 414 420 480 500 520 540 600 620 640 700 760 780 800 820 860 900 960 1023 1024 1100 1280 1440"
 
 CHROME="${CHROME:-/usr/bin/chromium}"

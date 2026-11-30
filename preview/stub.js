@@ -334,6 +334,11 @@
 				{id: 1, entity: 'project', entityId: p.id, action: 'stage', actorId: 'chenfei', actorName: '陈飞', detail: 'reserve → dd', createdAt: 1796020000},
 				{id: 2, entity: 'project', entityId: p.id, action: 'create', actorId: 'liujun', actorName: '刘军', detail: p.name, createdAt: 1796019000}
 			],
+			timeline: [
+				{id: 3, projectId: p.id, fromStage: 'dd', toStage: 'risk', note: '近三年审计报告已收到，资产负债率符合要求。', actorId: 'chenfei', actorName: '陈飞', createdAt: 1796021000},
+				{id: 2, projectId: p.id, fromStage: 'initiate', toStage: 'dd', note: '客户同意进入尽调。', actorId: 'liujun', actorName: '刘军', createdAt: 1796020500},
+				{id: 1, projectId: p.id, fromStage: 'reserve', toStage: 'initiate', note: '', actorId: 'liujun', actorName: '刘军', createdAt: 1796020000}
+			],
 			me: meFor('chenfei')
 		};
 	}

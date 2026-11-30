@@ -53,7 +53,7 @@
 		</div>
 	</header>
 	<nav class="mrf-tabs">
-		<a href="?page=dashboard" class="mrf-tab is-active">概览</a>
+		<a href="?page=dashboard" class="mrf-tab">概览</a>
 		<a href="?page=reports" class="mrf-tab">每周汇报</a>
 		<a href="?page=projects" class="mrf-tab">项目</a>
 		<a href="?page=team" class="mrf-tab">组织</a>
@@ -75,6 +75,7 @@
 	var role = q.get('role') || 'gm';
 	var tab = q.get('tab') || '';
 	var demo = q.get('demo') || '';
+	var pid = q.get('id') || '';
 
 	var R = window.PREVIEW.ROLES;
 	var picked = R.filter(function (r) { return r.id === role; })[0] || R[1];
@@ -87,6 +88,16 @@
 
 	var root = document.getElementById('mrf');
 	root.dataset.page = page;
+	// tab 高亮跟随当前页（原来写死在「概览」上）
+	document.querySelectorAll('.mrf-tab').forEach(function (a) {
+		var href = a.getAttribute('href') || '';
+		var key = href.replace(/^\?page=/, '');
+		var on = key === page || (page === 'project' && key === 'projects');
+		a.classList.toggle('is-active', on);
+	});
+	if (page === 'project') {
+		root.dataset.projectId = pid || '1';
+	}
 	root.dataset.role = JSON.stringify(Object.assign({}, picked, {
 		uid: role === 'am' ? 'liujun' : 'chenfei',
 		displayName: '预览用户',
