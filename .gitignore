@@ -9,3 +9,6 @@ reports.bak*/
 Thumbs.db
 *.swp
 node_modules/
+
+# preview 截图产物
+preview/shots/

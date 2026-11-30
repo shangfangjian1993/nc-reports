@@ -122,6 +122,34 @@
 		return { 1: '一级本部', 2: '二级省部', 3: '三级部门' }[level] || '其他';
 	}
 
+	/* ---------- 涨红跌绿 ---------- */
+
+	/**
+	 * 环比数字：涨红跌绿（中国习惯），0 视为持平。
+	 * @param {number} cur 本期
+	 * @param {number} prev 上期
+	 * @param {string} unit 单位
+	 */
+	function delta(cur, prev, unit) {
+		cur = Number(cur || 0);
+		prev = Number(prev || 0);
+		var diff = cur - prev;
+		var cls = 'flat';
+		if (diff > 0) {
+			cls = 'up';
+		} else if (diff < 0) {
+			cls = 'down';
+		}
+		var pct = prev === 0 ? null : Math.round(diff * 100 / Math.abs(prev));
+		var text = pct === null
+			? (diff === 0 ? '持平' : (diff > 0 ? '+' : '') + num(diff))
+			: (diff > 0 ? '+' : '') + pct + '%';
+		var label = diff === 0 ? '与上周持平'
+			: (diff > 0 ? '较上周增加 ' : '较上周减少 ') + num(Math.abs(diff)) + (unit || '');
+		return '<span class="mrf-delta ' + cls + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">'
+			+ esc(text) + '</span>';
+	}
+
 	/* ---------- 工具 ---------- */
 
 	function esc(value) {
@@ -260,8 +288,8 @@
 	}
 
 	function stagePill(key) {
-		var idx = STAGE_INDEX[key] || 0;
-		var cls = idx >= 7 ? 'ok' : (idx >= 5 ? 'info' : (idx === 0 ? 'mute' : 'info'));
+		// 储备=灰 · 立项/尽调=蓝 · 风审/审批=橙 · 签约/起租=绿 · 租后=青
+		var cls = 'stage-' + (STAGE_INDEX[key] !== undefined ? key : 'reserve');
 		return '<span class="mrf-pill ' + cls + '">' + stageLabel(key) + '</span>';
 	}
 
@@ -320,7 +348,9 @@
 			}
 			html += '<div class="mrf-kpis">';
 			html += '<div class="mrf-kpi"><b>' + num(stats.invest) + '<small> 万</small></b>'
-				+ '<span>' + (mine ? '我本周投放' : '本周' + scopeWord() + '投放') + '</span><em>起租 ' + num(stats.lease) + ' 笔</em></div>';
+				+ '<span>' + (mine ? '我本周投放' : '本周' + scopeWord() + '投放')
+				+ (stats.prev ? delta(stats.invest, stats.prev.invest, ' 万元') : '')
+				+ '</span><em>起租 ' + num(stats.lease) + ' 笔</em></div>';
 			html += '<div class="mrf-kpi"><b>' + num(port.pipelineCount) + '<small> 个</small></b>'
 				+ '<span>' + (mine ? '我在推进的项目' : '推进中的项目') + '</span><em>' + num(port.pipelineAmount) + ' 万元</em></div>';
 			html += '<div class="mrf-kpi"><b>' + num(port.activeAmount) + '<small> 万</small></b>'

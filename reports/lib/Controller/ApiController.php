@@ -250,6 +250,19 @@ class ApiController extends Controller {
 		}
 
 		$stats = $this->taskMapper->statsGrouped();
+
+		// 上周同期：用于概览上的环比（涨红跌绿）
+		$prevWeek = Week::previous($week);
+		$prevReports = array_values(array_filter(
+			$this->reportMapper->findByWeek($prevWeek),
+			function (Report $r) use ($me, $memberByUid): bool {
+				if ($me['scope'] === 'root' || $r->getUserId() === $me['uid']) {
+					return true;
+				}
+				$m = $memberByUid[$r->getUserId()] ?? null;
+				return $m !== null && $this->canSeeMember($me, $m);
+			}
+		));
 		$projects = [];
 		foreach ($this->projectMapper->findAllOrdered() as $p) {
 			$payload = $this->projectPayload($p, $stats);
@@ -290,7 +303,10 @@ class ApiController extends Controller {
 			'myReport' => $report?->toApi(),
 			'myLock' => ReportLock::describe($report, $me),
 			'team' => $team,
-			'weekStats' => $this->weekStatsOf($weekReports),
+			'weekStats' => $this->weekStatsOf($weekReports) + [
+				'prev' => $this->weekStatsOf($prevReports),
+				'prevWeek' => $prevWeek,
+			],
 			'portfolio' => $this->portfolio($projects),
 			'depts' => $this->deptBoard($projects, $members, $weekReports),
 			'myTasks' => $myTasks,

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>周报与项目 · 预览</title>
+<link rel="stylesheet" href="../reports/css/style.css">
+<style>
+	/* 预览壳只提供最小环境：Nextcloud 的 #content 是 overflow:clip，
+	   应用自己套了 .mrf-scroll 滚动容器，这里给一个可视高度。 */
+	html, body {
+		margin: 0;
+		padding: 0;
+		background: #f5f5f5;
+	}
+	body {
+		font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+	}
+	#content {
+		height: 100vh;
+	}
+	.mrf-scroll {
+		padding: 16px;
+	}
+	/* 预览时让 .mrf 精确等于视口宽度，和真实 Nextcloud 里 #content 的
+	   padding 差异会被抵消掉，这样断点测试的临界值才准。 */
+	@media (max-width: 640px) {
+		.mrf-scroll {
+			padding: 0;
+		}
+	}
+	@media (prefers-color-scheme: dark) {
+		body { background: #1b1b1b; }
+	}
+</style>
+</head>
+<body>
+<div id="content">
+<div id="mrf-scroll" class="mrf-scroll">
+<div id="mrf" class="mrf"
+	data-page="dashboard" data-project-id="" data-manager="1" data-uid="chenfei"
+	data-week="2026-W49"
+	data-org="" data-role="" data-roles="" data-group-plan=""
+	data-my-dept="hb3" data-my-dept2="hb" data-my-dept-label="湖北业务部 · 湖北三部"
+	data-can-configure="1">
+	<header class="mrf-head">
+		<div>
+			<h1 class="mrf-title">周报与项目</h1>
+			<p class="mrf-sub">第 49 周 · 11/23 - 11/29 · 湖北业务部 · 湖北三部</p>
+		</div>
+		<div class="mrf-head-actions">
+			<span class="mrf-rolebadge" title="预览"><b>总经理</b><em>全辖</em></span>
+		</div>
+	</header>
+	<nav class="mrf-tabs">
+		<a href="?page=dashboard" class="mrf-tab is-active">概览</a>
+		<a href="?page=reports" class="mrf-tab">每周汇报</a>
+		<a href="?page=projects" class="mrf-tab">项目</a>
+		<a href="?page=team" class="mrf-tab">组织</a>
+		<a href="?page=settings" class="mrf-tab">设置</a>
+	</nav>
+	<main id="mrf-view" class="mrf-view">
+		<div class="mrf-loading">正在加载…</div>
+	</main>
+</div>
+</div>
+</div>
+
+<script src="stub.js"></script>
+<script>
+(function () {
+	'use strict';
+	var q = new URLSearchParams(location.search);
+	var page = q.get('page') || 'dashboard';
+	var role = q.get('role') || 'gm';
+	var tab = q.get('tab') || '';
+	var demo = q.get('demo') || '';
+
+	var R = window.PREVIEW.ROLES;
+	var picked = R.filter(function (r) { return r.id === role; })[0] || R[1];
+	if (role === 'am') {
+		picked = R.filter(function (r) { return r.id === 'am'; })[0];
+	}
+	if (role === 'credit') {
+		picked = R.filter(function (r) { return r.id === 'gm'; })[0];
+	}
+
+	var root = document.getElementById('mrf');
+	root.dataset.page = page;
+	root.dataset.role = JSON.stringify(Object.assign({}, picked, {
+		uid: role === 'am' ? 'liujun' : 'chenfei',
+		displayName: '预览用户',
+		dept3: role === 'am' ? 'hb3' : '',
+		dept2: role === 'am' ? 'hb' : '',
+		deptLabel: role === 'am' ? '湖北三部' : '华中业务部',
+		scopeLabel: picked.scope === 'root' ? '全辖' : (picked.scope === 'self' ? '本人' : '本部门'),
+		hint: '预览桩数据'
+	}));
+	root.dataset.org = JSON.stringify(window.PREVIEW.ORG);
+	root.dataset.roles = JSON.stringify(window.PREVIEW.ROLES);
+	root.dataset.groupPlan = JSON.stringify(window.PREVIEW.GROUP_PLAN);
+	root.dataset.myDept = role === 'am' ? 'hb3' : '';
+	root.dataset.myDept2 = role === 'am' ? 'hb' : '';
+	root.dataset.myDeptLabel = role === 'am' ? '湖北业务部 · 湖北三部' : '';
+	root.dataset.canConfigure = (role === 'gm' || role === 'sysadmin') ? '1' : '0';
+	root.dataset.manager = picked.can.team ? '1' : '0';
+
+	window.OC = {
+		requestToken: 'preview',
+		generateUrl: function (p) { return p; }
+	};
+	var realFetch = window.fetch;
+	window.fetch = function (url, opts) {
+		var path = String(url).replace(/^.*\/apps\/reports/, '');
+		return Promise.resolve({
+			ok: true,
+			status: 200,
+			text: function () {
+				return Promise.resolve(JSON.stringify(window.PREVIEW.handle(path, role)));
+			}
+		});
+	};
+	window.__preview = {role: role, page: page, tab: tab, demo: demo};
+})();
+</script>
+<script src="../reports/js/app.js"></script>
+<script src="probe.js"></script>
+</body>
+</html>

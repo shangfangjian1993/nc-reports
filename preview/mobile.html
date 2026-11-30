@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>周报与项目 · 移动端预览</title>
+<style>
+	html, body {
+		margin: 0;
+		padding: 0;
+		background: #2b2b2b;
+	}
+	.phone {
+		margin: 0 auto;
+		background: #fff;
+		box-shadow: 0 0 0 8px #1a1a1a, 0 18px 40px rgba(0, 0, 0, .5);
+		border-radius: 18px;
+		overflow: hidden;
+	}
+	.phone iframe {
+		display: block;
+		border: 0;
+		width: 100%;
+	}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+	<iframe id="f" src="about:blank"></iframe>
+</div>
+<script>
+(function () {
+	'use strict';
+	var q = new URLSearchParams(location.search);
+	var w = parseInt(q.get('w') || '390', 10);
+	var h = parseInt(q.get('h') || '820', 10);
+	var page = q.get('page') || 'dashboard';
+	var role = q.get('role') || 'gm';
+	var tab = q.get('tab') || '';
+	var demo = q.get('demo') || '';
+	var probe = q.get('probe') || '';
+	var y = parseInt(q.get('y') || '0', 10);
+
+	var f = document.getElementById('f');
+	var phone = document.getElementById('phone');
+	phone.style.width = w + 'px';
+	phone.style.height = h + 'px';
+	f.style.height = h + 'px';
+
+	var inner = 'index.html?page=' + encodeURIComponent(page) + '&role=' + encodeURIComponent(role);
+	if (tab) {
+		inner += '&tab=' + encodeURIComponent(tab);
+	}
+	if (demo) {
+		inner += '&demo=' + encodeURIComponent(demo);
+	}
+	if (probe) {
+		inner += '&probe=1';
+	}
+	f.src = inner;
+
+	// 把 iframe 里的探针结果搬到父页面，
+	// 这样 --dump-dom 抓父页面就能读到窄屏的真实结果。
+	f.addEventListener('load', function () {
+		setTimeout(function () {
+			try {
+				var p = f.contentDocument.getElementById('mrf-probe');
+				if (!p) {
+					return;
+				}
+				var pre = document.createElement('pre');
+				pre.id = 'mrf-probe';
+				pre.style.cssText = 'position:fixed;left:0;bottom:0;z-index:99999;background:rgba(0,0,0,.82);'
+					+ 'color:#0f0;font:12px/1.5 monospace;padding:8px;margin:0;max-width:100%;white-space:pre-wrap';
+				pre.textContent = p.textContent;
+				document.body.appendChild(pre);
+			} catch (e) {
+				/* 跨域时忽略 */
+			}
+			if (y) {
+				try {
+					f.contentWindow.scrollBy(0, y);
+				} catch (e) {
+					/* 忽略 */
+				}
+			}
+		}, 700);
+	});
+})();
+</script>
+</body>
+</html>

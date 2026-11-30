@@ -20,11 +20,39 @@
 .mrf {
 	--mrf-radius: 14px;
 	--mrf-gap: 24px;
-	--mrf-line: var(--color-border, #e6e8eb);
-	--mrf-soft: var(--color-background-hover, #f4f5f7);
-	--mrf-muted: var(--color-text-maxcontrast, #6b7280);
-	--mrf-primary: var(--color-primary-element, #2d73be);
-	--mrf-primary-ink: var(--color-primary-element-text, #fff);
+	--mrf-line: var(--mrf-border);
+	--mrf-soft: var(--mrf-hover);
+	--mrf-muted: var(--mrf-fg-muted);
+	/* 语义色：全应用唯一的颜色出口。
+	   浅色 / 深色只在这里切换一次，下面的规则一律引用 token。 */
+	--mrf-bg: var(--mrf-bg);
+	--mrf-ink: var(--color-main-text, #16181d);
+	--mrf-border: var(--mrf-border);
+	--mrf-border-dark: var(--mrf-border-dark);
+	--mrf-hover: var(--mrf-hover);
+	--mrf-fg-muted: var(--mrf-fg-muted);
+	--mrf-primary: var(--mrf-primary);
+	--mrf-primary-ink: var(--mrf-primary-ink);
+
+	--mrf-danger: #b42318;
+	--mrf-danger-solid: var(--color-error, #b42318);
+	--mrf-danger-ink: var(--color-error-text, #fff);
+	--mrf-danger-soft: color-mix(in srgb, var(--mrf-danger) 12%, transparent);
+	--mrf-danger-faint: color-mix(in srgb, var(--mrf-danger) 6%, transparent);
+
+	--mrf-warn: #d99a00;
+	--mrf-warn-text: #b54708;
+	--mrf-warn-ink: var(--color-warning-text, #fff);
+	--mrf-warn-soft: color-mix(in srgb, var(--mrf-warn) 14%, transparent);
+	--mrf-warn-line: color-mix(in srgb, var(--mrf-warn) 22%, transparent);
+
+	--mrf-ok: #2f9e44;
+	--mrf-ok-text: #067647;
+	--mrf-ok-ink: var(--color-success-text, #fff);
+	--mrf-ok-soft: color-mix(in srgb, var(--mrf-ok) 13%, transparent);
+
+	--mrf-toast-bg: #22242a;
+	--mrf-toast-ink: #fff;
 
 	display: flex;
 	flex-direction: column;
@@ -95,7 +123,7 @@
 }
 
 .mrf-tab.is-active {
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	color: var(--color-main-text);
 	font-weight: 600;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
@@ -133,7 +161,7 @@
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 860px) {
 	.mrf-cols,
 	.mrf-cols.is-even {
 		grid-template-columns: minmax(0, 1fr);
@@ -143,7 +171,7 @@
 /* ---------- 面板（唯一一层卡片） ---------- */
 
 .mrf-panel {
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	border: 1px solid var(--mrf-line);
 	border-radius: var(--mrf-radius);
 	padding: 6px 20px 12px;
@@ -252,7 +280,7 @@
 }
 
 .mrf-simple-item .when.over {
-	color: #b42318;
+	color: var(--mrf-danger);
 	font-weight: 600;
 }
 
@@ -299,15 +327,15 @@
 	flex-wrap: wrap;
 	padding: 22px 24px;
 	border-radius: var(--mrf-radius);
-	background: var(--color-primary-element-light, rgba(45, 115, 190, .1));
-	background: color-mix(in srgb, var(--mrf-primary) 9%, var(--color-main-background, #fff));
+	background: var(--color-primary-element-light, color-mix(in srgb, var(--mrf-primary) 10%, transparent));
+	background: color-mix(in srgb, var(--mrf-primary) 9%, var(--mrf-bg));
 	border: 1px solid color-mix(in srgb, var(--mrf-primary) 16%, transparent);
 }
 
 .mrf-hero.is-todo {
-	background: rgba(217, 154, 0, .12);
-	background: color-mix(in srgb, #d99a00 12%, var(--color-main-background, #fff));
-	border-color: color-mix(in srgb, #d99a00 22%, transparent);
+	background: var(--mrf-warn-soft);
+	background: color-mix(in srgb, var(--mrf-warn) 12%, var(--mrf-bg));
+	border-color: var(--mrf-warn-line);
 }
 
 .mrf-hero-text {
@@ -350,7 +378,7 @@
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 	border: 1px solid var(--mrf-line);
 	border-radius: var(--mrf-radius);
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	overflow: hidden;
 }
 
@@ -393,7 +421,7 @@
 	margin: 9px 0 0;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
 	.mrf-kpis {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
@@ -429,7 +457,7 @@
 }
 
 .mrf-bar.is-done i {
-	background: #2f9e44;
+	background: var(--mrf-ok);
 }
 
 /* ---------- 状态胶囊 ---------- */
@@ -449,18 +477,18 @@
 }
 
 .mrf-pill.ok {
-	background: rgba(47, 158, 68, .13);
-	color: #1a7f37;
+	background: var(--mrf-ok-soft);
+	color: var(--mrf-ok-text);
 }
 
 .mrf-pill.wait {
-	background: rgba(191, 135, 0, .16);
-	color: #8a6100;
+	background: var(--mrf-warn-soft);
+	color: var(--mrf-warn-text);
 }
 
 .mrf-pill.risk {
-	background: rgba(207, 34, 46, .12);
-	color: #b42318;
+	background: var(--mrf-danger-soft);
+	color: var(--mrf-danger);
 }
 
 .mrf-pill.mute {
@@ -512,12 +540,12 @@
 
 .mrf-btn.danger {
 	background: transparent;
-	color: #b42318;
-	border-color: rgba(180, 35, 24, .35);
+	color: var(--mrf-danger);
+	border-color: color-mix(in srgb, var(--mrf-danger) 35%, transparent);
 }
 
 .mrf-btn.danger:hover {
-	background: rgba(180, 35, 24, .07);
+	background: color-mix(in srgb, var(--mrf-danger) 7%, transparent);
 	filter: none;
 }
 
@@ -559,7 +587,7 @@
 	align-items: center;
 	gap: 16px;
 	padding: 13px 8px;
-	margin: 0 -8px;
+	margin: 0;
 	border-top: 1px solid var(--mrf-line);
 	border-radius: 8px;
 	cursor: pointer;
@@ -598,6 +626,7 @@
 
 .mrf-prow-desc {
 	display: block;
+	min-width: 0;
 	margin-top: 2px;
 	font-size: 12.5px;
 	color: var(--mrf-muted);
@@ -635,7 +664,7 @@
 .mrf-prow-meta em + em::before {
 	content: '·';
 	margin-right: 6px;
-	color: var(--color-border-dark, #c9ccd2);
+	color: var(--mrf-border-dark);
 }
 
 @media (max-width: 860px) {
@@ -665,7 +694,7 @@
 @media (max-width: 520px) {
 	.mrf-prow {
 		padding: 11px 6px;
-		margin: 0 -6px;
+		margin: 0;
 	}
 }
 
@@ -707,7 +736,7 @@
 	align-items: center;
 	gap: 12px;
 	padding: 10px 6px;
-	margin: 0 -6px;
+	margin: 0;
 	border-radius: 8px;
 	transition: background .12s ease;
 }
@@ -729,7 +758,7 @@
 	justify-content: center;
 	padding: 0;
 	border-radius: 50%;
-	border: 1.5px solid var(--color-border-dark, #c9ccd2);
+	border: 1.5px solid var(--mrf-border-dark);
 	background: transparent;
 	color: transparent;
 	font-size: 11px;
@@ -745,7 +774,7 @@
 .mrf-tick.on {
 	background: var(--mrf-primary);
 	border-color: var(--mrf-primary);
-	color: #fff;
+	color: var(--mrf-toast-ink);
 }
 
 .mrf-trow-main {
@@ -778,7 +807,7 @@
 }
 
 .mrf-trow-meta.is-over {
-	color: #b42318;
+	color: var(--mrf-danger);
 	font-weight: 600;
 }
 
@@ -791,11 +820,11 @@
 }
 
 .mrf-dot.p1 {
-	background: #d99a00;
+	background: var(--mrf-warn);
 }
 
 .mrf-dot.p2 {
-	background: #cf2226;
+	background: var(--mrf-danger-solid);
 }
 
 .mrf-x {
@@ -820,8 +849,8 @@
 }
 
 .mrf-x:hover {
-	background: rgba(180, 35, 24, .1);
-	color: #b42318;
+	background: color-mix(in srgb, var(--mrf-danger) 10%, transparent);
+	color: var(--mrf-danger);
 }
 
 /* ---------- 表单 ---------- */
@@ -859,7 +888,7 @@
 	gap: 16px 18px;
 }
 
-@media (max-width: 780px) {
+@media (max-width: 860px) {
 	.mrf-two {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -894,7 +923,7 @@
 	padding: 9px 11px;
 	border: 1px solid var(--mrf-line);
 	border-radius: 9px;
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	color: var(--color-main-text);
 	font-size: 13.5px;
 	font-family: inherit;
@@ -916,7 +945,7 @@
 .mrf-field select:focus {
 	outline: none;
 	border-color: var(--mrf-primary);
-	box-shadow: 0 0 0 3px var(--color-primary-element-light, rgba(45, 115, 190, .16));
+	box-shadow: 0 0 0 3px var(--color-primary-element-light, color-mix(in srgb, var(--mrf-primary) 16%, transparent));
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--mrf-primary) 15%, transparent);
 }
 
@@ -958,14 +987,14 @@
 
 .mrf-mood.is-on[data-mood="顺利"],
 .mrf-mood.is-on[data-mood="正常"] {
-	background: rgba(47, 158, 68, .14);
-	color: #1a7f37;
+	background: var(--mrf-ok-soft);
+	color: var(--mrf-ok-text);
 }
 
 .mrf-mood.is-on[data-mood="有风险"],
 .mrf-mood.is-on[data-mood="受阻"] {
-	background: rgba(207, 34, 46, .12);
-	color: #b42318;
+	background: var(--mrf-danger-soft);
+	color: var(--mrf-danger);
 }
 
 /* 带入提示条 */
@@ -977,7 +1006,7 @@
 	flex-wrap: wrap;
 	padding: 10px 14px;
 	border-radius: 10px;
-	background: rgba(45, 115, 190, .06);
+	background: color-mix(in srgb, var(--mrf-primary) 6%, transparent);
 	background: color-mix(in srgb, var(--mrf-primary) 7%, transparent);
 	border: 1px solid color-mix(in srgb, var(--mrf-primary) 15%, transparent);
 	font-size: 13px;
@@ -1028,7 +1057,7 @@
 	gap: 10px;
 	width: 100%;
 	padding: 9px 8px;
-	margin: 0 -8px;
+	margin: 0;
 	border: none;
 	border-radius: 8px;
 	background: transparent;
@@ -1076,7 +1105,7 @@
 
 .mrf-chip.as-btn {
 	border: 1px solid var(--mrf-line);
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	font-family: inherit;
 	line-height: 1.7;
 	cursor: pointer;
@@ -1218,7 +1247,7 @@
 	padding: 0 10px;
 	border: 1px solid var(--mrf-line);
 	border-radius: 8px;
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	color: var(--color-main-text);
 	font-family: inherit;
 	font-size: 13px;
@@ -1230,7 +1259,7 @@
 	border-color: var(--mrf-primary);
 }
 
-@media (max-width: 820px) {
+@media (max-width: 860px) {
 	.mrf-inline-form {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	}
@@ -1246,15 +1275,15 @@
 	z-index: 10000;
 	padding: 10px 18px;
 	border-radius: 10px;
-	background: #22242a;
-	color: #fff;
+	background: var(--mrf-toast-bg);
+	color: var(--mrf-toast-ink);
 	font-size: 13.5px;
 	box-shadow: 0 8px 26px rgba(0, 0, 0, .22);
 	transition: opacity .2s ease, transform .2s ease;
 }
 
 .mrf-toast.is-error {
-	background: #b42318;
+	background: var(--mrf-danger-solid);
 }
 
 .mrf-toast.is-out {
@@ -1265,38 +1294,6 @@
 /* ---------- 深色主题微调 ---------- */
 
 @media (prefers-color-scheme: dark) {
-	.mrf-pill.ok {
-		background: rgba(47, 158, 68, .22);
-		color: #7ee2a0;
-	}
-
-	.mrf-pill.wait {
-		background: rgba(217, 154, 0, .22);
-		color: #f0c15c;
-	}
-
-	.mrf-pill.risk {
-		background: rgba(207, 34, 46, .24);
-		color: #ff9b9b;
-	}
-
-	.mrf-mood.is-on[data-mood="顺利"],
-	.mrf-mood.is-on[data-mood="正常"] {
-		background: rgba(47, 158, 68, .24);
-		color: #7ee2a0;
-	}
-
-	.mrf-mood.is-on[data-mood="有风险"],
-	.mrf-mood.is-on[data-mood="受阻"] {
-		background: rgba(207, 34, 46, .26);
-		color: #ff9b9b;
-	}
-
-	.mrf-trow-meta.is-over,
-	.mrf-btn.danger {
-		color: #ff9b9b;
-	}
-
 	.mrf-panel,
 	.mrf-kpis,
 	.mrf-hero {
@@ -1306,16 +1303,11 @@
 	.mrf-tab.is-active {
 		box-shadow: 0 1px 3px rgba(0, 0, 0, .5);
 	}
-
-	.mrf-toast {
-		background: #f2f3f5;
-		color: #16181d;
-	}
 }
 
 /* ---------- 窄屏 ---------- */
 
-@media (max-width: 620px) {
+@media (max-width: 520px) {
 	.mrf {
 		padding-bottom: 40px;
 	}
@@ -1362,7 +1354,7 @@
 	padding: 12px 14px;
 	border: 1px solid var(--mrf-line);
 	border-radius: 10px;
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 }
 
 .mrf-metric-label {
@@ -1478,7 +1470,7 @@
 	flex-direction: column;
 	gap: 3px;
 	padding: 12px 16px;
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 }
 
 .mrf-fact span {
@@ -1587,11 +1579,11 @@
 }
 
 .mrf-next.is-over {
-	background: color-mix(in srgb, #d99a00 12%, transparent);
+	background: var(--mrf-warn-soft);
 }
 
 .mrf-next.is-over em {
-	color: #b07400;
+	color: var(--mrf-warn-text);
 }
 
 /* 阶段分布 */
@@ -1634,7 +1626,7 @@
 	gap: 16px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 860px) {
 	.mrf-metrics {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
@@ -1648,7 +1640,7 @@
 	}
 }
 
-@media (max-width: 620px) {
+@media (max-width: 520px) {
 	.mrf-stagebar {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 		row-gap: 10px;
@@ -1715,7 +1707,7 @@
 	}
 }
 
-@media (max-width: 620px) {
+@media (max-width: 520px) {
 	.mrf-panel {
 		padding: 4px 14px 10px;
 	}
@@ -1752,7 +1744,7 @@
 	}
 }
 
-@media (max-width: 420px) {
+@media (max-width: 520px) {
 	.mrf-kpi {
 		padding: 14px 13px 13px;
 	}
@@ -1824,7 +1816,7 @@
 	flex-direction: column;
 	gap: 6px;
 	padding: 13px 15px 12px;
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	color: var(--color-main-text);
 	text-decoration: none;
 	transition: background .12s ease;
@@ -1909,14 +1901,10 @@
 }
 
 .mrf-deptcard-foot .is-warn {
-	color: #b54708;
+	color: var(--mrf-warn-text);
 }
 
-@media (prefers-color-scheme: dark) {
-	.mrf-deptcard-foot .is-warn {
-		color: #fdb022;
-	}
-}
+
 
 /* 项目页的部门筛选 */
 .mrf-filter-row {
@@ -1984,22 +1972,14 @@
 }
 
 .mrf-teamdept-head .is-warn {
-	color: #b54708;
+	color: var(--mrf-warn-text);
 }
 
 .mrf-teamdept-head .is-ok {
-	color: #067647;
+	color: var(--mrf-ok-text);
 }
 
-@media (prefers-color-scheme: dark) {
-	.mrf-teamdept-head .is-warn {
-		color: #fdb022;
-	}
 
-	.mrf-teamdept-head .is-ok {
-		color: #75e0a7;
-	}
-}
 
 .mrf-teamdept-ok {
 	margin: 0;
@@ -2080,7 +2060,7 @@
 	white-space: nowrap;
 }
 
-@media (max-width: 380px) {
+@media (max-width: 520px) {
 	.mrf-deptboard {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -2285,15 +2265,10 @@
 
 .mrf-orgleaf-head em.is-warn,
 .mrf-orgrow .is-warn {
-	color: #b54708;
+	color: var(--mrf-warn-text);
 }
 
-@media (prefers-color-scheme: dark) {
-	.mrf-orgleaf-head em.is-warn,
-	.mrf-orgrow .is-warn {
-		color: #fdb022;
-	}
-}
+
 
 /* ---------- 岗位说明 ---------- */
 
@@ -2391,7 +2366,7 @@
 	}
 }
 
-@media (max-width: 620px) {
+@media (max-width: 520px) {
 	.mrf-tabs {
 		display: flex;
 		width: 100%;
@@ -2420,7 +2395,7 @@
 		padding: 10px 11px;
 	}
 
-@media (max-width: 400px) {
+@media (max-width: 520px) {
 	.mrf-rolebadge {
 		padding: 4px 9px;
 	}
@@ -2531,8 +2506,8 @@
 }
 
 .mrf-icon.is-del:hover {
-	background: rgba(217, 45, 32, .1);
-	color: #d92d20;
+	background: color-mix(in srgb, var(--mrf-danger) 10%, transparent);
+	color: var(--mrf-danger);
 }
 
 .mrf-l3list {
@@ -2598,7 +2573,7 @@
 
 .mrf-tags:focus-within {
 	border-color: color-mix(in srgb, var(--mrf-primary) 55%, transparent);
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 }
 
 .mrf-tag {
@@ -2696,22 +2671,14 @@
 }
 
 .mrf-setmsg.is-ok {
-	color: #067647;
+	color: var(--mrf-ok-text);
 }
 
 .mrf-setmsg.is-error {
-	color: #b42318;
+	color: var(--mrf-danger);
 }
 
-@media (prefers-color-scheme: dark) {
-	.mrf-setmsg.is-ok {
-		color: #75e0a7;
-	}
 
-	.mrf-setmsg.is-error {
-		color: #fda29b;
-	}
-}
 
 .mrf-setstats {
 	display: grid;
@@ -2728,7 +2695,7 @@
 	flex-direction: column;
 	gap: 1px;
 	padding: 8px 10px;
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 }
 
 .mrf-setstats b {
@@ -2743,14 +2710,10 @@
 }
 
 .mrf-setstats .is-warn b {
-	color: #b54708;
+	color: var(--mrf-warn-text);
 }
 
-@media (prefers-color-scheme: dark) {
-	.mrf-setstats .is-warn b {
-		color: #fdb022;
-	}
-}
+
 
 .mrf-warnlist {
 	margin: 0;
@@ -2768,14 +2731,10 @@
 	margin: 8px 0 0;
 	font-size: 11.5px;
 	line-height: 1.6;
-	color: #b54708;
+	color: var(--mrf-warn-text);
 }
 
-@media (prefers-color-scheme: dark) {
-	.mrf-warnline {
-		color: #fdb022;
-	}
-}
+
 
 .mrf-setdetails summary {
 	margin-top: 8px;
@@ -2785,8 +2744,8 @@
 }
 
 .mrf-scopetag.is-warn {
-	color: #b54708;
-	background: rgba(181, 71, 8, .1);
+	color: var(--mrf-warn-text);
+	background: color-mix(in srgb, var(--mrf-warn-text) 10%, transparent);
 }
 
 /* ---------- 设置 · 窄屏 ---------- */
@@ -2797,7 +2756,7 @@
 	}
 }
 
-@media (max-width: 620px) {
+@media (max-width: 520px) {
 	.mrf-roleline {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 4px;
@@ -2874,7 +2833,7 @@
 }
 
 .mrf-setnav-btn.is-active {
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	color: var(--color-main-text);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
 }
@@ -2923,7 +2882,7 @@
 	padding: 0 10px;
 	border: 1px solid var(--mrf-line);
 	border-radius: 8px;
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	color: var(--color-main-text);
 	font-size: 13px;
 }
@@ -2974,7 +2933,7 @@
 }
 
 .mrf-mtable-wrap {
-	margin: 0 -4px;
+	margin: 0;
 	overflow-x: auto;
 }
 
@@ -3048,8 +3007,8 @@
 }
 
 .mrf-minitag.is-warn {
-	color: #b54708;
-	background: rgba(181, 71, 8, .1);
+	color: var(--mrf-warn-text);
+	background: color-mix(in srgb, var(--mrf-warn-text) 10%, transparent);
 }
 
 .mrf-mrole {
@@ -3086,7 +3045,7 @@
 	padding: 0 6px;
 	border: 1px solid var(--mrf-line);
 	border-radius: 7px;
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	color: var(--color-main-text);
 	font-size: 12.5px;
 }
@@ -3110,7 +3069,7 @@
 	padding: 10px 12px;
 	border: 1px solid var(--mrf-line);
 	border-radius: 10px;
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	box-shadow: 0 8px 20px rgba(0, 0, 0, .1);
 }
 
@@ -3141,16 +3100,11 @@
 	margin-left: auto;
 }
 
-@media (prefers-color-scheme: dark) {
-	.mrf-minitag.is-warn {
-		color: #fdb022;
-		background: rgba(253, 176, 34, .14);
-	}
-}
+
 
 /* ---------- 窄屏：表格变卡片 ---------- */
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
 	.mrf-setstats.is-mem > div {
 		padding: 7px 6px;
 	}
@@ -3260,7 +3214,7 @@
 	}
 }
 
-@media (max-width: 420px) {
+@media (max-width: 520px) {
 	.mrf-setnav-btn {
 		font-size: 12.5px;
 		padding: 0 8px;
@@ -3360,7 +3314,7 @@
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-@media (max-width: 780px) {
+@media (max-width: 860px) {
 	.mrf-metrics.is-3 {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
@@ -3375,7 +3329,7 @@
 	}
 }
 
-@media (max-width: 420px) {
+@media (max-width: 520px) {
 	.mrf-blk-head h3 {
 		font-size: 14px;
 	}
@@ -3386,7 +3340,7 @@
 }
 
 /* 三指标在窄屏排成 2+1 时，最后一张独占一行，避免半宽留白 */
-@media (max-width: 780px) {
+@media (max-width: 860px) {
 	.mrf-metrics.is-3 > .mrf-metric:last-child:nth-child(odd) {
 		grid-column: 1 / -1;
 	}
@@ -3397,7 +3351,7 @@
 	flex-wrap: wrap;
 }
 
-@media (max-width: 780px) {
+@media (max-width: 860px) {
 	.mrf-metrics.is-2 > .mrf-metric:only-child {
 		grid-column: 1 / -1;
 	}
@@ -3455,7 +3409,7 @@
 	padding: 6px 9px;
 	border: 1px solid var(--mrf-line);
 	border-radius: 8px;
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	color: var(--color-main-text);
 	font-family: inherit;
 	font-size: 13px;
@@ -3488,8 +3442,8 @@
 }
 
 .mrf-row-del:hover {
-	background: rgba(180, 35, 24, .1);
-	color: #b42318;
+	background: color-mix(in srgb, var(--mrf-danger) 10%, transparent);
+	color: var(--mrf-danger);
 }
 
 .mrf-rowfoot {
@@ -3527,7 +3481,7 @@
 	background: color-mix(in srgb, var(--mrf-primary) 6%, transparent);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 520px) {
 	.mrf-row {
 		grid-template-columns: minmax(0, 1fr) 28px;
 		gap: 6px;
@@ -3578,7 +3532,7 @@
 }
 
 /* 窄屏下每条记录之间加一道虚线，避免三格堆叠后连成一片 */
-@media (max-width: 640px) {
+@media (max-width: 520px) {
 	.mrf-rows-body .mrf-row + .mrf-row {
 		margin-top: 4px;
 		padding-top: 10px;
@@ -3829,7 +3783,7 @@
 
 .mrf-tab.is-active,
 .mrf-setnav-btn.is-active {
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	color: var(--color-main-text);
 	font-weight: 600;
 	box-shadow: 0 1px 3px rgba(20, 24, 32, .12);
@@ -3923,7 +3877,7 @@
 }
 
 .mrf-metric:focus-within {
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 	border-color: var(--mrf-primary);
 	box-shadow: 0 0 0 3px var(--mrf-ring);
 }
@@ -3949,7 +3903,7 @@
 	padding: 8px;
 	border: 1px solid var(--mrf-line);
 	border-radius: var(--mrf-r-3);
-	background: color-mix(in srgb, var(--color-main-background, #fff) 86%, transparent);
+	background: color-mix(in srgb, var(--mrf-bg) 86%, transparent);
 	backdrop-filter: blur(10px);
 	box-shadow: var(--mrf-shadow-1);
 }
@@ -3971,11 +3925,11 @@
 }
 
 .mrf-setmsg.is-ok {
-	color: #1a7f37;
+	color: var(--mrf-ok-text);
 }
 
 .mrf-setmsg.is-err {
-	color: #b42318;
+	color: var(--mrf-danger);
 }
 
 /* ---------- 7. 动效：进入 / 数字 / 进度 / 新增行 ---------- */
@@ -4115,7 +4069,7 @@
 
 /* ---------- 8. 窄屏：工具条收成两行，标签仍完整 ---------- */
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
 	.mrf-sethead {
 		align-items: stretch;
 		flex-direction: column;
@@ -4182,7 +4136,7 @@
 }
 
 /* 窄屏数字略收，避免 26px 在 390px 上换行 */
-@media (max-width: 420px) {
+@media (max-width: 520px) {
 	.mrf-kpi b {
 		font-size: 22px;
 	}
@@ -4246,7 +4200,7 @@
 .mrf-l2-name:focus,
 .mrf-l3-name:focus {
 	border-color: var(--mrf-primary) !important;
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 }
 
 .mrf-l2-head .mrf-id,
@@ -4256,7 +4210,7 @@
 }
 
 /* 窄屏才允许工具条折行 */
-@media (max-width: 640px) {
+@media (max-width: 520px) {
 	.mrf-sethead {
 		flex-wrap: wrap;
 	}
@@ -4288,7 +4242,7 @@
 }
 
 /* 窄一点的屏幕上，说明文字让位按钮，不要挤成省略号 */
-@media (max-width: 900px) {
+@media (max-width: 860px) {
 	.mrf-setmsg {
 		display: none;
 	}
@@ -4329,7 +4283,7 @@
 
 /* ---------- 13. 窄屏：标签可横向滑动、部门名让位 ---------- */
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
 	.mrf-tabs {
 		max-width: 100%;
 		overflow-x: auto;
@@ -4493,7 +4447,7 @@
 }
 
 .mrf-imptable tr.is-err {
-	background: color-mix(in srgb, #d92d20 6%, transparent);
+	background: var(--mrf-danger-faint);
 }
 
 /* ---------- 配置向导 ---------- */
@@ -4535,7 +4489,7 @@
 	padding: 9px 10px;
 	border: 1px solid var(--mrf-line);
 	border-radius: 8px;
-	background: var(--color-main-background, #fff);
+	background: var(--mrf-bg);
 }
 
 .mrf-wizard-steps li.is-ok {
@@ -4557,7 +4511,7 @@
 
 .mrf-wizard-steps li.is-ok .mrf-wizard-dot {
 	border-color: currentColor;
-	color: var(--color-success-text, #1a7f37);
+	color: var(--mrf-ok-text);
 }
 
 .mrf-wizard-txt {
@@ -4579,7 +4533,7 @@
 	font-style: normal;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
 	.mrf-wizard-steps {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -4665,9 +4619,9 @@
 	gap: 3px;
 	margin-bottom: 12px;
 	padding: 10px 13px;
-	border: 1px solid color-mix(in srgb, var(--color-warning, #e8a33d) 42%, transparent);
+	border: 1px solid color-mix(in srgb, var(--mrf-warn) 42%, transparent);
 	border-radius: 10px;
-	background: color-mix(in srgb, var(--color-warning, #e8a33d) 8%, transparent);
+	background: color-mix(in srgb, var(--mrf-warn) 8%, transparent);
 	font-size: 12.5px;
 }
 
@@ -4715,13 +4669,13 @@
 }
 
 .mrf-teamrow-state.is-1 {
-	color: #b54708;
-	background: rgba(181, 71, 8, .1);
+	color: var(--mrf-warn-text);
+	background: color-mix(in srgb, var(--mrf-warn-text) 10%, transparent);
 }
 
 .mrf-teamrow-state.is-2 {
-	color: var(--color-primary-element, #00679e);
-	background: color-mix(in srgb, var(--color-primary-element, #00679e) 10%, transparent);
+	color: var(--mrf-primary);
+	background: color-mix(in srgb, var(--mrf-primary) 10%, transparent);
 }
 
 .mrf-teamrow-note {
@@ -4729,12 +4683,188 @@
 	font-size: 11.5px;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 520px) {
 	.mrf-audit-detail {
 		padding-left: 0;
 	}
 
 	.mrf-teamrow-name {
 		flex: 1 1 100%;
+	}
+}
+
+/* 深色主题：只改 token，具体规则不用动 */
+@media (prefers-color-scheme: dark) {
+	.mrf {
+		--mrf-danger: #ff9b9b;
+		--mrf-warn-text: #fdb022;
+		--mrf-ok-text: #7ee2a0;
+		--mrf-danger-soft: color-mix(in srgb, var(--mrf-danger) 24%, transparent);
+		--mrf-danger-faint: color-mix(in srgb, var(--mrf-danger) 14%, transparent);
+		--mrf-warn-soft: color-mix(in srgb, var(--mrf-warn) 22%, transparent);
+		--mrf-ok-soft: color-mix(in srgb, var(--mrf-ok) 22%, transparent);
+		--mrf-toast-bg: #f2f3f5;
+		--mrf-toast-ink: #16181d;
+	}
+}
+
+/* ---------- 盒模型：应用内统一 border-box ---------- */
+
+/* 之前输入框是 width:100% + padding + border，盒子比容器宽 24px，
+   周报表单和行编辑器都会横向溢出。这里统一收口。 */
+.mrf,
+.mrf *,
+.mrf *::before,
+.mrf *::after {
+	box-sizing: border-box;
+}
+
+/* ---------- 阶段色：按业务语义分档 ---------- */
+
+/* 储备=灰 · 立项/尽调=蓝 · 风审/审批=橙 · 签约/起租=绿 · 租后=青 */
+.mrf-pill.stage-sign,
+.mrf-pill.stage-fund {
+	background: var(--mrf-ok-soft);
+	color: var(--mrf-ok-text);
+}
+
+.mrf-pill.stage-post {
+	background: color-mix(in srgb, var(--mrf-primary) 12%, transparent);
+	color: var(--mrf-primary);
+}
+
+.mrf-pill.stage-risk,
+.mrf-pill.stage-approve {
+	background: var(--mrf-warn-soft);
+	color: var(--mrf-warn-text);
+}
+
+.mrf-pill.stage-initiate,
+.mrf-pill.stage-dd {
+	background: color-mix(in srgb, var(--mrf-primary) 10%, transparent);
+	color: var(--mrf-primary);
+}
+
+.mrf-pill.stage-reserve {
+	background: var(--mrf-soft);
+	color: var(--mrf-muted);
+}
+
+/* ---------- 数字等宽：滚动时不抖 ---------- */
+
+.mrf-kpi b,
+.mrf-metric b,
+.mrf-fact b,
+.mrf-sum b,
+.mrf-dist-row b,
+.mrf-setstats b,
+.mrf-metric-input input,
+.mrf-teamrow b {
+	font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 点击区域：移动端拇指够得着 ---------- */
+
+.mrf-icon {
+	min-width: 32px;
+	min-height: 32px;
+	width: auto;
+	height: auto;
+	padding: 4px 7px;
+	font-size: 15px;
+	line-height: 1.2;
+}
+
+.mrf-l2-act .mrf-icon,
+.mrf-l3 .mrf-icon,
+.mrf-rowact .mrf-icon {
+	flex: 0 0 auto;
+}
+
+.mrf-cellwrap .mrf-cell-del {
+	min-width: 32px;
+	min-height: 32px;
+}
+
+/* ---------- 涨红跌绿 ---------- */
+
+.mrf-delta {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 3px;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
+.mrf-delta.up {
+	color: var(--mrf-danger);
+}
+
+.mrf-delta.down {
+	color: var(--mrf-ok-text);
+}
+
+.mrf-delta.flat {
+	color: var(--mrf-muted);
+}
+
+.mrf-delta::before {
+	font-size: 10px;
+	line-height: 1;
+}
+
+.mrf-delta.up::before {
+	content: "▲";
+}
+
+.mrf-delta.down::before {
+	content: "▼";
+}
+
+.mrf-delta.flat::before {
+	content: "—";
+}
+
+/* ---------- 打印：周报要能直接打印 / 存 PDF ---------- */
+
+@media print {
+	.mrf-scroll {
+		overflow: visible !important;
+		height: auto !important;
+		padding: 0 !important;
+	}
+
+	.mrf {
+		max-width: none !important;
+	}
+
+	.mrf-tabs,
+	.mrf-head-actions,
+	.mrf-form-foot,
+	.mrf-sethead,
+	.mrf-importbar,
+	.mrf-bulkbar,
+	.mrf-recycle,
+	.mrf-icon,
+	.mrf-toast {
+		display: none !important;
+	}
+
+	.mrf-panel,
+	.mrf-kpis,
+	.mrf-hero {
+		box-shadow: none !important;
+		break-inside: avoid;
+	}
+
+	.mrf-panel {
+		border: 1px solid #ccc !important;
+	}
+
+	.mrf-form input,
+	.mrf-form select,
+	.mrf-form textarea {
+		border-color: #ccc !important;
 	}
 }
