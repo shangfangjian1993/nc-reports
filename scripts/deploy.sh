@@ -88,7 +88,7 @@ nas "$DOCKER restart nextcloud"
 echo "== 7. 校验 =="
 for f in js/app.js css/style.css appinfo/info.xml; do
   L="$(md5sum "$APPROOT/reports/$f" | cut -d' ' -f1)"
-  R="$(nas "md5sum '$REMOTE/reports/$f" | cut -d' ' -f1)"
+  R="$(nas "md5sum $REMOTE/reports/$f" | cut -d' ' -f1)"
   if [ "$L" = "$R" ]; then
     printf '  \033[32m✓\033[0m %s  %s\n' "$f" "$L"
   else
