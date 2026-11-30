@@ -192,4 +192,22 @@ abstract class BaseApiController extends Controller {
 		usort($out, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
 		return $out;
 	}
+
+	/**
+	 * 团队角色构成（按角色 id 计数）。
+	 *
+	 * @param array<int, array> $members
+	 * @return array<string, int>
+	 */
+	protected function roleCounts(array $members): array {
+		$out = [];
+		foreach ($members as $m) {
+			$id = (string)($m['roleId'] ?? '');
+			if ($id === '') {
+				continue;
+			}
+			$out[$id] = ($out[$id] ?? 0) + 1;
+		}
+		return $out;
+	}
 }

@@ -169,24 +169,6 @@ class ReportApiController extends BaseApiController {
 	}
 
 	/**
-	 * 团队角色构成（按角色 id 计数）。
-	 *
-	 * @param array<int, array> $members
-	 * @return array<string, int>
-	 */
-	protected function roleCounts(array $members): array {
-		$out = [];
-		foreach ($members as $m) {
-			$id = (string)($m['roleId'] ?? '');
-			if ($id === '') {
-				continue;
-			}
-			$out[$id] = ($out[$id] ?? 0) + 1;
-		}
-		return $out;
-	}
-
-	/**
 	 * 当前登录人所属部门。
 	 *
 	 * @return array{dept3: string, dept2: string, label: string}

@@ -140,6 +140,32 @@ PYEOF
 if [ $? -eq 0 ]; then ok "路由映射通过"; else bad "路由映射有错"; fi
 
 echo
+echo "== 2b. 有没有跨控制器调用（该搬进 Base 的没搬）==="
+python3 - "$APP" <<'PYEOF2'
+import re, sys, os, glob
+app = sys.argv[1]
+defined = {}
+for p in glob.glob(os.path.join(app, 'lib', 'Controller', '*ApiController.php')):
+    s = open(p, 'rb').read().decode('utf-8')
+    defined[os.path.basename(p)] = set(re.findall(r'function (\w+)\(', s))
+base_path = os.path.join(app, 'lib', 'Controller', 'BaseApiController.php')
+base_methods = set(re.findall(r'function (\w+)\(', open(base_path, 'rb').read().decode('utf-8')))
+bad = []
+for name, own in defined.items():
+    s = open(os.path.join(app, 'lib', 'Controller', name), 'rb').read().decode('utf-8')
+    for c in sorted(set(re.findall(r'\$this->(\w+)\(', s))):
+        if c in own or c in base_methods:
+            continue
+        bad.append('%s 调用了 %s（它不在本类，也不在 Base）' % (name, c))
+if bad:
+    for b in bad:
+        print('    ' + b)
+    sys.exit(1)
+print('    没有跨控制器调用')
+PYEOF2
+if [ $? -eq 0 ]; then ok "跨控制器检查通过"; else bad "有方法该搬进 Base 却没搬"; fi
+
+echo
 echo "== 3. 每个业务方法都有 #[NoAdminRequired] 吗 =="
 python3 - "$APP" <<'PYEOF'
 import re, sys, os, glob
