@@ -13,27 +13,33 @@ return [
 		['name' => 'page#team', 'url' => '/team', 'verb' => 'GET'],
 		['name' => 'page#settings', 'url' => '/settings', 'verb' => 'GET'],
 
-		// 接口
-		['name' => 'api#dashboard', 'url' => '/api/dashboard', 'verb' => 'GET'],
-		['name' => 'api#saveReport', 'url' => '/api/report', 'verb' => 'POST'],
-		['name' => 'api#myReports', 'url' => '/api/reports', 'verb' => 'GET'],
-		['name' => 'api#teamWeek', 'url' => '/api/team', 'verb' => 'GET'],
-		['name' => 'api#saveProject', 'url' => '/api/project', 'verb' => 'POST'],
-		['name' => 'api#deleteProject', 'url' => '/api/project/{id}', 'verb' => 'DELETE'],
-		['name' => 'api#restoreProject', 'url' => '/api/project/{id}/restore', 'verb' => 'POST'],
-		['name' => 'api#deletedProjects', 'url' => '/api/projects/deleted', 'verb' => 'GET'],
-		['name' => 'api#projectAudit', 'url' => '/api/project/{id}/audit', 'verb' => 'GET'],
-		['name' => 'api#projectMentions', 'url' => '/api/project/{id}/mentions', 'verb' => 'GET'],
-		['name' => 'api#importProjects', 'url' => '/api/project/import', 'verb' => 'POST'],
-		['name' => 'api#moveStage', 'url' => '/api/project/{id}/stage', 'verb' => 'POST'],
-		['name' => 'api#projectDetail', 'url' => '/api/project/{id}', 'verb' => 'GET'],
-		['name' => 'api#orgChart', 'url' => '/api/org', 'verb' => 'GET'],
-		['name' => 'api#returnReport', 'url' => '/api/report/return', 'verb' => 'POST'],
-		['name' => 'api#lockReport', 'url' => '/api/report/lock', 'verb' => 'POST'],
-		['name' => 'api#saveTask', 'url' => '/api/task', 'verb' => 'POST'],
-		['name' => 'api#moveTask', 'url' => '/api/task/{id}/status', 'verb' => 'POST'],
-		['name' => 'api#deleteTask', 'url' => '/api/task/{id}', 'verb' => 'DELETE'],
-		['name' => 'api#members', 'url' => '/api/members', 'verb' => 'GET'],
+		// 周报
+		['name' => 'report_api#dashboard', 'url' => '/api/dashboard', 'verb' => 'GET'],
+		['name' => 'report_api#saveReport', 'url' => '/api/report', 'verb' => 'POST'],
+		['name' => 'report_api#myReports', 'url' => '/api/reports', 'verb' => 'GET'],
+		['name' => 'report_api#teamWeek', 'url' => '/api/team', 'verb' => 'GET'],
+		['name' => 'report_api#returnReport', 'url' => '/api/report/return', 'verb' => 'POST'],
+		['name' => 'report_api#lockReport', 'url' => '/api/report/lock', 'verb' => 'POST'],
+
+		// 项目
+		['name' => 'project_api#saveProject', 'url' => '/api/project', 'verb' => 'POST'],
+		['name' => 'project_api#deleteProject', 'url' => '/api/project/{id}', 'verb' => 'DELETE'],
+		['name' => 'project_api#restoreProject', 'url' => '/api/project/{id}/restore', 'verb' => 'POST'],
+		['name' => 'project_api#deletedProjects', 'url' => '/api/projects/deleted', 'verb' => 'GET'],
+		['name' => 'project_api#projectAudit', 'url' => '/api/project/{id}/audit', 'verb' => 'GET'],
+		['name' => 'project_api#projectMentions', 'url' => '/api/project/{id}/mentions', 'verb' => 'GET'],
+		['name' => 'project_api#importProjects', 'url' => '/api/project/import', 'verb' => 'POST'],
+		['name' => 'project_api#moveStage', 'url' => '/api/project/{id}/stage', 'verb' => 'POST'],
+		['name' => 'project_api#projectDetail', 'url' => '/api/project/{id}', 'verb' => 'GET'],
+
+		// 任务
+		['name' => 'task_api#saveTask', 'url' => '/api/task', 'verb' => 'POST'],
+		['name' => 'task_api#moveTask', 'url' => '/api/task/{id}/status', 'verb' => 'POST'],
+		['name' => 'task_api#deleteTask', 'url' => '/api/task/{id}', 'verb' => 'DELETE'],
+
+		// 组织
+		['name' => 'org_api#orgChart', 'url' => '/api/org', 'verb' => 'GET'],
+		['name' => 'org_api#members', 'url' => '/api/members', 'verb' => 'GET'],
 
 		// 组织与岗位配置
 		['name' => 'settings#get', 'url' => '/api/settings', 'verb' => 'GET'],

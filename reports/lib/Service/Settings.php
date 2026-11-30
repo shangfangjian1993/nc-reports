@@ -259,6 +259,17 @@ class Settings {
 	}
 
 	/**
+	 * 清掉本请求内的配置缓存。
+	 *
+	 * 配置改了但本请求内还想读到新值时调用；
+	 * 单测直接改 appconfig 后也需要它，否则读到的是上一份缓存。
+	 */
+	public static function flush(): void {
+		self::$cache = null;
+		self::$aliasCache = null;
+	}
+
+	/**
 	 * 配置体检：返回 human readable 的问题列表（不含致命错误）。
 	 *
 	 * @return string[]

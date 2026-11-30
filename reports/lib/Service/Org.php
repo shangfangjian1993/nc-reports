@@ -85,6 +85,8 @@ class Org {
 		self::$treeCache = null;
 		self::$leafCache = null;
 		self::$level2Cache = null;
+		// 组织树来自配置，配置缓存也得一起清
+		Settings::flush();
 	}
 
 	public static function isValidLeaf(string $id): bool {

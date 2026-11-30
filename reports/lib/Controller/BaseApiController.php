@@ -1,0 +1,153 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\MsflReport\Controller;
+
+use OCA\MsflReport\Db\Audit;
+use OCA\MsflReport\Db\AuditMapper;
+use OCA\MsflReport\Db\Project;
+use OCA\MsflReport\Db\ProjectMapper;
+use OCA\MsflReport\Db\TaskMapper;
+use OCA\MsflReport\Service\Policy;
+use OCA\MsflReport\Service\Role;
+use OCA\MsflReport\Service\Settings;
+use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\JSONResponse;
+use OCP\IGroupManager;
+use OCP\IUserManager;
+use OCP\IUserSession;
+
+/**
+ * 业务接口的公共部分。
+ *
+ * 拆成几个控制器之后，这些共用的判断只在这里写一份：
+ *   - 身份：me()（角色上下文，单请求缓存）
+ *   - 准入：isStaff()（成员池且不在信审组）
+ *   - 权限：交给 Policy，这里不再散落 scope 判断
+ */
+abstract class BaseApiController extends Controller {
+
+	/** @var array|null 当前登录人的角色上下文，单次请求内缓存 */
+	protected ?array $meCache = null;
+
+	public function __construct(
+		string $appName,
+		\OCP\AppFramework\IRequest $request,
+		protected IUserSession $userSession,
+		protected IGroupManager $groupManager,
+		protected IUserManager $userManager,
+		protected ProjectMapper $projectMapper,
+		protected TaskMapper $taskMapper,
+		protected AuditMapper $auditMapper,
+	) {
+		parent::__construct($appName, $request);
+	}
+
+	protected function uid(): string {
+		return $this->userSession->getUser()?->getUID() ?? '';
+	}
+
+	protected function isAdmin(): bool {
+		$uid = $this->uid();
+		return $uid !== '' && $this->groupManager->isAdmin($uid);
+	}
+
+	/**
+	 * 能不能进入应用：管理员，或成员池成员；信审组成员一律不算。
+	 */
+	protected function isStaff(): bool {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return false;
+		}
+		$groups = $this->groupManager->getUserGroupIds($user);
+		if (Role::isExcluded($groups)) {
+			return false;
+		}
+		if ($this->groupManager->isAdmin($user->getUID())) {
+			return true;
+		}
+		return $this->inAnyGroup($user->getUID(), Settings::staffGroups());
+	}
+
+	/**
+	 * @param string[] $names
+	 */
+	protected function inAnyGroup(string $uid, array $names): bool {
+		$user = $this->userManager->get($uid);
+		if ($user === null) {
+			return false;
+		}
+		$mine = array_map([Settings::class, 'norm'], $this->groupManager->getUserGroupIds($user));
+		foreach ($names as $name) {
+			if (in_array(Settings::norm($name), $mine, true)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * 当前登录人的角色上下文：角色、部门、数据范围、权限位。
+	 */
+	protected function me(): array {
+		if ($this->meCache !== null) {
+			return $this->meCache;
+		}
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			$this->meCache = [
+				'id' => Role::NONE, 'name' => '未登录', 'level' => 0, 'scope' => 'none',
+				'duty' => '', 'dept3' => '', 'dept2' => '', 'scopeLabel' => '无',
+				'label' => '未登录', 'uid' => '', 'displayName' => '', 'deptLabel' => '',
+				'hint' => '未登录',
+				'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => false, 'manage' => false],
+			];
+			return $this->meCache;
+		}
+		$groups = $this->groupManager->getUserGroupIds($user);
+		$role = Role::context($groups, $this->groupManager->isAdmin($user->getUID()));
+		$role['uid'] = $user->getUID();
+		$role['displayName'] = $user->getDisplayName();
+		$role['hint'] = Role::scopeHint($role);
+		$this->meCache = $role;
+		return $this->meCache;
+	}
+
+	protected function denied(): JSONResponse {
+		return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+	}
+
+	protected function nameOf(string $uid): string {
+		$user = $this->userManager->get($uid);
+		return $user?->getDisplayName() ?? $uid;
+	}
+
+	/**
+	 * 记一笔操作留痕。
+	 */
+	protected function audit(string $entity, int $entityId, string $action, string $detail = ''): void {
+		$user = $this->userSession->getUser();
+		$this->auditMapper->log(
+			$entity,
+			$entityId,
+			$action,
+			$user?->getUID() ?? '',
+			$user?->getDisplayName() ?? '',
+			$detail
+		);
+	}
+
+	protected function progress(int $total, int $done): int {
+		return $total === 0 ? 0 : (int)round($done * 100 / $total);
+	}
+
+	/**
+	 * 某个成员是否在可见范围内。
+	 */
+	protected function canSeeMember(array $me, array $m): bool {
+		return Policy::canSeeMember($me, $m);
+	}
+}

@@ -7,6 +7,7 @@ namespace OCA\MsflReport\Controller;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Service\Membership;
 use OCA\MsflReport\Service\Org;
+use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\Settings;
 use OCP\AppFramework\Controller;
@@ -40,7 +41,8 @@ class SettingsController extends Controller {
 			return false;
 		}
 		$groups = $this->groupManager->getUserGroupIds($user);
-		return Role::canConfigure($groups, $this->groupManager->isAdmin($user->getUID()));
+		$me = Role::context($groups, $this->groupManager->isAdmin($user->getUID()));
+		return Policy::canConfigure($me);
 	}
 
 	#[NoAdminRequired]
