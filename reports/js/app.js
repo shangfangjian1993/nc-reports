@@ -274,6 +274,118 @@
 			+ esc(label) + '</button>';
 	}
 
+	/* ---------- 明细行关联项目 ---------- */
+
+	/** 可关联的项目（当前用户可见的那些） */
+	var LINK_PROJECTS = [];
+
+	function projectOptions(current) {
+		var html = '<option value="">不关联</option>';
+		LINK_PROJECTS.forEach(function (p) {
+			var label = p.name || ('项目 ' + p.id);
+			if (p.clientName) {
+				label += ' · ' + p.clientName;
+			}
+			html += '<option value="' + esc(p.id) + '"' + (String(current) === String(p.id) ? ' selected' : '') + '>'
+				+ esc(label) + '</option>';
+		});
+		return html;
+	}
+
+	/* ---------- 项目导入面板 ---------- */
+
+	var PROJ_IMPORT = {rows: [], fileName: ''};
+
+	function projImportUi() {
+		return '<div class="mrf-importbar">'
+			+ '<button type="button" class="mrf-btn ghost sm" id="proj-imp-tpl">下载模板</button>'
+			+ '<label class="mrf-btn ghost sm mrf-filelabel">选择 CSV 文件'
+			+ '<input type="file" id="proj-imp-file" accept=".csv,text/csv" hidden></label>'
+			+ '<span class="mrf-hint">按模板批量导入项目台账，逐行独立成败。</span>'
+			+ '</div><div id="proj-imp-preview"></div>';
+	}
+
+	function bindProjImport() {
+		var tpl = document.getElementById('proj-imp-tpl');
+		if (tpl) {
+			tpl.addEventListener('click', projImportTemplate);
+		}
+		var file = document.getElementById('proj-imp-file');
+		if (file) {
+			file.addEventListener('change', function () {
+				var f = file.files && file.files[0];
+				if (!f) {
+					return;
+				}
+				PROJ_IMPORT.fileName = f.name;
+				var reader = new FileReader();
+				reader.onload = function () {
+					var grid = csvParse(String(reader.result || ''));
+					var out = projImportParse(grid);
+					var box = document.getElementById('proj-imp-preview');
+					if (out.error) {
+						PROJ_IMPORT.rows = [];
+						if (box) {
+							box.innerHTML = '<div class="mrf-impbox"><div class="mrf-impbox-head"><b>'
+								+ esc(f.name) + '</b><span class="mrf-minitag is-warn">' + esc(out.error)
+								+ '</span></div></div>';
+						}
+						toast(out.error, true);
+						return;
+					}
+					PROJ_IMPORT.rows = out.rows;
+					if (box) {
+						box.innerHTML = projImportPreviewHtml();
+						bindProjImportPreview();
+					}
+				};
+				reader.readAsText(f, 'UTF-8');
+			});
+		}
+	}
+
+	function bindProjImportPreview() {
+		var apply = document.getElementById('proj-imp-apply');
+		if (apply) {
+			apply.addEventListener('click', function () {
+				var rows = PROJ_IMPORT.rows.filter(function (r) {
+					return r.status === 'ready';
+				});
+				if (!rows.length) {
+					return;
+				}
+				apply.disabled = true;
+				apply.textContent = '正在导入…';
+				api('/api/project/import', 'POST', {rows: rows}).then(function (res) {
+					var bad = (res.results || []).filter(function (r) {
+						return !r.ok;
+					});
+					PROJ_IMPORT.rows = [];
+					var box = document.getElementById('proj-imp-preview');
+					if (box) {
+						box.innerHTML = '';
+					}
+					toast('导入 ' + (res.done || 0) + ' 个' + (res.failed ? '，失败 ' + res.failed + ' 个' : ''), res.failed > 0);
+					renderProjects();
+				}).catch(function (err) {
+					apply.disabled = false;
+					apply.textContent = '导入';
+					toast('导入失败：' + err.message, true);
+				});
+			});
+		}
+		var close = document.getElementById('proj-imp-close');
+		if (close) {
+			close.addEventListener('click', function () {
+				PROJ_IMPORT.rows = [];
+				var box = document.getElementById('proj-imp-preview');
+				if (box) {
+					box.innerHTML = '';
+				}
+			});
+		}
+	}
+
 	/* ---------- 工具 ---------- */
 
 	function esc(value) {
@@ -790,6 +902,8 @@
 			var report = data.myReport || {};
 			var week = data.week;
 			var done = data.doneThisWeek || [];
+			// 明细行要能选项目
+			LINK_PROJECTS = (data.projects || []).slice(0, 200);
 
 			var html = '<div class="mrf-cols">';
 
@@ -924,13 +1038,18 @@
 	/* 哪些明细能反填上方数字 */
 	var ROW_FILL = { visitText: 1, leaseText: 1, nextLeaseText: 1 };
 
+	/* 第 4 列是「项目」下拉，存项目 id，用来把周报明细和台账对上。
+	   老数据只有 3 列，读出来第 4 格为空，保存时尾部空值会被去掉，不影响兼容。 */
 	var ROW_COLS = {
-		visitText: ['客户', '对接人', '结论 / 下一步'],
-		leaseText: ['客户', '金额（万）', '起租日'],
+		visitText: ['客户', '对接人', '结论 / 下一步', {label: '项目', type: 'project'}],
+		leaseText: ['客户', '金额（万）', '起租日', {label: '项目', type: 'project'}],
 		doneText: ['项目', '进展'],
 		planText: ['事项', '要做的事', '目标时间'],
-		nextLeaseText: ['客户', '预计金额（万）', '预计起租日']
+		nextLeaseText: ['客户', '预计金额（万）', '预计起租日', {label: '项目', type: 'project'}]
 	};
+
+	/** 需要带项目列的明细 */
+	var ROW_LINKED = {visitText: 1, leaseText: 1, nextLeaseText: 1};
 
 	/** 老数据是纯文本（每行一条，可能用 / 分隔），统一转成单元格数组 */
 	function splitRows(text) {
@@ -954,10 +1073,20 @@
 	function rowHtml(cols, cells) {
 		var html = '<div class="mrf-row">';
 		cols.forEach(function (c, i) {
+			var spec = (typeof c === 'string') ? {label: c, type: 'text'} : c;
+			if (spec.type === 'project') {
+				html += '<label class="mrf-cellwrap is-select">'
+					+ '<span class="mrf-cell-tag">' + esc(spec.label) + '</span>'
+					+ '<select class="mrf-cell mrf-cell-select" data-project-ref aria-label="' + esc(spec.label) + '">'
+					+ projectOptions((cells || [])[i] || '')
+					+ '</select>'
+					+ '</label>';
+				return;
+			}
 			html += '<label class="mrf-cellwrap">'
-				+ '<span class="mrf-cell-tag">' + esc(c) + '</span>'
+				+ '<span class="mrf-cell-tag">' + esc(spec.label) + '</span>'
 				+ '<input type="text" class="mrf-cell" value="' + esc((cells || [])[i] || '') + '"'
-				+ ' placeholder="' + esc(c) + '" aria-label="' + esc(c) + '">'
+				+ ' placeholder="' + esc(spec.label) + '" aria-label="' + esc(spec.label) + '">'
 				+ '</label>';
 		});
 		html += '<button type="button" class="mrf-row-del" title="删除这一行" aria-label="删除这一行">×</button>';
@@ -1530,6 +1659,10 @@
 			html += '</div>';
 
 			html += '<div id="mrf-project-form"></div>';
+			if (CAN.create) {
+				html += '<details class="mrf-recycle" id="proj-imp-wrap"><summary>批量导入项目</summary>'
+					+ projImportUi() + '</details>';
+			}
 			html += '<div class="mrf-searchbar">'
 				+ '<input type="search" id="mrf-proj-q" class="mrf-msearch" placeholder="搜项目名、客户、负责人" value="' + esc(state.projQuery) + '">'
 				+ '<div class="mrf-sortbar">'
@@ -1696,6 +1829,15 @@
 
 			paintFilter();
 			paintList();
+
+			var impWrap = document.getElementById('proj-imp-wrap');
+			if (impWrap) {
+				impWrap.addEventListener('toggle', function () {
+					if (impWrap.open) {
+						bindProjImport();
+					}
+				});
+			}
 
 			var qInput = document.getElementById('mrf-proj-q');
 			if (qInput) {
@@ -1908,6 +2050,16 @@
 		api('/api/project/' + id).then(function (data) {
 			var p = data.project;
 			var tasks = data.tasks || [];
+			// 周报里对这个项目的提及（单独拉，失败不影响页面）
+			api('/api/project/' + id + '/mentions').then(function (m) {
+				data.mentions = m.mentions || [];
+				var box = document.getElementById('mrf-mentions');
+				if (box) {
+					box.innerHTML = mentionsHtml(data.mentions);
+				}
+			}).catch(function () {
+				/* 拉不到就当没有 */
+			});
 			var html = '';
 
 			html += '<section class="mrf-panel mrf-panel-form">';
@@ -1950,6 +2102,13 @@
 			}
 
 			html += '<div id="mrf-project-edit-slot"></div>';
+			html += '</section>';
+
+			html += '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>被写进周报<span class="mrf-count">'
+				+ (data.mentions || []).length + '</span></h2></div>';
+			html += '<div class="mrf-panel-body" id="mrf-mentions">'
+				+ mentionsHtml(data.mentions || []) + '</div>';
 			html += '</section>';
 
 			html += '<section class="mrf-panel">';
@@ -2832,6 +2991,194 @@
 			+ (desc ? '<p>' + esc(desc) + '</p>' : '')
 			+ (actionHtml ? '<div class="mrf-empty-act">' + actionHtml + '</div>' : '')
 			+ '</div>';
+	}
+
+	/* ---------- 项目批量导入 ---------- */
+
+	var PROJ_IMPORT_COLS = [
+		{name: '项目名称', key: 'name', required: true},
+		{name: '客户名称', key: 'clientName'},
+		{name: '业务类型', key: 'bizType'},
+		{name: '租赁物', key: 'assetDesc'},
+		{name: '金额(万)', key: 'amount', type: 'num'},
+		{name: '期限(月)', key: 'termMonths', type: 'num'},
+		{name: '利率(%)', key: 'rate', type: 'num'},
+		{name: '阶段', key: 'stage'},
+		{name: '部门', key: 'dept'},
+		{name: '负责人账号', key: 'ownerId'},
+		{name: '计划起租日', key: 'dueDate'},
+		{name: '下一步动作', key: 'nextAction'},
+		{name: '下一步日期', key: 'nextDate'}
+	];
+
+	var PROJ_STAGE_BY_LABEL = {
+		储备: 'reserve', 立项: 'initiate', 尽调: 'dd', 风审: 'risk',
+		审批: 'approve', 签约: 'sign', 起租: 'fund', 租后: 'post'
+	};
+
+	function projImportTemplate() {
+		var lines = ['账号,姓名,二级部门,三级部门,岗位'].slice(0, 0);
+		lines = PROJ_IMPORT_COLS.map(function (c) {
+			return c.name;
+		}).join(',');
+		var sample = [
+			['数控加工中心直租', '华中精密制造', '直租', '五轴数控加工中心 3 台', 5000, 36, 4.85, '尽调', '湖北三部', 'liujun', '2026-12-20', '等待补充审计报告', '2026-12-05'],
+			['医疗器械供应链回租', '康泰医疗', '回租', '医用影像设备', 3200, 24, 5.2, '储备', '湖北三部', 'liukang', '2026-12-28', '', '']
+		];
+		sample.forEach(function (r) {
+			lines += '\n' + r.join(',');
+		});
+		csvDownload('项目导入模板.csv', lines);
+	}
+
+	/**
+	 * 解析项目 CSV → 待导入行。部门填「省 / 部」或只填「部」都能认。
+	 */
+	function projImportParse(grid) {
+		if (!grid.length) {
+			return {error: '文件是空的'};
+		}
+		var head = grid[0].map(function (h) {
+			return String(h || '').replace(/^\uFEFF/, '').trim();
+		});
+		var idx = {};
+		head.forEach(function (h, i) {
+			if (h && idx[h] === undefined) {
+				idx[h] = i;
+			}
+		});
+		var colOf = {};
+		PROJ_IMPORT_COLS.forEach(function (c) {
+			colOf[c.key] = idx[c.name] !== undefined ? idx[c.name] : -1;
+		});
+		if (colOf.name < 0) {
+			return {error: '表头缺少「项目名称」列，请用「下载模板」的格式'};
+		}
+		var cell = function (r, i) {
+			return i < 0 ? '' : String(r[i] || '').trim();
+		};
+		// 部门名 → id（支持「湖北业务部 / 湖北三部」和「湖北三部」）
+		function deptOf(text) {
+			text = String(text || '').trim();
+			if (!text) {
+				return {id: '', error: ''};
+			}
+			var parts = text.split(/[\/／>＞·]/).map(function (s) {
+				return s.trim();
+			}).filter(function (s) {
+				return s !== '';
+			});
+			for (var i = 0; i < parts.length; i++) {
+				var leaf = importFindLeaf(parts[i]);
+				if (leaf) {
+					return {id: leaf.id, error: ''};
+				}
+			}
+			for (var j = 0; j < parts.length; j++) {
+				var d2 = importFindDept2(parts[j]);
+				if (d2) {
+					return {id: d2.id, error: ''};
+				}
+			}
+			return {id: '', error: '部门不存在：' + text};
+		}
+
+		var rows = [];
+		for (var r = 1; r < grid.length; r++) {
+			var raw = grid[r];
+			if (!raw || !raw.some(function (v) {
+				return String(v || '').trim() !== '';
+			})) {
+				continue;
+			}
+			var name = cell(raw, colOf.name);
+			var row = {
+				name: name, clientName: cell(raw, colOf.clientName),
+				bizType: cell(raw, colOf.bizType), assetDesc: cell(raw, colOf.assetDesc),
+				amount: parseFloat(cell(raw, colOf.amount)) || 0,
+				termMonths: parseInt(cell(raw, colOf.termMonths), 10) || 0,
+				rate: parseFloat(cell(raw, colOf.rate)) || 0,
+				stage: cell(raw, colOf.stage), deptId: '', ownerId: cell(raw, colOf.ownerId),
+				dueDate: cell(raw, colOf.dueDate), nextAction: cell(raw, colOf.nextAction),
+				nextDate: cell(raw, colOf.nextDate),
+				status: 'ready', error: ''
+			};
+			if (!name) {
+				row.status = 'error';
+				row.error = '缺项目名称';
+				rows.push(row);
+				continue;
+			}
+			var d = deptOf(cell(raw, colOf.dept));
+			if (d.error) {
+				row.status = 'error';
+				row.error = d.error;
+				rows.push(row);
+				continue;
+			}
+			row.deptId = d.id;
+			if (row.stage) {
+				row.stage = PROJ_STAGE_BY_LABEL[row.stage] || row.stage;
+			}
+			rows.push(row);
+		}
+		return {rows: rows};
+	}
+
+	function projImportPreviewHtml() {
+		if (!PROJ_IMPORT.rows.length) {
+			return '';
+		}
+		var ok = 0;
+		PROJ_IMPORT.rows.forEach(function (r) {
+			if (r.status === 'ready') {
+				ok++;
+			}
+		});
+		var html = '<div class="mrf-impbox">';
+		html += '<div class="mrf-impbox-head">';
+		html += '<b>' + esc(PROJ_IMPORT.fileName || '导入文件') + '</b>';
+		html += '<span>' + PROJ_IMPORT.rows.length + ' 行 · ' + ok + ' 条可导入</span>';
+		if (ok) {
+			html += '<button type="button" class="mrf-btn sm" id="proj-imp-apply">导入 ' + ok + ' 条</button>';
+		}
+		html += '<button type="button" class="mrf-icon" id="proj-imp-close" title="关闭">×</button>';
+		html += '</div>';
+		html += '<div class="mrf-mtable-wrap"><table class="mrf-mtable mrf-imptable"><thead><tr>'
+			+ '<th>项目名称</th><th>客户</th><th>金额</th><th>阶段</th><th>状态</th>'
+			+ '</tr></thead><tbody>';
+		PROJ_IMPORT.rows.forEach(function (r) {
+			html += '<tr class="' + (r.status === 'ready' ? '' : 'is-err') + '">';
+			html += '<td data-label="项目名称">' + esc(r.name || '—') + '</td>';
+			html += '<td data-label="客户">' + esc(r.clientName || '—') + '</td>';
+			html += '<td data-label="金额">' + (r.amount ? num(r.amount) + ' 万' : '—') + '</td>';
+			html += '<td data-label="阶段">' + esc(stageLabel(r.stage || 'reserve')) + '</td>';
+			html += '<td data-label="状态">'
+				+ (r.error
+					? '<span class="mrf-minitag is-warn">' + esc(r.error) + '</span>'
+					: '<span class="mrf-minitag">待导入</span>')
+				+ '</td>';
+			html += '</tr>';
+		});
+		html += '</tbody></table></div></div>';
+		return html;
+	}
+
+	/* ---------- 项目被写进周报 ---------- */
+
+	function mentionsHtml(list) {
+		if (!list || !list.length) {
+			return '<p class="mrf-hint">最近 12 周还没有周报明细提到这个项目。</p>';
+		}
+		var html = '<ul class="mrf-mentions">';
+		list.forEach(function (m) {
+			html += '<li><span class="mrf-mentions-who">' + esc(m.userName) + '</span>'
+				+ '<span class="mrf-mentions-when">' + esc(m.weekLabel) + '</span>'
+				+ '<span class="mrf-minitag">' + esc(m.fieldLabel) + '</span>'
+				+ '<span class="mrf-mentions-text">' + esc(m.text) + '</span>'
+				+ '</li>';
+		});
+		return html + '</ul>';
 	}
 
 	/* ---------- 配置向导 ---------- */

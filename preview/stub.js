@@ -324,6 +324,12 @@
 			],
 			members: MEMBERS,
 			canEdit: true, canDelete: true, canManage: true,
+			mentions: [
+				{weekKey: '2026-W49', weekLabel: '第 49 周 · 11/23 - 11/29', userId: 'liujun', userName: '刘军',
+					field: 'visitText', fieldLabel: '本周拜访', text: '华中精密制造 · 李经理 · 下周三出方案'},
+				{weekKey: '2026-W48', weekLabel: '第 48 周 · 11/16 - 11/22', userId: 'liukang', userName: '刘康',
+					field: 'leaseText', fieldLabel: '本周起租', text: '康泰医疗 · 3200 · 2026-11-22'}
+			],
 			audit: [
 				{id: 1, entity: 'project', entityId: p.id, action: 'stage', actorId: 'chenfei', actorName: '陈飞', detail: 'reserve → dd', createdAt: 1796020000},
 				{id: 2, entity: 'project', entityId: p.id, action: 'create', actorId: 'liujun', actorName: '刘军', detail: p.name, createdAt: 1796019000}
@@ -380,6 +386,9 @@
 			}
 			if (path.indexOf('/api/project/') === 0 && path.indexOf('/audit') < 0) {
 				return projectApi(path.split('/').pop());
+			}
+			if (path.indexOf('/api/project/import') === 0) {
+				return {ok: true, done: 2, failed: 0, results: [{index: 1, ok: true}, {index: 2, ok: true}]};
 			}
 			if (path.indexOf('/api/projects/deleted') === 0) {
 				return {projects: [

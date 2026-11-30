@@ -87,6 +87,30 @@ class ReportMapper extends QBMapper {
 		return $ids;
 	}
 
+	/**
+	 * 最近若干周、指定用户的周报。
+	 *
+	 * week_key 是 '2026-W48' 形式，字典序即时间序，可以直接比大小。
+	 *
+	 * @param string[] $userIds
+	 * @return Report[]
+	 */
+	public function findRecentByUsers(array $userIds, int $weeks = 12): array {
+		if ($userIds === []) {
+			return [];
+		}
+		$from = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Shanghai')))
+			->modify('-' . max(0, $weeks - 1) . ' weeks')
+			->format('o-\WW');
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->in('user_id', $qb->createNamedParameter($userIds, IQueryBuilder::PARAM_STR_ARRAY)))
+			->andWhere($qb->expr()->gte('week_key', $qb->createNamedParameter($from)))
+			->orderBy('week_key', 'DESC');
+		return $this->findEntities($qb);
+	}
+
 	public function deleteByUser(string $userId): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete($this->getTableName())

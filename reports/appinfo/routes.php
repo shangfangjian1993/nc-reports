@@ -23,6 +23,8 @@ return [
 		['name' => 'api#restoreProject', 'url' => '/api/project/{id}/restore', 'verb' => 'POST'],
 		['name' => 'api#deletedProjects', 'url' => '/api/projects/deleted', 'verb' => 'GET'],
 		['name' => 'api#projectAudit', 'url' => '/api/project/{id}/audit', 'verb' => 'GET'],
+		['name' => 'api#projectMentions', 'url' => '/api/project/{id}/mentions', 'verb' => 'GET'],
+		['name' => 'api#importProjects', 'url' => '/api/project/import', 'verb' => 'POST'],
 		['name' => 'api#moveStage', 'url' => '/api/project/{id}/stage', 'verb' => 'POST'],
 		['name' => 'api#projectDetail', 'url' => '/api/project/{id}', 'verb' => 'GET'],
 		['name' => 'api#orgChart', 'url' => '/api/org', 'verb' => 'GET'],

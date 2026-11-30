@@ -5021,3 +5021,75 @@
 .mrf-empty-act {
 	margin-top: 8px;
 }
+
+/* ---------- 明细行的项目下拉 ---------- */
+
+.mrf-cellwrap.is-select {
+	position: relative;
+}
+
+.mrf-cell-select {
+	width: 100%;
+	min-width: 0;
+	padding: 7px 24px 7px 9px;
+	border: 1px solid var(--mrf-line);
+	border-radius: 7px;
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	font-size: 12.5px;
+	font-family: inherit;
+	line-height: 1.5;
+	appearance: none;
+	background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+		linear-gradient(135deg, currentColor 50%, transparent 50%);
+	background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%;
+	background-size: 4px 4px, 4px 4px;
+	background-repeat: no-repeat;
+}
+
+.mrf-cell-select:focus {
+	outline: none;
+	border-color: var(--mrf-primary);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--mrf-primary) 15%, transparent);
+}
+
+/* ---------- 项目被写进周报 ---------- */
+
+.mrf-mentions {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.mrf-mentions li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 8px;
+	padding: 8px 2px;
+	border-bottom: 1px solid color-mix(in srgb, var(--mrf-line) 70%, transparent);
+	font-size: 12.5px;
+}
+
+.mrf-mentions li:last-child {
+	border-bottom: 0;
+}
+
+.mrf-mentions-who {
+	font-weight: 600;
+}
+
+.mrf-mentions-when {
+	color: var(--mrf-muted);
+	font-size: 11.5px;
+}
+
+.mrf-mentions-text {
+	flex: 1 1 100%;
+	padding-left: 0;
+	color: var(--mrf-muted);
+	font-size: 12px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

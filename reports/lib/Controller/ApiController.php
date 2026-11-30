@@ -894,6 +894,218 @@ class ApiController extends Controller {
 	}
 
 	/**
+	 * 批量导入项目：逐行独立成败，返回每行的结果。
+	 *
+	 * body: { rows: [{ name, clientName, bizType, assetDesc, amount, termMonths,
+	 *                  rate, stage, deptId, ownerId, startDate, dueDate,
+	 *                  nextAction, nextDate }] }
+	 */
+	#[NoAdminRequired]
+	public function importProjects(): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$me = $this->me();
+		if (empty($me['can']['create'])) {
+			return $this->denied();
+		}
+		$payload = $this->importPayload();
+		$rows = $payload['rows'] ?? null;
+		if (!is_array($rows) || $rows === []) {
+			return new JSONResponse(['error' => 'invalid-payload', 'message' => '没有可导入的数据行。'], Http::STATUS_BAD_REQUEST);
+		}
+		if (count($rows) > 500) {
+			return new JSONResponse(['error' => 'too-many', 'message' => '一次最多导入 500 行。'], Http::STATUS_BAD_REQUEST);
+		}
+
+		$allowedBiz = ['direct', 'saleback', 'operating', 'sublease'];
+		$allowedStage = ['reserve', 'initiate', 'dd', 'risk', 'approve', 'sign', 'fund', 'post'];
+		$allowedStatus = ['planning', 'active', 'paused', 'done'];
+		$now = time();
+		$results = [];
+		$okCount = 0;
+
+		foreach (array_values($rows) as $i => $row) {
+			$idx = $i + 1;
+			if (!is_array($row)) {
+				$results[] = ['index' => $idx, 'ok' => false, 'error' => '这一行不是有效数据', 'name' => ''];
+				continue;
+			}
+			$name = trim((string)($row['name'] ?? ''));
+			if ($name === '') {
+				$results[] = ['index' => $idx, 'ok' => false, 'error' => '缺项目名称', 'name' => ''];
+				continue;
+			}
+
+			// 部门
+			$deptId = trim((string)($row['deptId'] ?? ''));
+			if ($deptId !== '' && !Org::isValidLeaf($deptId)) {
+				$results[] = ['index' => $idx, 'ok' => false, 'error' => '部门不存在：' . $deptId, 'name' => $name];
+				continue;
+			}
+			if (in_array($me['scope'], ['dept2', 'dept3'], true) && !Role::inScope($me, $deptId)) {
+				$results[] = ['index' => $idx, 'ok' => false, 'error' => '只能在管辖部门内建项目', 'name' => $name];
+				continue;
+			}
+			if ($me['scope'] === 'self') {
+				$deptId = (string)$me['dept3'];
+			}
+
+			// 负责人
+			$ownerId = trim((string)($row['ownerId'] ?? ''));
+			if ($ownerId === '') {
+				$ownerId = $this->uid();
+			}
+			if ($this->userManager->get($ownerId) === null) {
+				$results[] = ['index' => $idx, 'ok' => false, 'error' => '负责人账号不存在：' . $ownerId, 'name' => $name];
+				continue;
+			}
+
+			$bizType = (string)($row['bizType'] ?? 'direct');
+			if (!in_array($bizType, $allowedBiz, true)) {
+				$bizType = 'direct';
+			}
+			$stage = (string)($row['stage'] ?? 'reserve');
+			if (!in_array($stage, $allowedStage, true)) {
+				$stage = 'reserve';
+			}
+			$status = (string)($row['status'] ?? 'active');
+			if (!in_array($status, $allowedStatus, true)) {
+				$status = 'active';
+			}
+
+			$project = new Project();
+			$project->setName($name);
+			$project->setOwnerId($ownerId);
+			$project->setDescription(trim((string)($row['description'] ?? '')));
+			$project->setClientName(trim((string)($row['clientName'] ?? '')));
+			$project->setBizType($bizType);
+			$project->setAssetDesc(trim((string)($row['assetDesc'] ?? '')));
+			$project->setAmount(max(0, min(100000000, (int)($row['amount'] ?? 0))));
+			$project->setTermMonths(max(0, min(600, (int)($row['termMonths'] ?? 0))));
+			$project->setRate(number_format(max(0.0, min(100.0, (float)($row['rate'] ?? 0))), 2, '.', ''));
+			$project->setStage($stage);
+			$project->setStatus($status);
+			$project->setDeptId($deptId);
+			$project->setNextAction(trim((string)($row['nextAction'] ?? '')));
+			$project->setStartDate($this->dateOrNull((string)($row['startDate'] ?? '')));
+			$project->setDueDate($this->dateOrNull((string)($row['dueDate'] ?? '')));
+			$project->setNextDate($this->dateOrNull((string)($row['nextDate'] ?? '')));
+			$project->setCreatedAt($now);
+			$project->setUpdatedAt($now);
+
+			try {
+				$saved = $this->projectMapper->insert($project);
+				$this->audit(Audit::ENTITY_PROJECT, (int)$saved->getId(), Audit::ACTION_CREATE, (string)$saved->getName());
+				$okCount++;
+				$results[] = ['index' => $idx, 'ok' => true, 'error' => '', 'name' => (string)$saved->getName(), 'id' => (int)$saved->getId()];
+			} catch (\Throwable $e) {
+				$results[] = ['index' => $idx, 'ok' => false, 'error' => '写入失败：' . $e->getMessage(), 'name' => $name];
+			}
+		}
+
+		return new JSONResponse([
+			'ok' => $okCount === count($rows),
+			'done' => $okCount,
+			'failed' => count($rows) - $okCount,
+			'results' => $results,
+		]);
+	}
+
+	/**
+	 * 某个项目被哪些周报提到过。
+	 *
+	 * 周报明细的第 4 列存项目 id，这里反查最近若干周。
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function projectMentions(int $id): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$project = $this->projectMapper->findById($id, true);
+		if ($project === null) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		$me = $this->me();
+		if (!Role::canViewProject($me, $project->toApi()) && empty($me['can']['manage'])) {
+			return $this->denied();
+		}
+		$members = array_values(array_filter(
+			$this->staffMembers(),
+			fn (array $m): bool => $this->canSeeMember($me, $m)
+		));
+		$uids = array_map(static fn (array $m): string => $m['uid'], $members);
+		if ($uids === []) {
+			$uids = [$this->uid()];
+		}
+		$needle = "\t" . $id;
+		$out = [];
+		foreach ($this->reportMapper->findRecentByUsers($uids, 12) as $r) {
+			foreach (['visitText' => '本周拜访', 'leaseText' => '本周起租', 'nextLeaseText' => '下周起租'] as $field => $label) {
+				$text = (string)$r->getVisitText();
+				if ($field === 'leaseText') {
+					$text = (string)$r->getLeaseText();
+				} elseif ($field === 'nextLeaseText') {
+					$text = (string)$r->getNextLeaseText();
+				}
+				if ($text === '') {
+					continue;
+				}
+				foreach (preg_split('/\r?\n/', $text) as $line) {
+					if ($line === '' || substr($line, -strlen($needle)) !== $needle) {
+						continue;
+					}
+					$cells = explode("\t", $line);
+					array_pop($cells);
+					$out[] = [
+						'weekKey' => (string)$r->getWeekKey(),
+						'weekLabel' => Week::label((string)$r->getWeekKey()),
+						'userId' => (string)$r->getUserId(),
+						'userName' => $this->nameOf((string)$r->getUserId()),
+						'field' => $field,
+						'fieldLabel' => $label,
+						'text' => implode(' · ', $cells),
+					];
+				}
+			}
+		}
+		usort($out, static fn (array $a, array $b): int => strcmp($b['weekKey'], $a['weekKey']));
+		return new JSONResponse(['mentions' => $out]);
+	}
+
+	/**
+	 * 日期字符串 → Y-m-d，非法值返回 null。
+	 */
+	private function dateOrNull(string $s): ?string {
+		$s = trim($s);
+		if ($s === '') {
+			return null;
+		}
+		$ts = strtotime($s);
+		if ($ts === false) {
+			return null;
+		}
+		return date('Y-m-d', $ts);
+	}
+
+	/**
+	 * 导入接口的入参：兼容 JSON body 与表单提交。
+	 */
+	private function importPayload(): array {
+		$params = $this->request->getParams();
+		if (is_array($params) && isset($params['rows']) && is_array($params['rows'])) {
+			return $params;
+		}
+		$raw = file_get_contents('php://input');
+		$decoded = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+		if (is_array($decoded) && isset($decoded['rows']) && is_array($decoded['rows'])) {
+			return $decoded;
+		}
+		return is_array($params) ? $params : [];
+	}
+
+	/**
 	 * 某项目的操作留痕。
 	 */
 	#[NoAdminRequired]
