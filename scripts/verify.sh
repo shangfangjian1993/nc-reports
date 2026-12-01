@@ -1,9 +1,9 @@
 #!/bin/bash
 # reports 应用自检
 #   1. 本地文件齐全
-#   2. 本地 PHP 全部通过语法检查（在远端 nextcloud 容器里跑 php -l）
+#   2. 本地 PHP 全部通过语法检查（fnOS 本机 docker 跑 php -l，不在生产容器里执行）
 #   3. 本地 / 远端版本号一致
-#   4. 本地 / 远端关键文件 md5 一致
+#   4. 本地 / 远端关键文件 md5 一致（tests/ 不部署，不比对）；远端有 MANIFEST.md5 时逐文件核对
 #   5. 应用在 Nextcloud 里已启用
 #
 # 用法：
@@ -34,21 +34,18 @@ for f in appinfo/info.xml appinfo/routes.php templates/main.php js/app.js css/st
   if [ -f "$APPDIR/$f" ]; then ok "$f"; else bad "$f 缺失"; fi
 done
 
-echo "== 2. PHP 语法检查 =="
-ERRFILE="$(mktemp)"
-while IFS= read -r f; do
-  out="$(nas "$DOCKER exec -i nextcloud php -l" < "$f" 2>&1 | tail -n 1)"
-  case "$out" in
-    *"No syntax errors"*) ;;
-    *) printf '     %s: %s\n' "${f#$APPDIR/}" "$out"; echo "$f" >> "$ERRFILE" ;;
-  esac
-done < <(find "$APPDIR" -name '*.php' | sort)
-if [ -s "$ERRFILE" ]; then
-  bad "$(wc -l < "$ERRFILE") 个 PHP 文件有语法错误"
+echo "== 2. PHP 语法检查（本机 docker：${PHP_IMAGE:-php:8.5-cli}）=="
+if out="$(docker run --rm -u "$(id -u):$(id -g)" -v "$APPDIR:/app:ro" -w /app "${PHP_IMAGE:-php:8.5-cli}" sh -c '
+    n=0; bad=0
+    for f in $(find . -name "*.php" | sort); do
+      n=$((n+1)); php -l "$f" >/dev/null 2>&1 || { bad=$((bad+1)); echo "     ${f#./}: $(php -l "$f" 2>&1 | tail -n 1)"; }
+    done
+    echo "$n 个文件，$bad 个有语法错误"; [ "$bad" -eq 0 ]' 2>&1)"; then
+  ok "全部 PHP 文件语法正常（$(echo "$out" | tail -n 1)）"
 else
-  ok "全部 PHP 文件语法正常"
+  echo "$out"
+  bad "PHP 语法检查失败"
 fi
-rm -f "$ERRFILE"
 
 echo "== 3. 版本号 =="
 LOCAL_VER="$(sed -n 's|.*<version>\([^<]*\)</version>.*|\1|p' "$APPDIR/appinfo/info.xml" | head -1)"
@@ -84,9 +81,15 @@ while IFS= read -r f; do
     bad "PHP $rel 本地=$L 远端=${R:-（读不到）}"
     PHP_MISMATCH=$((PHP_MISMATCH + 1))
   fi
-done < <(find "$APPDIR" -name '*.php' | sort)
+done < <(find "$APPDIR" -name '*.php' -not -path "$APPDIR/tests/*" | sort)
 if [ "$PHP_MISMATCH" -eq 0 ]; then
   ok "$PHP_COUNT 个 PHP 文件 md5 全部一致"
+fi
+
+# 新部署脚本会随包放 MANIFEST.md5：有就逐文件核对一遍（只读）
+if nas "test -f $REMOTE/MANIFEST.md5"; then
+  MBAD="$(nas "cd $REMOTE && md5sum -c MANIFEST.md5 2>&1 | grep -v ': OK\$'" || true)"
+  if [ -z "$MBAD" ]; then ok "MANIFEST.md5 逐文件核对一致"; else echo "$MBAD" | head -20 | sed 's/^/     /'; bad "MANIFEST.md5 核对不一致"; fi
 fi
 
 echo "== 5. 应用状态 =="
