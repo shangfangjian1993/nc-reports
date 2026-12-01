@@ -25,6 +25,14 @@
 }
 
 .mrf {
+	/* 字体：跟 Nextcloud 的 body 完全一致（server.css 里
+	   font-family: var(--font-face)）。虽然正常情况下能从 body 继承到，
+	   但显式写一份，避免被别的全局样式覆盖。 */
+	font-family: var(--font-face, system-ui, -apple-system, "Segoe UI", Roboto,
+		Oxygen-Sans, Cantarell, Ubuntu, "Helvetica Neue", "Noto Sans",
+		"Liberation Sans", Arial, sans-serif, "Apple Color Emoji",
+		"Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
+
 	/* ============================================================
 	   设计 token：全部映射到 Nextcloud 原生语义变量
 	   --------------------------------------------------------
@@ -61,12 +69,14 @@
 	--mrf-tap: 44px;
 
 	/* —— 字号：原生基准 15px，正文小一号 —— */
+	/* 字号：Nextcloud 基准是 --default-font-size: 15px，
+	   正文和导航项都是 15px，小字 13px，再小就不用（原生最小 12px）。 */
 	--mrf-fs-1: 13px;
-	--mrf-fs-2: 14px;
-	--mrf-fs-3: 16px;
+	--mrf-fs-2: 15px;
+	--mrf-fs-3: 15px;
 	--mrf-fs-4: 20px;
-	--mrf-fs-5: 26px;
-	--mrf-fs-num: 30px;
+	--mrf-fs-5: 24px;
+	--mrf-fs-num: 28px;
 
 	/* —— 动效：原生 100ms / 300ms —— */
 	--mrf-dur-1: 100ms;
@@ -187,6 +197,7 @@
 	border-radius: var(--mrf-r-1);
 	color: var(--mrf-muted);
 	font-size: var(--mrf-fs-2);
+	font-weight: 500;
 	line-height: 1.3;
 	text-decoration: none;
 	white-space: nowrap;
@@ -307,7 +318,7 @@
 	padding: 56px 20px;
 	text-align: center;
 	color: var(--mrf-muted);
-	font-size: 14px;
+	font-size: 15px;
 }
 
 .mrf-empty strong {
@@ -364,7 +375,7 @@
 .mrf-panel h3 {
 	margin: 0;
 	font-size: 15px;
-	font-weight: 600;
+	font-weight: 500;
 	letter-spacing: -.1px;
 }
 
@@ -428,7 +439,7 @@
 
 .mrf-simple-item .t b {
 	display: block;
-	font-size: 13.5px;
+	font-size: 15px;
 	font-weight: 500;
 	color: var(--color-main-text);
 	white-space: nowrap;
@@ -455,7 +466,7 @@
 
 .mrf-simple-item .when.over {
 	color: var(--mrf-danger);
-	font-weight: 600;
+	font-weight: 500;
 }
 
 /* 团队提交小统计 */
@@ -467,14 +478,14 @@
 }
 
 .mrf-team-num b {
-	font-size: 22px;
+	font-size: 20px;
 	font-weight: 650;
 	letter-spacing: -.5px;
 	line-height: 1.2;
 }
 
 .mrf-team-num span {
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 }
 
@@ -520,7 +531,7 @@
 .mrf-eyebrow {
 	display: block;
 	font-size: 12px;
-	font-weight: 600;
+	font-weight: 500;
 	letter-spacing: .04em;
 	text-transform: uppercase;
 	color: var(--mrf-muted);
@@ -529,14 +540,14 @@
 
 .mrf-hero h2 {
 	margin: 0 0 5px;
-	font-size: 19px;
+	font-size: 20px;
 	font-weight: 650;
 	letter-spacing: -.2px;
 }
 
 .mrf-hero p {
 	margin: 0;
-	font-size: 13.5px;
+	font-size: 15px;
 	color: var(--mrf-muted);
 }
 
@@ -570,14 +581,14 @@
 
 .mrf-kpi b {
 	display: block;
-	font-size: 25px;
+	font-size: 24px;
 	font-weight: 650;
 	line-height: 1.15;
 	letter-spacing: -.6px;
 }
 
 .mrf-kpi b small {
-	font-size: 14px;
+	font-size: 15px;
 	font-weight: 500;
 	color: var(--mrf-muted);
 	letter-spacing: 0;
@@ -586,7 +597,7 @@
 .mrf-kpi > span {
 	display: block;
 	margin-top: 3px;
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 	white-space: nowrap;
 	overflow: hidden;
@@ -644,8 +655,8 @@
 	gap: 5px;
 	padding: 2px 9px;
 	border-radius: var(--mrf-r-pill);
-	font-size: 11.5px;
-	font-weight: 600;
+	font-size: 12px;
+	font-weight: 500;
 	line-height: 1.65;
 	white-space: nowrap;
 	background: var(--mrf-soft);
@@ -699,6 +710,16 @@
 	transition: filter .15s ease, background .15s ease, border-color .15s ease;
 }
 
+/* Nextcloud 有一条全局规则会命中所有 button：
+     button:not(.button-vue, [class^="vs__"]) { font-weight: bold }
+   特异性 (0,1,1) 高于 .mrf-btn 的 (0,1,0)，会把按钮文字压成 700。
+   原生新版按钮组件是 500，这里用 .mrf 前缀提到 (0,2,0) 盖回来。
+   覆盖范围写宽一点：应用里所有 <button> 都统一 500。 */
+.mrf button,
+.mrf .mrf-btn {
+	font-weight: 500;
+}
+
 .mrf-btn:hover {
 	filter: brightness(1.07);
 }
@@ -728,7 +749,7 @@
 .mrf-btn.sm {
 	height: 30px;
 	padding: 0 11px;
-	font-size: 12.5px;
+	font-size: 13px;
 	border-radius: var(--mrf-r-1);
 }
 
@@ -771,7 +792,7 @@
 }
 
 .mrf-prow-owner {
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 	white-space: nowrap;
 	overflow: hidden;
@@ -792,8 +813,8 @@
 
 .mrf-prow-name {
 	display: block;
-	font-size: 14px;
-	font-weight: 600;
+	font-size: 15px;
+	font-weight: 500;
 	color: var(--color-main-text);
 	white-space: nowrap;
 	overflow: hidden;
@@ -804,7 +825,7 @@
 	display: block;
 	min-width: 0;
 	margin-top: 2px;
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 	white-space: nowrap;
 	overflow: hidden;
@@ -812,7 +833,7 @@
 }
 
 .mrf-prow-num {
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 	text-align: right;
 	font-variant-numeric: tabular-nums;
@@ -886,7 +907,7 @@
 	gap: 8px;
 	margin: 16px 0 4px;
 	font-size: 12px;
-	font-weight: 600;
+	font-weight: 500;
 	letter-spacing: .03em;
 	text-transform: uppercase;
 	color: var(--mrf-muted);
@@ -937,7 +958,7 @@
 	border: 1.5px solid var(--mrf-border-dark);
 	background: transparent;
 	color: transparent;
-	font-size: 11px;
+	font-size: 12px;
 	line-height: 1;
 	cursor: pointer;
 	transition: background .15s ease, border-color .15s ease, color .15s ease;
@@ -959,7 +980,7 @@
 }
 
 .mrf-trow-title {
-	font-size: 14px;
+	font-size: 15px;
 	color: var(--color-main-text);
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -984,7 +1005,7 @@
 
 .mrf-trow-meta.is-over {
 	color: var(--mrf-danger);
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-dot {
@@ -1048,13 +1069,13 @@
 
 .mrf-form-head h2 {
 	margin: 0 0 4px;
-	font-size: 17px;
+	font-size: 18px;
 	font-weight: 650;
 }
 
 .mrf-form-head p {
 	margin: 0;
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 }
 
@@ -1082,7 +1103,7 @@
 	align-items: baseline;
 	gap: 8px;
 	font-size: 13px;
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-field .mrf-tip {
@@ -1101,7 +1122,7 @@
 	border-radius: var(--mrf-r-1);
 	background: var(--mrf-bg);
 	color: var(--color-main-text);
-	font-size: 13.5px;
+	font-size: 15px;
 	font-family: inherit;
 	line-height: 1.6;
 	transition: border-color .15s ease, box-shadow .15s ease;
@@ -1145,8 +1166,8 @@
 	border: 1px solid var(--mrf-line);
 	background: transparent;
 	color: var(--mrf-muted);
-	font-size: 12.5px;
-	font-weight: 600;
+	font-size: 13px;
+	font-weight: 500;
 	font-family: inherit;
 	cursor: pointer;
 	transition: all .15s ease;
@@ -1199,7 +1220,7 @@
 .mrf-pullbar .mrf-btn {
 	height: 28px;
 	padding: 0 11px;
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .mrf-form-foot {
@@ -1214,7 +1235,7 @@
 }
 
 .mrf-form-foot .mrf-save-hint {
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 	margin-right: auto;
 }
@@ -1239,7 +1260,7 @@
 	background: transparent;
 	color: var(--color-main-text);
 	font-family: inherit;
-	font-size: 13.5px;
+	font-size: 15px;
 	text-align: left;
 	cursor: pointer;
 	transition: background .12s ease;
@@ -1300,7 +1321,7 @@
 
 .mrf-hint {
 	margin: 0;
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 	line-height: 1.9;
 }
@@ -1320,7 +1341,7 @@
 	align-items: center;
 	gap: 6px;
 	margin-bottom: 8px;
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 	text-decoration: none;
 }
@@ -1335,7 +1356,7 @@
 	gap: 10px;
 	flex-wrap: wrap;
 	margin: 0 0 6px;
-	font-size: 21px;
+	font-size: 20px;
 	font-weight: 700;
 	letter-spacing: -.3px;
 }
@@ -1343,14 +1364,14 @@
 .mrf-projhead .mrf-desc {
 	margin: 0 0 6px;
 	max-width: 74ch;
-	font-size: 13.5px;
+	font-size: 15px;
 	line-height: 1.6;
 	color: var(--mrf-muted);
 }
 
 .mrf-projhead .mrf-meta {
 	margin: 0;
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 }
 
@@ -1453,7 +1474,7 @@
 	border-radius: var(--mrf-r-2);
 	background: var(--mrf-toast-bg);
 	color: var(--mrf-toast-ink);
-	font-size: 13.5px;
+	font-size: 15px;
 	box-shadow: 0 8px 26px rgba(0, 0, 0, .22);
 	transition: opacity .2s ease, transform .2s ease;
 }
@@ -1485,7 +1506,7 @@
 	}
 
 	.mrf-title {
-		font-size: 21px;
+		font-size: 20px;
 	}
 
 	.mrf-panel {
@@ -1528,7 +1549,7 @@
 }
 
 .mrf-metric-label {
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 }
 
@@ -1554,7 +1575,7 @@
 
 .mrf-metric-input em {
 	font-style: normal;
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 	white-space: nowrap;
 }
@@ -1591,7 +1612,7 @@
 }
 
 .mrf-sum b {
-	font-size: 16px;
+	font-size: 18px;
 	font-weight: 650;
 	font-variant-numeric: tabular-nums;
 }
@@ -1620,7 +1641,7 @@
 }.mrf-prow-amt em {
 	margin-left: 2px;
 	font-style: normal;
-	font-size: 11.5px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 }
 
@@ -1650,7 +1671,7 @@
 
 .mrf-fact b {
 	font-size: 15px;
-	font-weight: 600;
+	font-weight: 500;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -1708,7 +1729,7 @@
 }
 
 .mrf-stage.is-on b {
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-stage:disabled {
@@ -1737,7 +1758,7 @@
 }
 
 .mrf-next b {
-	font-size: 13.5px;
+	font-size: 15px;
 	font-weight: 500;
 }
 
@@ -1769,7 +1790,7 @@
 	align-items: center;
 	padding: 6px 0;
 	border-top: 1px solid var(--mrf-line);
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .mrf-dist-row:first-child {
@@ -1777,7 +1798,7 @@
 }
 
 .mrf-dist-row b {
-	font-weight: 600;
+	font-weight: 500;
 	text-align: right;
 	font-variant-numeric: tabular-nums;
 }
@@ -1826,11 +1847,11 @@
 	}
 
 	.mrf-sum b {
-		font-size: 14px;
+		font-size: 15px;
 	}
 
 	.mrf-sum em {
-		font-size: 11.5px;
+		font-size: 12px;
 	}
 
 	.mrf-metrics {
@@ -1847,7 +1868,7 @@
 	}
 
 	.mrf-title {
-		font-size: 22px;
+		font-size: 20px;
 	}
 
 	/* 触控目标不小于 38px */
@@ -1907,7 +1928,7 @@
 
 	.mrf-trow-meta {
 		max-width: 132px;
-		font-size: 11.5px;
+		font-size: 12px;
 	}
 }
 
@@ -1917,7 +1938,7 @@
 	}
 
 	.mrf-kpi b {
-		font-size: 22px;
+		font-size: 20px;
 	}
 
 	.mrf-metrics {
@@ -1938,7 +1959,7 @@
 
 	.mrf-sum span,
 	.mrf-sum em {
-		font-size: 11px;
+		font-size: 12px;
 	}
 
 	.mrf-stage {
@@ -1956,7 +1977,7 @@
 
 /* 项目行里的归属部门列 */
 .mrf-prow-dept {
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 	text-align: right;
 	white-space: nowrap;
@@ -2015,7 +2036,7 @@
 
 .mrf-deptcard-head b {
 	font-size: 13px;
-	font-weight: 600;
+	font-weight: 500;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -2023,7 +2044,7 @@
 
 .mrf-deptcard-head em {
 	font-style: normal;
-	font-size: 11.5px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 	flex: 0 0 auto;
 }
@@ -2035,7 +2056,7 @@
 }
 
 .mrf-deptcard-main b {
-	font-size: 21px;
+	font-size: 20px;
 	font-weight: 650;
 	letter-spacing: -.5px;
 	line-height: 1.15;
@@ -2045,14 +2066,14 @@
 .mrf-deptcard-main b em {
 	margin-left: 3px;
 	font-style: normal;
-	font-size: 11.5px;
+	font-size: 12px;
 	font-weight: 500;
 	letter-spacing: 0;
 	color: var(--mrf-muted);
 }
 
 .mrf-deptcard-main span {
-	font-size: 11.5px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 }
 
@@ -2060,7 +2081,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: 1px;
-	font-size: 11.5px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
@@ -2073,7 +2094,7 @@
 	margin-top: 2px;
 	padding-top: 7px;
 	border-top: 1px solid color-mix(in srgb, var(--mrf-line) 70%, transparent);
-	font-size: 11.5px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
@@ -2105,7 +2126,7 @@
 	border-radius: var(--mrf-r-pill);
 	background: transparent;
 	color: var(--mrf-muted);
-	font-size: 12.5px;
+	font-size: 13px;
 	line-height: 1;
 	cursor: pointer;
 	transition: background .12s ease, color .12s ease, border-color .12s ease;
@@ -2120,7 +2141,7 @@
 	background: color-mix(in srgb, var(--mrf-primary) 12%, transparent);
 	border-color: color-mix(in srgb, var(--mrf-primary) 45%, transparent);
 	color: var(--mrf-primary);
-	font-weight: 600;
+	font-weight: 500;
 }
 
 /* 团队提交按部门分组 */
@@ -2139,12 +2160,12 @@
 }
 
 .mrf-teamdept-head b {
-	font-size: 12.5px;
-	font-weight: 600;
+	font-size: 13px;
+	font-weight: 500;
 }
 
 .mrf-teamdept-head span {
-	font-size: 11.5px;
+	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 	color: var(--mrf-muted);
 }
@@ -2161,7 +2182,7 @@
 
 .mrf-teamdept-ok {
 	margin: 0;
-	font-size: 11.5px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 }
 
@@ -2199,7 +2220,7 @@
 	}
 
 	.mrf-deptcard-main b {
-		font-size: 19px;
+		font-size: 20px;
 	}
 
 	.mrf-fbtn {
@@ -2216,7 +2237,7 @@
 	gap: 10px;
 	margin-top: 10px;
 	padding: 0 2px;
-	font-size: 11.5px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 }
 
@@ -2261,15 +2282,15 @@
 }
 
 .mrf-rolebadge b {
-	font-size: 12.5px;
-	font-weight: 600;
+	font-size: 13px;
+	font-weight: 500;
 	color: var(--mrf-primary);
 	white-space: nowrap;
 }
 
 .mrf-rolebadge em {
 	font-style: normal;
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 	padding-left: 7px;
 	border-left: 1px solid color-mix(in srgb, var(--mrf-primary) 24%, transparent);
@@ -2278,7 +2299,7 @@
 
 /* 面板头右侧的范围标签 */
 .mrf-scopetag {
-	font-size: 11.5px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 	padding: 1px 8px;
 	border-radius: var(--mrf-r-pill);
@@ -2301,12 +2322,12 @@
 }
 
 .mrf-rolecap b {
-	font-size: 13.5px;
+	font-size: 15px;
 	font-weight: 650;
 }
 
 .mrf-rolecap span {
-	font-size: 11.5px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 }
 
@@ -2332,7 +2353,7 @@
 	align-items: baseline;
 	justify-content: space-between;
 	font-size: 12px;
-	font-weight: 600;
+	font-weight: 500;
 	color: var(--mrf-muted);
 	letter-spacing: .02em;
 }
@@ -2340,7 +2361,7 @@
 .mrf-orglv em {
 	font-style: normal;
 	font-weight: 400;
-	font-size: 11.5px;
+	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -2361,14 +2382,14 @@
 }
 
 .mrf-person b {
-	font-size: 12.5px;
-	font-weight: 600;
+	font-size: 13px;
+	font-weight: 500;
 	line-height: 1.35;
 }
 
 .mrf-person em {
 	font-style: normal;
-	font-size: 10.5px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 }
 
@@ -2404,7 +2425,7 @@
 }
 
 .mrf-orgdept-head span {
-	font-size: 11.5px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
@@ -2426,7 +2447,7 @@
 }
 
 .mrf-orgleaf-head b {
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-orgleaf-head em {
@@ -2436,7 +2457,7 @@
 
 .mrf-orgleaf-head span {
 	margin-left: auto;
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
@@ -2473,13 +2494,13 @@
 }
 
 .mrf-rolecard-head b {
-	font-size: 12.5px;
+	font-size: 13px;
 	font-weight: 650;
 }
 
 .mrf-rolecard-head em {
 	font-style: normal;
-	font-size: 10.5px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 	padding: 1px 7px;
 	border-radius: var(--mrf-r-pill);
@@ -2489,7 +2510,7 @@
 
 .mrf-rolecard p {
 	margin: 4px 0 5px;
-	font-size: 11.5px;
+	font-size: 12px;
 	line-height: 1.55;
 	color: var(--mrf-muted);
 }
@@ -2498,7 +2519,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: 1px;
-	font-size: 11px;
+	font-size: 12px;
 	line-height: 1.5;
 	color: var(--mrf-muted);
 }
@@ -2510,7 +2531,7 @@
 
 .mrf-groupplan summary {
 	cursor: pointer;
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-primary);
 }
 
@@ -2527,7 +2548,7 @@
 	display: flex;
 	justify-content: space-between;
 	gap: 8px;
-	font-size: 11.5px;
+	font-size: 12px;
 	padding-bottom: 3px;
 	border-bottom: 1px dashed color-mix(in srgb, var(--mrf-line) 70%, transparent);
 }
@@ -2569,7 +2590,7 @@
 	border-left-width: 3px;
 	border-radius: var(--mrf-r-1);
 	background: color-mix(in srgb, var(--mrf-primary) 5%, transparent);
-	font-size: 12.5px;
+	font-size: 13px;
 	line-height: 1.6;
 	color: var(--mrf-muted);
 }
@@ -2612,8 +2633,8 @@
 .mrf-l2-name {
 	flex: 0 1 210px;
 	min-width: 0;
-	font-size: 13.5px;
-	font-weight: 600;
+	font-size: 15px;
+	font-weight: 500;
 	border-color: color-mix(in srgb, var(--mrf-line) 90%, transparent) !important;
 }
 
@@ -2631,8 +2652,8 @@
 	border-radius: var(--mrf-r-1);
 	background: var(--mrf-soft);
 	color: var(--mrf-muted);
-	font-size: 11px;
-	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
 
@@ -2768,7 +2789,7 @@
 	border: 0 !important;
 	background: transparent !important;
 	box-shadow: none !important;
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .mrf-rolelines {
@@ -2794,11 +2815,11 @@
 
 .mrf-roleline-head b {
 	font-size: 13px;
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-roleline-head span {
-	font-size: 11px;
+	font-size: 12px;
 	line-height: 1.5;
 	color: var(--mrf-muted);
 }
@@ -2807,7 +2828,7 @@
 	padding: 0 3px;
 	border-radius: var(--mrf-r-1);
 	background: var(--mrf-soft);
-	font-size: 10.5px;
+	font-size: 12px;
 }
 
 .mrf-setbar {
@@ -2827,7 +2848,7 @@
 
 .mrf-setmsg {
 	margin-right: auto;
-	font-size: 12.5px;
+	font-size: 13px;
 	color: var(--mrf-muted);
 }
 
@@ -2860,13 +2881,13 @@
 }
 
 .mrf-setstats b {
-	font-size: 17px;
+	font-size: 18px;
 	font-weight: 650;
 	font-variant-numeric: tabular-nums;
 }
 
 .mrf-setstats span {
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--mrf-muted);
 }
 
@@ -2890,7 +2911,7 @@
 
 .mrf-warnline {
 	margin: 8px 0 0;
-	font-size: 11.5px;
+	font-size: 12px;
 	line-height: 1.6;
 	color: var(--mrf-warn-text);
 }
@@ -2975,7 +2996,7 @@
 	background: transparent;
 	color: var(--mrf-muted);
 	font-size: 13px;
-	font-weight: 600;
+	font-weight: 500;
 	cursor: pointer;
 }
 
@@ -2984,7 +3005,7 @@
 	border-radius: var(--mrf-r-pill);
 	background: var(--mrf-line);
 	color: var(--mrf-muted);
-	font-size: 11px;
+	font-size: 12px;
 	font-style: normal;
 	font-variant-numeric: tabular-nums;
 }
@@ -3074,7 +3095,7 @@
 }
 
 .mrf-memchip em {
-	font-size: 11px;
+	font-size: 12px;
 	font-style: normal;
 	font-variant-numeric: tabular-nums;
 	opacity: .8;
@@ -3089,7 +3110,7 @@
 	border-color: var(--mrf-primary);
 	background: color-mix(in srgb, var(--mrf-primary) 12%, transparent);
 	color: var(--mrf-primary);
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-mtable-wrap {
@@ -3107,8 +3128,8 @@
 	padding: 8px 8px;
 	border-bottom: 1px solid var(--mrf-line);
 	color: var(--mrf-muted);
-	font-size: 11.5px;
-	font-weight: 600;
+	font-size: 12px;
+	font-weight: 500;
 	text-align: left;
 	white-space: nowrap;
 }
@@ -3145,13 +3166,13 @@
 
 .mrf-mwho b {
 	display: block;
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-mwho em {
 	display: block;
 	color: var(--mrf-muted);
-	font-size: 11px;
+	font-size: 12px;
 	font-style: normal;
 }
 
@@ -3161,7 +3182,7 @@
 	padding: 1px 6px;
 	border-radius: var(--mrf-r-1);
 	background: var(--mrf-soft);
-	font-size: 10.5px;
+	font-size: 12px;
 	font-style: normal;
 	line-height: 1.6;
 }
@@ -3207,7 +3228,7 @@
 	border-radius: var(--mrf-r-1);
 	background: var(--mrf-bg);
 	color: var(--color-main-text);
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .mrf-mselect:disabled {
@@ -3238,14 +3259,14 @@
 }
 
 .mrf-bulkbar b {
-	font-size: 12.5px;
-	font-weight: 600;
+	font-size: 13px;
+	font-weight: 500;
 	font-variant-numeric: tabular-nums;
 }
 
 .mrf-bulkbar b span {
 	color: var(--mrf-primary);
-	font-size: 14px;
+	font-size: 15px;
 }
 
 .mrf-bulklabel {
@@ -3274,7 +3295,7 @@
 	}
 
 	.mrf-setstats.is-mem span {
-		font-size: 10.5px;
+		font-size: 12px;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -3331,7 +3352,7 @@
 		content: attr(data-label);
 		flex: 0 0 auto;
 		color: var(--mrf-muted);
-		font-size: 11.5px;
+		font-size: 12px;
 	}
 
 	.mrf-mtable td.mrf-mwho {
@@ -3376,12 +3397,12 @@
 
 @media (max-width: 520px) {
 	.mrf-setnav-btn {
-		font-size: 12.5px;
+		font-size: 13px;
 		padding: 0 8px;
 	}
 
 	.mrf-memchip {
-		font-size: 11.5px;
+		font-size: 12px;
 		padding: 0 8px;
 	}
 }
@@ -3412,7 +3433,7 @@
 	border-radius: var(--mrf-r-1);
 	background: color-mix(in srgb, var(--mrf-primary) 12%, transparent);
 	color: var(--mrf-primary);
-	font-size: 10.5px;
+	font-size: 12px;
 	font-weight: 700;
 	line-height: 1.4;
 	font-variant-numeric: tabular-nums;
@@ -3420,7 +3441,7 @@
 
 .mrf-blk-head h3 {
 	margin: 0;
-	font-size: 14.5px;
+	font-size: 15px;
 	font-weight: 650;
 	letter-spacing: -.1px;
 }
@@ -3428,7 +3449,7 @@
 .mrf-blk-note {
 	margin-left: auto;
 	color: var(--mrf-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 	text-align: right;
 }
 
@@ -3447,7 +3468,7 @@
 }
 
 .mrf-blk .mrf-metric-input input {
-	font-size: 19px;
+	font-size: 20px;
 }
 
 .mrf-blk .mrf-pullbar {
@@ -3461,7 +3482,7 @@
 
 .mrf-blk.is-subtle .mrf-blk-head h3 {
 	font-size: 13px;
-	font-weight: 600;
+	font-weight: 500;
 	color: var(--mrf-muted);
 }
 
@@ -3491,7 +3512,7 @@
 
 @media (max-width: 520px) {
 	.mrf-blk-head h3 {
-		font-size: 14px;
+		font-size: 15px;
 	}
 
 	.mrf-blk .mrf-metric-input input {
@@ -3548,7 +3569,7 @@
 
 .mrf-row.is-head {
 	color: var(--mrf-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 	line-height: 1.4;
 	padding: 0 2px;
 }
@@ -3596,7 +3617,7 @@
 	border-radius: var(--mrf-r-1);
 	background: transparent;
 	color: var(--mrf-muted);
-	font-size: 17px;
+	font-size: 18px;
 	line-height: 1;
 	cursor: pointer;
 }
@@ -3612,7 +3633,7 @@
 	gap: 10px;
 	min-height: 18px;
 	color: var(--mrf-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -3632,7 +3653,7 @@
 	background: transparent;
 	color: var(--mrf-primary);
 	font-family: inherit;
-	font-size: 12.5px;
+	font-size: 13px;
 	cursor: pointer;
 }
 
@@ -3662,12 +3683,12 @@
 		display: block;
 		padding-left: 2px;
 		color: var(--mrf-muted);
-		font-size: 11px;
+		font-size: 12px;
 		line-height: 1.4;
 	}
 
 	.mrf-row .mrf-cell {
-		font-size: 13.5px;
+		font-size: 15px;
 	}
 
 	.mrf-row .mrf-cell::placeholder {
@@ -3727,7 +3748,7 @@
 }
 
 .mrf-deptcard-main b {
-	font-size: 22px;
+	font-size: 20px;
 	letter-spacing: -.5px;
 }
 
@@ -3744,7 +3765,7 @@
 
 .mrf-blk-head h3 {
 	font-size: var(--mrf-fs-4);
-	font-weight: 600;
+	font-weight: 500;
 	letter-spacing: -.15px;
 }
 
@@ -4261,11 +4282,11 @@
 /* 窄屏数字略收，避免 26px 在 390px 上换行 */
 @media (max-width: 520px) {
 	.mrf-kpi b {
-		font-size: 22px;
+		font-size: 20px;
 	}
 
 	.mrf-title {
-		font-size: 21px;
+		font-size: 20px;
 	}
 
 	.mrf-metric-input input {
@@ -4273,7 +4294,7 @@
 	}
 
 	.mrf-deptcard-main b {
-		font-size: 19px;
+		font-size: 20px;
 	}
 }
 
@@ -4306,7 +4327,7 @@
 	border-color: transparent !important;
 	border-radius: var(--mrf-r-1);
 	background: transparent;
-	font-weight: 600;
+	font-weight: 500;
 	transition: background var(--mrf-dur-1) var(--mrf-ease), border-color var(--mrf-dur-1) var(--mrf-ease);
 }
 
@@ -4494,7 +4515,7 @@
 
 .mrf-rolecard-foot span:first-child {
 	color: var(--mrf-muted);
-	font-weight: 600;
+	font-weight: 500;
 }
 
 /* ---------- 配置向导 ---------- */
@@ -4518,7 +4539,7 @@
 }
 
 .mrf-wizard-head b {
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-wizard-steps {
@@ -4571,13 +4592,13 @@
 }
 
 .mrf-wizard-txt b {
-	font-size: 12.5px;
-	font-weight: 600;
+	font-size: 13px;
+	font-weight: 500;
 }
 
 .mrf-wizard-txt em {
 	color: var(--mrf-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 	font-style: normal;
 }
 
@@ -4602,7 +4623,7 @@
 	gap: 8px;
 	padding: 8px 2px;
 	border-bottom: 1px solid color-mix(in srgb, var(--mrf-line) 70%, transparent);
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .mrf-auditlist li:last-child {
@@ -4611,7 +4632,7 @@
 
 .mrf-audit-act {
 	min-width: 62px;
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-audit-who {
@@ -4620,7 +4641,7 @@
 
 .mrf-audit-when {
 	color: var(--mrf-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -4628,7 +4649,7 @@
 	flex: 1 1 100%;
 	padding-left: 70px;
 	color: var(--mrf-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -4646,8 +4667,8 @@
 .mrf-recycle > summary {
 	padding: 9px 12px;
 	cursor: pointer;
-	font-size: 12.5px;
-	font-weight: 600;
+	font-size: 13px;
+	font-weight: 500;
 	color: var(--mrf-muted);
 }
 
@@ -4670,11 +4691,11 @@
 	border: 1px solid color-mix(in srgb, var(--mrf-warn) 42%, transparent);
 	border-radius: var(--mrf-r-2);
 	background: color-mix(in srgb, var(--mrf-warn) 8%, transparent);
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .mrf-notice.is-lock b {
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-notice.is-lock span {
@@ -4698,7 +4719,7 @@
 	align-items: center;
 	gap: 8px;
 	padding: 5px 0;
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .mrf-teamrow-name {
@@ -4713,7 +4734,7 @@
 	border-radius: var(--mrf-r-pill);
 	background: var(--mrf-soft);
 	color: var(--mrf-muted);
-	font-size: 11px;
+	font-size: 12px;
 }
 
 .mrf-teamrow-state.is-1 {
@@ -4728,7 +4749,7 @@
 
 .mrf-teamrow-note {
 	color: var(--mrf-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 }
 
 @media (max-width: 520px) {
@@ -4842,7 +4863,7 @@
 	gap: 3px;
 	font-size: 12px;
 	font-variant-numeric: tabular-nums;
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-delta.up {
@@ -4858,7 +4879,7 @@
 }
 
 .mrf-delta::before {
-	font-size: 10px;
+	font-size: 12px;
 	line-height: 1;
 }
 
@@ -4982,7 +5003,7 @@
 	display: block;
 	margin-bottom: 6px;
 	font-size: 12px;
-	font-weight: 600;
+	font-weight: 500;
 	color: var(--mrf-muted);
 }
 
@@ -5016,7 +5037,7 @@
 	min-height: 16px;
 	margin-top: 5px;
 	color: var(--mrf-danger-text, #b42318);
-	font-size: 11.5px;
+	font-size: 12px;
 	font-style: normal;
 }
 
@@ -5046,7 +5067,7 @@
 }
 
 .mrf-targetrow.is-sum {
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-targetrow.is-readonly {
@@ -5098,7 +5119,7 @@
 	flex: 0 0 auto;
 	width: 20px;
 	color: var(--mrf-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 }
 
 /* 达成率：KPI 卡片里的一小块
@@ -5110,7 +5131,7 @@
 	padding-top: 7px;
 	border-top: 1px dashed color-mix(in srgb, var(--mrf-line) 70%, transparent);
 	color: var(--mrf-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -5125,8 +5146,8 @@
    这里的 b 必须写足权重压过去，不然会继承成大数字。 */
 .mrf-kpi .mrf-target-rate .mrf-tr-top b {
 	display: inline;
-	font-size: 11.5px;
-	font-weight: 600;
+	font-size: 12px;
+	font-weight: 500;
 	line-height: inherit;
 	letter-spacing: normal;
 	color: var(--mrf-ink);
@@ -5184,7 +5205,7 @@
 	gap: 8px;
 	padding: 8px 2px;
 	border-bottom: 1px solid color-mix(in srgb, var(--mrf-line) 70%, transparent);
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .mrf-timeline li:last-child {
@@ -5193,7 +5214,7 @@
 
 .mrf-tl-move {
 	min-width: 96px;
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-tl-move i {
@@ -5206,7 +5227,7 @@
 	flex: 1 1 100%;
 	padding-left: 104px;
 	color: var(--mrf-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 	line-height: 1.6;
 }
 
@@ -5231,7 +5252,7 @@
 	background: transparent;
 	color: inherit;
 	font: inherit;
-	font-weight: 600;
+	font-weight: 500;
 	cursor: pointer;
 }
 
@@ -5267,7 +5288,7 @@
 	gap: 12px;
 	padding: 12px 0 2px;
 	color: var(--mrf-muted);
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .mrf-pager .mrf-btn {
@@ -5299,14 +5320,14 @@
 }
 
 .mrf-empty-state b {
-	font-size: 14px;
-	font-weight: 600;
+	font-size: 15px;
+	font-weight: 500;
 }
 
 .mrf-empty-state p {
 	margin: 0;
 	color: var(--mrf-muted);
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .mrf-empty-act {
@@ -5327,7 +5348,7 @@
 	border-radius: var(--mrf-r-1);
 	background: var(--mrf-bg);
 	color: var(--mrf-ink);
-	font-size: 12.5px;
+	font-size: 13px;
 	font-family: inherit;
 	line-height: 1.5;
 	appearance: none;
@@ -5359,7 +5380,7 @@
 	gap: 8px;
 	padding: 8px 2px;
 	border-bottom: 1px solid color-mix(in srgb, var(--mrf-line) 70%, transparent);
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .mrf-mentions li:last-child {
@@ -5367,12 +5388,12 @@
 }
 
 .mrf-mentions-who {
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-mentions-when {
 	color: var(--mrf-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 }
 
 .mrf-mentions-text {
