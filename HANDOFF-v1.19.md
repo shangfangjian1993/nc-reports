@@ -2,7 +2,7 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-01
-> 当前生产版本：**1.25.0**
+> 当前生产版本：**1.26.0**
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -546,7 +546,21 @@ Nextcloud 原生的几条规矩（`.section` 的定义就是范本）：
 --mrf-primary: var(--color-primary-element, #0082c9);
 ```
 
-**布局：左右分栏（v1.25.0 起）**
+**布局：左右分栏（v1.25.0 起，v1.26.0 按原生截图校准）**
+
+v1.26.0 拿真实的 Nextcloud 文件应用截图逐像素量了一遍（截图 2550x1275，
+浏览器缩放 125% → 逻辑 2040x1020），得到原生规格：
+
+| 项 | 原生值 | 对应变量 |
+|---|---|---|
+| 左栏宽 | 308px | `--navigation-width: 300px` |
+| header 高 | 44px | `$header-height: 44px` |
+| 导航项高 | 34px | — |
+| 列表行高 | 44px | `--default-clickable-area` |
+| 分隔线 | `#ededed` | `--color-border` |
+| 左栏底色 | 白底减 7% | `--color-background-dark` |
+
+左栏底色比内容区暗一档是关键 —— 全是白的话两者会糊在一起，看不出分栏。
 
 照 Nextcloud 的 `app-navigation` + `app-content`：
 
@@ -782,7 +796,38 @@ grep -oE "border-radius: *[0-9]+px" css/style.css | sort | uniq -c   # 硬编码
 导致 480px 下项目行又变回 6 列挤爆。修法是限定范围
 `@media (min-width: 861px) and (max-width: 1200px)`。
 
-### 7.10 改样式前先量 Nextcloud 的真实数值
+### 7.10 类名冲突比想象中容易踩
+
+v1.26.0 加左栏时用了 `.mrf-side`，而 JS 里有 3 处
+`<aside class="mrf-side">`（右侧辅助栏）—— 右侧栏被套上了左栏的
+浅灰底和 8px 内边距，整块变形。
+
+**新加结构前先 grep 类名**：
+
+```bash
+grep -n "mrf-side" reports/js/app.js reports/templates/*.php reports/css/style.css
+```
+
+命名建议：导航用 `.mrf-nav`、辅助栏用 `.mrf-aside`，
+不要让两个语义不同的东西共用一个类名。
+
+### 7.11 用像素测量代替目测
+
+用户给了原生截图要「照着做」时，别靠眼睛估。截图存下来用纯标准库解码
+（没有 PIL 也能做，`zlib` + 手写反滤波），逐行扫描找色带边界：
+
+```python
+# 关键：扫描一条竖线，记录每一段颜色的起止 y
+# 得到的分隔线位置 / 行高 / 底色，比目测准得多
+```
+
+这次量出的几个关键数据：行高 44px（= `--default-clickable-area`）、
+左栏 308px（= 300px + 边框）、分隔线 `#ededed`。
+
+另外注意**浏览器缩放**：截图 2550px 宽不一定是 2550 CSS px。
+先用已知值反推缩放比（header 55/44 = 1.25），再换算其余尺寸。
+
+### 7.12 改样式前先量 Nextcloud 的真实数值
 
 不要凭印象写「Nextcloud 风格」。权威来源在容器里：
 
@@ -794,7 +839,7 @@ $D exec nextcloud base64 /var/www/html/core/css/variables.scss > /tmp/vars.b64
 拉回来解码就能看到圆角、字号、动效时长的官方默认值。
 `core/css/apps.css` 里有 `.section` 的完整定义，是「区块而非卡片」的范本。
 
-### 7.11 删代码时要用「函数清单比对」兜底
+### 7.13 删代码时要用「函数清单比对」兜底
 
 删一整段代码（比如整段 CSV 导入）时，很容易连带删掉**紧邻的、上面的**函数。
 
@@ -815,7 +860,7 @@ missing = funcs('before.js') - funcs('after.js')
 
 比对脚本可以放进 `scripts/` 里，以后删东西直接跑。
 
-### 7.12 改 CSS 的脚本要「失败即写盘」
+### 7.14 改 CSS 的脚本要「失败即写盘」
 
 Python 脚本里如果 `raise SystemExit` 在写文件之前，**前面所有改动都会丢**。
 这次就丢过一次（面板改区块的改动没了，界面还是老样子却看不出来）。
@@ -823,7 +868,7 @@ Python 脚本里如果 `raise SystemExit` 在写文件之前，**前面所有改
 要么每步都写盘，要么先收集所有改动、最后统一写。
 最简单：把所有 `sub()` 调用做完再写，中途失败就打印警告而不是退出。
 
-### 7.13 删 PHP 方法别用正则匹配跨边界
+### 7.15 删 PHP 方法别用正则匹配跨边界
 
 删 `importPayload()` 时用正则找方法边界，结果**跨过了方法结束**，
 把后面 `saveProject` / `deleteProject` / `restoreProject` /
@@ -848,7 +893,7 @@ for need in ['saveProject', 'deleteProject', 'restoreProject', ...]:
 文本匹配会对不上（`projImportUi` 的提示文案变了就匹配失败），
 硬改容易用旧副本覆盖掉新代码。
 
-### 7.14 分页器要重画 + 事件要用委托
+### 7.16 分页器要重画 + 事件要用委托
 
 人员表加分页时踩的坑：
 
@@ -860,7 +905,7 @@ for need in ['saveProject', 'deleteProject', 'restoreProject', ...]:
 还有一条通用规律：**内容重画的地方，事件就得用委托**；
 否则第二次交互必然失效。
 
-### 7.15 拼字符串时别写成 `x += '...' + x`
+### 7.17 拼字符串时别写成 `x += '...' + x`
 
 ```js
 // 错：右侧的 x 读到的是「已经拼过 chips 的 x」，提示条会自己套自己，渲染两遍
@@ -874,7 +919,7 @@ planBody = '<div class="mrf-pullbar">' + chips + '</div>' + planBody;
 现象是页面上同一段提示条出现两次。查的时候用 `out.count("提示条文案")` 数一下出现次数，
 比盯着代码看快。
 
-### 7.16 CSS 里「自我引用的变量」会让 color-mix 算出无效值
+### 7.18 CSS 里「自我引用的变量」会让 color-mix 算出无效值
 
 `reports/css/style.css` 开头（第 23~35 行）有一组兜底写法：
 
@@ -912,7 +957,7 @@ console.log(el.getBoundingClientRect().width, cs.backgroundColor, cs.display);
 
 不要靠猜 —— 同一个 DOM 可以宽度正常、颜色透明。
 
-### 7.17 测试加载的类曾经一直是线上那份（已修）
+### 7.19 测试加载的类曾经一直是线上那份（已修）
 
 **现象**：加了 `Membership::flush()`（只在仓库里有、还没部署），
 测试报 `Call to undefined method OCA\MsflReport\Service\Membership::flush()`。
@@ -974,6 +1019,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 | v1.23.0 | **去掉批量导入**（人员归属 CSV 导入 + 项目批量导入，净删 1001 行） |
 | v1.24.0 | **UI 改造**：变量层映射到原生 `--color-*`、圆角收敛 3 档、卡片改区块、标签页改下划线；顺带修 `bindRowPaste` / `emptyState` 被误删 |
 | v1.25.0 | **左右分栏 + 白色蒙板**：`.mrf-scroll` 加 `--color-main-background`（否则内容压在背景图上不可读）+ 左侧导航栏；合并重复的 `.mrf` 变量块 |
+| v1.26.0 | **左栏照原生还原**：逐像素量原生文件应用截图，左栏 300px + 浅灰底 + 16px 图标导航 + 34px 项高；修 `.mrf-side` 类名冲突与部门看板灰底 |
 
 **原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
 
