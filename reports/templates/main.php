@@ -101,6 +101,7 @@ $icons = [
 	          左边跟内容区对齐。左半放当前上下文，右半放页面主操作。 */ ?>
 	<div class="mrf-toolbar" id="mrf-toolbar">
 		<div class="mrf-toolbar-start" id="mrf-tb-start"></div>
+		<div class="mrf-toolbar-mid" id="mrf-tb-mid"></div>
 		<div class="mrf-toolbar-end" id="mrf-tb-end"></div>
 	</div>
 	<?php if ($excluded): ?>

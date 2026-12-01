@@ -300,11 +300,6 @@
 		return hay.indexOf(q.toLowerCase()) >= 0;
 	}
 
-	function projSortButton(key, label) {
-		return '<button type="button" class="mrf-fbtn' + (state.projSort === key ? ' is-on' : '') + '" data-sort="' + key + '">'
-			+ esc(label) + '</button>';
-	}
-
 	function emptyState(title, desc, actionHtml) {
 		return '<div class="mrf-empty-state">'
 			+ '<div class="mrf-empty-mark" aria-hidden="true">∅</div>'
@@ -390,8 +385,9 @@
 	 * 左边放当前页面的上下文，右边放页面级主操作。
 	 * 页面切换时必须重置，否则上一页的按钮会残留。
 	 */
-	function setToolbar(title, meta, actions, metaHtml) {
+	function setToolbar(title, meta, actions, metaHtml, midHtml) {
 		var start = document.getElementById('mrf-tb-start');
+		var mid = document.getElementById('mrf-tb-mid');
 		var end = document.getElementById('mrf-tb-end');
 		var bar = document.getElementById('mrf-toolbar');
 		if (!start || !end) {
@@ -400,13 +396,17 @@
 		// 页面自带工具栏时（如设置页的 .mrf-sethead）传空，
 		// 整个工具栏隐藏，避免叠两层。
 		if (bar) {
-			bar.classList.toggle('is-empty', !title && !meta && !actions && !metaHtml);
+			bar.classList.toggle('is-empty',
+				!title && !meta && !actions && !metaHtml && !midHtml);
 		}
 		start.innerHTML = (title
 			? '<span class="mrf-toolbar-title">' + esc(title) + '</span>'
 			: '')
 			+ (meta ? '<span class="mrf-toolbar-meta">' + esc(meta) + '</span>' : '')
 			+ (metaHtml || '');
+		if (mid) {
+			mid.innerHTML = midHtml || '';
+		}
 		end.innerHTML = actions || '';
 	}
 
@@ -1957,14 +1957,48 @@
 			// ?new=1：概览页的空状态点「新建项目」跳过来时，直接把新建表单打开
 			state.projectFormOpen = new URLSearchParams(window.location.search).get('new') === '1';
 
-			// 标题 / 数量 / 新建按钮 上移到工具栏（原生 .files-list__header 的位置）
+			// 部门下拉：二级部门用 optgroup 分组，三级部门缩进在组内。
+			// 值直接用部门 id —— matchDept 里靠 LEAVES 判断哪一级。
+			var canFilter = SCOPE !== 'self' && SCOPE !== 'dept3';
+			var deptOpts = '<option value="all">全部部门</option>';
+			if (canFilter) {
+				var l2list = (SCOPE === 'dept2')
+					? DEPT2.filter(function (l2) { return l2.id === MY_DEPT2; })
+					: DEPT2;
+				l2list.forEach(function (l2) {
+					deptOpts += '<optgroup label="' + esc(l2.name) + '">';
+					deptOpts += '<option value="' + esc(l2.id) + '">' + esc(l2.name) + ' · 全部</option>';
+					(l2.children || []).forEach(function (l3) {
+						deptOpts += '<option value="' + esc(l3.id) + '">' + esc(l3.name) + '</option>';
+					});
+					deptOpts += '</optgroup>';
+				});
+				if (SCOPE !== 'dept2') {
+					deptOpts += '<option value="none">未分配</option>';
+				}
+			}
+
+			var sortOpts = '';
+			[['updated', '最近更新'], ['amount', '金额'], ['name', '名称'], ['stage', '阶段']].forEach(function (s) {
+				sortOpts += '<option value="' + s[0] + '"'
+					+ (state.projSort === s[0] ? ' selected' : '') + '>' + s[1] + '</option>';
+			});
+
 			setToolbar(
 				SCOPE === 'self' ? '我的租赁项目' : '租赁项目',
 				'',
 				(CAN.create
 					? '<button type="button" class="mrf-btn sm" id="mrf-new-project">新建项目</button>'
 					: '<span class="mrf-scopetag">' + esc(ME.scopeLabel || '') + '</span>'),
-				'<span class="mrf-toolbar-meta" id="mrf-proj-count">' + projects.length + '</span>'
+				'<span class="mrf-toolbar-meta" id="mrf-proj-count">' + projects.length + '</span>',
+				'<input type="search" id="mrf-proj-q" class="mrf-tb-search" placeholder="搜索项目和客户"'
+					+ ' value="' + esc(state.projQuery) + '" aria-label="搜索项目">'
+				+ (canFilter
+					? '<select id="mrf-proj-dept" class="mrf-tb-select" aria-label="按部门筛选">'
+						+ deptOpts + '</select>'
+					: '')
+				+ '<select id="mrf-proj-sort" class="mrf-tb-select" aria-label="排序">'
+					+ sortOpts + '</select>'
 			);
 
 			var html = '<section class="mrf-panel">';
@@ -1975,15 +2009,6 @@
 			html += '</div>';
 
 			html += '<div id="mrf-project-form"></div>';
-			html += '<div class="mrf-searchbar">'
-				+ '<input type="search" id="mrf-proj-q" class="mrf-msearch" placeholder="搜项目名、客户、负责人" value="' + esc(state.projQuery) + '">'
-				+ '<div class="mrf-sortbar">'
-				+ projSortButton('updated', '最近更新')
-				+ projSortButton('amount', '金额')
-				+ projSortButton('name', '名称')
-				+ projSortButton('stage', '阶段')
-				+ '</div></div>';
-			html += '<div id="mrf-dept-filter"></div>';
 			if (CAN.manage) {
 				html += '<details class="mrf-recycle" id="mrf-recycle-wrap"><summary>回收站</summary>'
 					+ '<div id="mrf-recycle"></div></details>';
@@ -2068,87 +2093,45 @@
 				}
 			}
 
-			function paintFilter() {
-				var box = document.getElementById('mrf-dept-filter');
-				if (!box) {
-					return;
-				}
-				// 客户经理、业务主管只有自己部门，不需要筛
-				if (SCOPE === 'self' || SCOPE === 'dept3') {
-					box.innerHTML = '';
-					return;
-				}
-				if (SCOPE === 'dept2') {
-					var mineDept = DEPT2.filter(function (l2) {
-						return l2.id === MY_DEPT2;
-					})[0];
-					var row2 = '<div class="mrf-filter-row">' + filterBtn('all', '全部');
-					((mineDept && mineDept.children) || []).forEach(function (l3) {
-						row2 += filterBtn(l3.id, l3.name);
+			/**
+			 * 筛选与排序的控件已经移到工具栏（不再是页内的 chips）。
+			 * 这里只负责把 state 同步回控件，并绑定变更事件。
+			 */
+			function bindToolbarFilters() {
+				var qEl = document.getElementById('mrf-proj-q');
+				if (qEl) {
+					qEl.addEventListener('input', function () {
+						state.projQuery = qEl.value;
+						state.projPage = 1;
+						paintList();
 					});
-					row2 += '</div>';
-					box.innerHTML = row2;
-					box.querySelectorAll('[data-d2]').forEach(function (btn) {
-						btn.addEventListener('click', function () {
-							state.deptFilter = btn.dataset.d2;
-							state.dept3Filter = '';
-							paintFilter();
-							paintList();
-						});
-					});
-					return;
 				}
-
-				var row = '<div class="mrf-filter-row">';
-				row += filterBtn('all', '全部');
-				DEPT2.forEach(function (l2) {
-					row += filterBtn(l2.id, l2.name);
-				});
-				row += filterBtn('none', '未分配');
-				row += '</div>';
-
-				var sub = '';
-				var current = DEPT2.filter(function (l2) {
-					return l2.id === state.deptFilter;
-				})[0];
-				if (current && (current.children || []).length > 1) {
-					sub = '<div class="mrf-filter-row is-sub">';
-					sub += filterBtn3('', current.name + '全部');
-					current.children.forEach(function (l3) {
-						sub += filterBtn3(l3.id, l3.name);
-					});
-					sub += '</div>';
-				}
-				box.innerHTML = row + sub;
-
-				box.querySelectorAll('[data-d2]').forEach(function (btn) {
-					btn.addEventListener('click', function () {
-						state.deptFilter = btn.dataset.d2;
+				var dEl = document.getElementById('mrf-proj-dept');
+				if (dEl) {
+					// 当前筛选值回填（可能来自 ?dept= 参数）
+					if (state.deptFilter && dEl.querySelector('option[value="' + state.deptFilter + '"]')) {
+						dEl.value = state.deptFilter;
+					}
+					dEl.addEventListener('change', function () {
+						state.deptFilter = dEl.value;
 						state.dept3Filter = '';
-						paintFilter();
+						state.projPage = 1;
 						paintList();
 					});
-				});
-				box.querySelectorAll('[data-d3]').forEach(function (btn) {
-					btn.addEventListener('click', function () {
-						state.dept3Filter = btn.dataset.d3;
-						paintFilter();
+				}
+				var sEl = document.getElementById('mrf-proj-sort');
+				if (sEl) {
+					sEl.addEventListener('change', function () {
+						state.projSort = sEl.value;
+						state.projPage = 1;
 						paintList();
 					});
-				});
+				}
 			}
 
-			function filterBtn(key, label) {
-				return '<button type="button" class="mrf-fbtn' + (state.deptFilter === key ? ' is-on' : '')
-					+ '" data-d2="' + esc(key) + '">' + esc(label) + '</button>';
-			}
 
-			function filterBtn3(key, label) {
-				return '<button type="button" class="mrf-fbtn' + (state.dept3Filter === key ? ' is-on' : '')
-					+ '" data-d3="' + esc(key) + '">' + esc(label) + '</button>';
-			}
 
-			paintFilter();
+			bindToolbarFilters();
 			paintList();
 
 

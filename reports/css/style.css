@@ -307,12 +307,34 @@
 	display: flex;
 	align-items: center;
 	gap: 4px;
+	/* 两端的段不参与收缩 —— 否则窄屏下按钮会被压到放不下文字。
+	   该让位的是中段的搜索框。 */
+	flex: 0 0 auto;
 	min-width: 0;
 }
 
-.mrf-toolbar-start {
+/* 三段式：左标题 / 中搜索与筛选 / 右操作。
+   中间段吃剩余宽度，窄屏时先压缩它，标题和操作不动。 */
+.mrf-toolbar-mid {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	/* 中段吃掉剩余宽度，内容靠右 —— 跟原生一样：
+	   左边是标题（对应面包屑），右边是工具和操作，中间留白 */
 	flex: 1 1 auto;
+	min-width: 0;
 	overflow: hidden;
+	justify-content: flex-end;
+	padding-right: 8px;
+}
+
+.mrf-toolbar-start {
+	flex: 0 0 auto;
+	overflow: hidden;
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	margin-right: 14px;
 }
 
 .mrf-toolbar-title {
@@ -330,6 +352,61 @@
 	color: var(--mrf-muted);
 	white-space: nowrap;
 	margin-left: 8px;
+	font-variant-numeric: tabular-nums;
+}
+
+/* 工具栏里的搜索与下拉：高度 30，比 34 的行高略收，
+   视觉上是「工具」不是「内容」 */
+.mrf-tb-search {
+	flex: 1 1 180px;
+	min-width: 120px;
+	max-width: 240px;
+	height: 30px;
+	margin: 0;
+	padding: 0 10px;
+	border: 1px solid var(--mrf-line);
+	border-radius: var(--mrf-r-1);
+	background: transparent;
+	font-size: 13px;
+	color: var(--color-main-text);
+	transition: border-color var(--mrf-dur-1) var(--mrf-ease);
+}
+
+.mrf-tb-search::placeholder {
+	color: var(--mrf-muted);
+}
+
+.mrf-tb-search:hover {
+	border-color: var(--color-border-dark, #d0d4d9);
+}
+
+.mrf-tb-search:focus {
+	border-color: var(--mrf-primary);
+	outline: none;
+}
+
+.mrf-tb-select {
+	flex: 0 0 auto;
+	max-width: 132px;
+	height: 30px;
+	margin: 0;
+	padding: 0 6px;
+	border: 1px solid var(--mrf-line);
+	border-radius: var(--mrf-r-1);
+	background: transparent;
+	font-size: 13px;
+	color: var(--color-main-text);
+	cursor: pointer;
+	text-overflow: ellipsis;
+}
+
+.mrf-tb-select:hover {
+	border-color: var(--color-border-dark, #d0d4d9);
+}
+
+.mrf-tb-select:focus {
+	border-color: var(--mrf-primary);
+	outline: none;
 }
 
 .mrf-main > .mrf-view {
@@ -951,9 +1028,41 @@
 		display: none;
 	}
 
+	/* 工具栏放不下四个控件：标题和左栏高亮重复，先去掉；
+	   筛选下拉在手机上用得少，收进搜索——优先保证搜索能打字 */
+	.mrf-toolbar-title {
+		display: none;
+	}
+
+	.mrf-tb-select {
+		display: none;
+	}
+
+	.mrf-tb-search {
+		flex: 1 1 auto;
+		min-width: 72px;
+		max-width: none;
+	}
+
+	.mrf-toolbar-end {
+		gap: 0;
+	}
+
 	.mrf-prow {
 		grid-template-columns: minmax(0, 1fr) auto;
 		gap: 12px;
+		/* 桌面是 44px 单行；窄屏信息折行，高度必须放开 */
+		height: auto;
+		min-height: 44px;
+		padding: 8px;
+	}
+
+	/* 桌面版把名称和描述并成一行（flex）。窄屏行宽不够，
+	   必须折回纵向堆叠，否则三段文字会叠在一起 */
+	.mrf-prow-main {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 1px;
 	}
 
 	/* 类型 / 部门 / 金额 / 主办不再各占一列，改并到名称下方的说明行 */
