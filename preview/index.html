@@ -6,6 +6,46 @@
 <title>周报与项目 · 预览</title>
 <link rel="stylesheet" href="../reports/css/style.css">
 <style>
+	/* 模拟 Nextcloud 主题变量（真实环境由 Nextcloud 注入）。
+	   没有这组值，应用只能吃到 CSS 里的 #fff 兜底，
+	   左栏的「80% 背景 + 20% 主色」会算成纯白，看不出淡蓝。
+	   主色取自线上实例实测：#2d73be。 */
+	:root {
+		--color-main-background: #fff;
+		--color-main-text: #222;
+		--color-text-maxcontrast: #6b6b6b;
+		--color-border: #ededed;
+		--color-border-dark: #d8d8d8;
+		--color-background-hover: #ededed;
+		--color-background-dark: #ededed;
+		--color-primary: #00679e;
+		--color-primary-element: #00679e;
+		--color-background-plain: #2d73be;
+		--color-primary-element-text: #fff;
+		--color-error: #b42318;
+		--color-warning: #d99a00;
+		--color-warning-text: #b54708;
+		--color-success: #2f9e44;
+		--color-success-text: #067647;
+		--border-radius: 3px;
+		--border-radius-large: 10px;
+		--border-radius-pill: 100px;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:root {
+			--color-main-background: #171717;
+			--color-main-text: #ededed;
+			--color-text-maxcontrast: #a8a8a8;
+			--color-border: #333;
+			--color-border-dark: #444;
+			--color-background-hover: #222;
+			--color-background-dark: #1f1f1f;
+			--color-primary: #4a9eff;
+			--color-primary-element: #4a9eff;
+		}
+	}
+
 	/* 预览壳只提供最小环境：Nextcloud 的 #content 是 overflow:clip，
 	   应用自己套了 .mrf-scroll 滚动容器，这里给一个可视高度。 */
 	html, body {

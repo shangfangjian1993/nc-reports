@@ -40,6 +40,15 @@
 	--mrf-radius: var(--border-radius-large, 10px);
 	--mrf-r-pill: var(--border-radius-pill, 100px);
 
+	/* 左栏底色 = 原生文件应用那种淡蓝。
+	   原理：Nextcloud 的左栏是「半透明白叠在 body 背景上」，
+	   body 背景色是 --color-background-plain（本实例 #2d73be），
+	   不是 --color-primary（那个 #00679e 偏深，会调出 #cce1ec）。
+	   80% 白 + 20% #2d73be = #d5e3f2，与原生截图完全一致。 */
+	--mrf-nav-bg: color-mix(in srgb,
+		var(--color-main-background, #fff) 80%,
+		var(--color-background-plain, var(--color-primary, #0082c9)) 20%);
+
 	/* —— 布局尺寸：照 Nextcloud 的 --navigation-width: 300px —— */
 	--mrf-side-w: 300px;
 	--mrf-content-w: 1180px;
@@ -131,7 +140,11 @@
 	overflow-y: auto;
 	overflow-x: hidden;
 	border-right: 1px solid var(--color-border, #ededed);
+	/* 原生左栏不是灰底，是「半透明白叠在蓝色主色上」。
+	   截图实测 #d5e3f2 = 80% 白 + 20% 主色(#2d73be)，这里照这个比例调，
+	   不写死色值 —— 换主题 / 深色模式会跟着变。 */
 	background: var(--color-background-dark, #ededed);
+	background: var(--mrf-nav-bg);
 }
 
 .mrf-nav-head {
@@ -188,12 +201,13 @@
 }
 
 .mrf-nav-link:hover {
-	background: var(--mrf-soft);
+	/* 淡蓝底上叠白会变浅，比直接盖一层灰更自然 */
+	background: color-mix(in srgb, var(--color-main-background, #fff) 55%, transparent);
 	color: var(--color-main-text);
 }
 
 .mrf-nav-link.is-active {
-	background: color-mix(in srgb, var(--mrf-primary) 14%, transparent);
+	background: color-mix(in srgb, var(--mrf-primary) 18%, transparent);
 	color: var(--mrf-primary);
 	font-weight: 500;
 }
