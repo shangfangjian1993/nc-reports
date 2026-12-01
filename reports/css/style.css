@@ -4409,56 +4409,6 @@
 	font-weight: 600;
 }
 
-/* ---------- CSV 批量导入人员归属 ---------- */
-
-.mrf-importbar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	margin: 0 0 10px;
-}
-
-.mrf-filelabel {
-	position: relative;
-	cursor: pointer;
-}
-
-.mrf-impbox {
-	margin: 0 0 12px;
-	border: 1px solid var(--mrf-line);
-	border-radius: 10px;
-	background: var(--mrf-soft);
-	overflow: hidden;
-}
-
-.mrf-impbox-head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	padding: 10px 12px;
-	border-bottom: 1px solid var(--mrf-line);
-	font-size: 12.5px;
-}
-
-.mrf-impbox-head b {
-	font-weight: 600;
-}
-
-.mrf-impbox-head span {
-	margin-right: auto;
-	color: var(--mrf-muted);
-}
-
-.mrf-imptable td {
-	vertical-align: top;
-}
-
-.mrf-imptable tr.is-err {
-	background: var(--mrf-danger-faint);
-}
-
 /* ---------- 配置向导 ---------- */
 
 .mrf-wizard {
@@ -4852,7 +4802,6 @@
 	.mrf-head-actions,
 	.mrf-form-foot,
 	.mrf-sethead,
-	.mrf-importbar,
 	.mrf-bulkbar,
 	.mrf-recycle,
 	.mrf-icon,

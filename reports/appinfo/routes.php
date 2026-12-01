@@ -28,7 +28,6 @@ return [
 		['name' => 'project_api#deletedProjects', 'url' => '/api/projects/deleted', 'verb' => 'GET'],
 		['name' => 'project_api#projectAudit', 'url' => '/api/project/{id}/audit', 'verb' => 'GET'],
 		['name' => 'project_api#projectMentions', 'url' => '/api/project/{id}/mentions', 'verb' => 'GET'],
-		['name' => 'project_api#importProjects', 'url' => '/api/project/import', 'verb' => 'POST'],
 		['name' => 'project_api#moveStage', 'url' => '/api/project/{id}/stage', 'verb' => 'POST'],
 		['name' => 'project_api#projectDetail', 'url' => '/api/project/{id}', 'verb' => 'GET'],
 

@@ -5,7 +5,7 @@
 	<name>周报与项目</name>
 	<summary>每周工作汇报与项目任务管理</summary>
 	<description>部门内部使用的每周工作汇报与项目管理工具：按周填写工作汇报，按项目跟踪任务与进度，支持提交统计与自动提醒。</description>
-	<version>1.22.0</version>
+	<version>1.23.0</version>
 	<licence>agpl</licence>
 	<author>msflcloud</author>
 	<namespace>MsflReport</namespace>

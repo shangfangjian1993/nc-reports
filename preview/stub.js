@@ -492,9 +492,6 @@
 			if (path.indexOf('/api/project/') === 0 && path.indexOf('/audit') < 0) {
 				return projectApi(path.split('/').pop());
 			}
-			if (path.indexOf('/api/project/import') === 0) {
-				return {ok: true, done: 2, failed: 0, results: [{index: 1, ok: true}, {index: 2, ok: true}]};
-			}
 			if (path.indexOf('/api/projects/deleted') === 0) {
 				// 几条不同删除时间的，验证排序
 				return {projects: [
