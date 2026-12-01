@@ -13,13 +13,20 @@ use PHPUnit\Framework\TestCase;
  * 测试基类：把组织配置固定住，跑完还原。
  *
  * 测试不能依赖线上配置——线上改了部门树，测试就不该跟着变。
+ * 独立模式（默认）下 IConfig 是内存版（见 bootstrap.php），根本碰不到真实的 appconfig。
  */
 abstract class BaseTestCase extends TestCase {
 
 	protected string $savedConfig = '';
 
+	/** 独立模式的内存 appconfig：[app][key] => value，整个测试进程共用 */
+	protected static array $appValues = [];
+
 	protected function setUp(): void {
 		parent::setUp();
+		if (\defined('MSFL_TEST_STANDALONE') && MSFL_TEST_STANDALONE) {
+			\OC::$server->set(IConfig::class, $this->memoryConfig());
+		}
 		$this->savedConfig = (string)Server::get(IConfig::class)->getAppValue('reports', 'org_config', '');
 	}
 
@@ -27,6 +34,31 @@ abstract class BaseTestCase extends TestCase {
 		Server::get(IConfig::class)->setAppValue('reports', 'org_config', $this->savedConfig);
 		Org::flush();
 		parent::tearDown();
+	}
+
+	/**
+	 * 内存版 IConfig：只实现应用用到的 app 级读写，其余方法返回桩默认值。
+	 */
+	protected function memoryConfig(): IConfig {
+		$cfg = $this->createStub(IConfig::class);
+		$cfg->method('getAppValue')->willReturnCallback(
+			static fn (string $app, string $key, $default = ''): string =>
+				(string)(self::$appValues[$app][$key] ?? $default)
+		);
+		$cfg->method('setAppValue')->willReturnCallback(
+			static function (string $app, string $key, $value): void {
+				self::$appValues[$app][$key] = (string)$value;
+			}
+		);
+		$cfg->method('deleteAppValue')->willReturnCallback(
+			static function (string $app, string $key): void {
+				unset(self::$appValues[$app][$key]);
+			}
+		);
+		$cfg->method('getAppKeys')->willReturnCallback(
+			static fn (string $app): array => array_keys(self::$appValues[$app] ?? [])
+		);
+		return $cfg;
 	}
 
 	/**
