@@ -19,16 +19,6 @@
 	#content {
 		height: 100vh;
 	}
-	.mrf-scroll {
-		padding: 16px;
-	}
-	/* 预览时让 .mrf 精确等于视口宽度，和真实 Nextcloud 里 #content 的
-	   padding 差异会被抵消掉，这样断点测试的临界值才准。 */
-	@media (max-width: 640px) {
-		.mrf-scroll {
-			padding: 0;
-		}
-	}
 	@media (prefers-color-scheme: dark) {
 		body { background: #1b1b1b; }
 	}
@@ -43,25 +33,28 @@
 	data-org="" data-role="" data-roles="" data-group-plan=""
 	data-my-dept="hb3" data-my-dept2="hb" data-my-dept-label="湖北业务部 · 湖北三部"
 	data-can-configure="1">
-	<header class="mrf-head">
-		<div>
-			<h1 class="mrf-title">周报与项目</h1>
-			<p class="mrf-sub">第 49 周 · 11/23 - 11/29 · 湖北业务部 · 湖北三部</p>
+	<nav class="mrf-side" aria-label="主导航">
+		<div class="mrf-side-head">
+			<span class="mrf-side-title">周报与项目</span>
+			<span class="mrf-side-sub">第 49 周 · 11/23 - 11/29</span>
 		</div>
-		<div class="mrf-head-actions">
-			<span class="mrf-rolebadge" title="预览"><b>总经理</b><em>全辖</em></span>
+		<ul class="mrf-side-nav">
+			<li><a href="?page=dashboard" class="mrf-side-link">概览</a></li>
+			<li><a href="?page=reports" class="mrf-side-link">每周汇报</a></li>
+			<li><a href="?page=projects" class="mrf-side-link">项目</a></li>
+			<li><a href="?page=team" class="mrf-side-link">组织</a></li>
+			<li><a href="?page=settings" class="mrf-side-link">设置</a></li>
+		</ul>
+		<div class="mrf-side-foot">
+			<span class="mrf-side-role" title="预览"><b>总经理</b><em>全辖</em></span>
+			<span class="mrf-side-dept">湖北业务部 · 湖北三部</span>
 		</div>
-	</header>
-	<nav class="mrf-tabs">
-		<a href="?page=dashboard" class="mrf-tab">概览</a>
-		<a href="?page=reports" class="mrf-tab">每周汇报</a>
-		<a href="?page=projects" class="mrf-tab">项目</a>
-		<a href="?page=team" class="mrf-tab">组织</a>
-		<a href="?page=settings" class="mrf-tab">设置</a>
 	</nav>
-	<main id="mrf-view" class="mrf-view">
-		<div class="mrf-loading">正在加载…</div>
-	</main>
+	<div class="mrf-main">
+		<main id="mrf-view" class="mrf-view">
+			<div class="mrf-loading">正在加载…</div>
+		</main>
+	</div>
 </div>
 </div>
 </div>
@@ -89,7 +82,7 @@
 	var root = document.getElementById('mrf');
 	root.dataset.page = page;
 	// tab 高亮跟随当前页（原来写死在「概览」上）
-	document.querySelectorAll('.mrf-tab').forEach(function (a) {
+	document.querySelectorAll('.mrf-side-link').forEach(function (a) {
 		var href = a.getAttribute('href') || '';
 		var key = href.replace(/^\?page=/, '');
 		var on = key === page || (page === 'project' && key === 'projects');

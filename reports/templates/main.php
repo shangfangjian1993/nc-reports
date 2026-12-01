@@ -41,33 +41,42 @@ $active = $page === 'project' ? 'projects' : $page;
 	 data-my-dept-label="<?php p($_['myDeptLabel'] ?? ''); ?>"
 	 data-can-configure="<?php p(!empty($_['canConfigure']) ? '1' : '0'); ?>">
 
-	<header class="mrf-head">
-		<div>
-			<h1 class="mrf-title">周报与项目</h1>
-			<p class="mrf-sub"><?php p($_['weekLabel'] ?? ''); ?><?php if (!empty($role['deptLabel']) && $role['deptLabel'] !== $unassigned) {
-				echo ' · ';
-				p($role['deptLabel']);
-			} ?></p>
+	<?php /* 左侧导航：跟 Nextcloud 的 app-navigation 一样，白底 + 右侧细线 */ ?>
+	<nav class="mrf-side" aria-label="主导航">
+		<div class="mrf-side-head">
+			<span class="mrf-side-title">周报与项目</span>
+			<span class="mrf-side-sub"><?php p($_['weekLabel'] ?? ''); ?></span>
 		</div>
-		<div class="mrf-head-actions">
+
+		<ul class="mrf-side-nav">
+			<?php foreach ($tabs as $key => $label): ?>
+				<li>
+					<a href="<?php p($urls[$key] ?? '#'); ?>"
+					   class="mrf-side-link<?php if ($active === $key) {
+					   	p(' is-active');
+					   } ?>"
+					   <?php if ($active === $key) {
+					   	echo 'aria-current="page"';
+					   } ?>><?php p($label); ?></a>
+				</li>
+			<?php endforeach; ?>
+		</ul>
+
+		<div class="mrf-side-foot">
 			<?php if (!empty($role['name'])): ?>
-				<span class="mrf-rolebadge" title="<?php p($role['hint'] ?? ''); ?>">
+				<span class="mrf-side-role" title="<?php p($role['hint'] ?? ''); ?>">
 					<b><?php p($role['name']); ?></b>
 					<em><?php p($role['scopeLabel'] ?? ''); ?></em>
 				</span>
 			<?php endif; ?>
+			<?php if (!empty($role['deptLabel']) && $role['deptLabel'] !== $unassigned): ?>
+				<span class="mrf-side-dept"><?php p($role['deptLabel']); ?></span>
+			<?php endif; ?>
 		</div>
-	</header>
-
-	<nav class="mrf-tabs">
-		<?php foreach ($tabs as $key => $label): ?>
-			<a href="<?php p($urls[$key] ?? '#'); ?>"
-			   class="mrf-tab<?php if ($active === $key) {
-			   	p(' is-active');
-			   } ?>"><?php p($label); ?></a>
-		<?php endforeach; ?>
 	</nav>
 
+	<?php /* 右侧内容区：自带滚动，白底 */ ?>
+	<div class="mrf-main">
 	<?php if ($excluded): ?>
 	<div class="mrf-empty">
 		<p>这个应用只给业务人员使用，你所在的 <strong><?php p($_['creditDept'] ?? '信审'); ?></strong> 组不参与周报与项目流程。</p>
@@ -83,5 +92,6 @@ $active = $page === 'project' ? 'projects' : $page;
 			<div class="mrf-loading">正在加载…</div>
 		</main>
 	<?php endif; ?>
+	</div>
 </div>
 </div>

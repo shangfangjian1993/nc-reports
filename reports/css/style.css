@@ -6,15 +6,18 @@
    - 全部颜色走 Nextcloud CSS 变量，自动适配浅色/深色主题
    ============================================================ */
 
-/* Nextcloud 的 #content 是 overflow:clip，必须自带滚动容器，
-   否则内容超出视口高度会被直接裁掉（手机尤其明显） */
+/* Nextcloud 的 #content 是 overflow:clip，而且**没有背景色** ——
+   它的白底来自原生应用的 #app-content。我们这个应用是自定义模板，
+   没有那个 id，所以内容会直接压在 body 的背景图上，完全不可读。
+   这层 background 就是那块「白色蒙板」。
+   同时 #content 是 overflow:clip，必须自带滚动容器，
+   否则内容超出视口高度会被直接裁掉（手机尤其明显）。 */
 .mrf-scroll {
 	flex: 1 1 auto;
 	min-width: 0;
 	height: var(--body-height, 100%);
-	overflow-y: auto;
-	overflow-x: hidden;
-	-webkit-overflow-scrolling: touch;
+	background: var(--color-main-background, #fff);
+	overflow: hidden;
 }
 
 .mrf {
@@ -32,6 +35,10 @@
 	--mrf-r-3: var(--border-radius-large, 10px);
 	--mrf-radius: var(--border-radius-large, 10px);
 	--mrf-r-pill: var(--border-radius-pill, 100px);
+
+	/* —— 布局尺寸 —— */
+	--mrf-side-w: 232px;
+	--mrf-content-w: 1180px;
 
 	/* —— 间距：原生节奏是 4px 的倍数 —— */
 	--mrf-gap: 24px;
@@ -91,19 +98,137 @@
 
 	--mrf-toast-bg: var(--color-main-background, #22242a);
 	--mrf-toast-ink: var(--color-main-text, #fff);
+}
 
+/* ---------- 左右分栏：跟 Nextcloud 的 app-navigation + app-content 一样 ---------- */
+
+.mrf {
+	display: grid;
+	grid-template-columns: var(--mrf-side-w) minmax(0, 1fr);
+	height: 100%;
+	color: var(--color-main-text, #16181d);
+	font-size: var(--mrf-fs-2);
+	line-height: 1.5;
+}
+
+/* —— 左栏：导航 —— */
+.mrf-side {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	height: 100%;
+	padding: 16px 10px 12px;
+	overflow-y: auto;
+	overflow-x: hidden;
+	border-right: 1px solid var(--mrf-line);
+	background: var(--color-main-background, #fff);
+}
+
+.mrf-side-head {
+	padding: 2px 10px 14px;
+	margin-bottom: 8px;
+	border-bottom: 1px solid var(--mrf-line);
+}
+
+.mrf-side-title {
+	display: block;
+	font-size: var(--mrf-fs-3);
+	font-weight: 500;
+	line-height: 1.35;
+}
+
+.mrf-side-sub {
+	display: block;
+	margin-top: 2px;
+	font-size: var(--mrf-fs-1);
+	color: var(--mrf-muted);
+}
+
+.mrf-side-nav {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mrf-side-link {
+	display: flex;
+	align-items: center;
+	min-height: 36px;
+	padding: 0 10px;
+	border-radius: var(--mrf-r-1);
+	color: var(--mrf-muted);
+	font-size: var(--mrf-fs-3);
+	text-decoration: none;
+	white-space: nowrap;
+	transition: background var(--mrf-dur-1) var(--mrf-ease), color var(--mrf-dur-1) var(--mrf-ease);
+}
+
+.mrf-side-link:hover {
+	background: var(--mrf-soft);
+	color: var(--color-main-text);
+}
+
+.mrf-side-link.is-active {
+	background: color-mix(in srgb, var(--mrf-primary) 12%, transparent);
+	color: var(--mrf-primary);
+	font-weight: 500;
+}
+
+.mrf-side-link:focus-visible {
+	outline: 2px solid var(--mrf-primary);
+	outline-offset: -2px;
+}
+
+.mrf-side-foot {
+	margin-top: auto;
+	padding-top: 12px;
+	border-top: 1px solid var(--mrf-line);
+}
+
+.mrf-side-role {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	padding: 4px 10px 2px;
+}
+
+.mrf-side-role b {
+	font-size: var(--mrf-fs-2);
+	font-weight: 500;
+}
+
+.mrf-side-role em {
+	font-size: var(--mrf-fs-1);
+	font-style: normal;
+	color: var(--mrf-muted);
+}
+
+.mrf-side-dept {
+	display: block;
+	padding: 0 10px;
+	font-size: var(--mrf-fs-1);
+	color: var(--mrf-muted);
+}
+
+/* —— 右栏：内容，自己滚动 —— */
+.mrf-main {
+	height: 100%;
+	padding: 24px 30px 40px;
+	overflow-y: auto;
+	overflow-x: hidden;
+	-webkit-overflow-scrolling: touch;
+}
+
+.mrf-main > .mrf-view {
+	max-width: var(--mrf-content-w);
+	margin: 0 auto;
 }
 
 /* ---------- 页头 ---------- */
-
-.mrf-head {
-	display: flex;
-	align-items: flex-end;
-	justify-content: space-between;
-	gap: 20px;
-	flex-wrap: wrap;
-	margin-bottom: 18px;
-}
 
 .mrf-title {
 	margin: 0;
@@ -128,41 +253,8 @@
 /* ---------- 分段导航（胶囊） ---------- */
 
 /* 标签页容器：原生是一排文字 + 底部一条线，不用药丸底 */
-.mrf-tabs {
-	display: flex;
-	align-self: flex-start;
-	gap: 4px;
-	padding: 0;
-	margin-bottom: 26px;
-	border-radius: 0;
-	background: transparent;
-	border: 0;
-	border-bottom: 1px solid var(--mrf-line);
-}
 
 /* 标签页：Nextcloud 用下划线表示选中，不是药丸底色 */
-.mrf-tab {
-	padding: 9px 14px;
-	border-bottom: 2px solid transparent;
-	border-radius: 0;
-	font-size: var(--mrf-fs-2);
-	font-weight: 500;
-	color: var(--mrf-muted);
-	text-decoration: none;
-	line-height: 1.4;
-	transition: border-color var(--mrf-dur-1) var(--mrf-ease), color var(--mrf-dur-1) var(--mrf-ease);
-}
-
-.mrf-tab:hover {
-	color: var(--color-main-text);
-}
-
-.mrf-tab.is-active {
-	border-bottom-color: var(--mrf-primary);
-	background: transparent;
-	color: var(--color-main-text);
-	font-weight: 500;
-}
 
 /* ---------- 视图容器 ---------- */
 
@@ -196,7 +288,8 @@
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-@media (max-width: 860px) {
+/* 侧栏在 1024 变顶部条，内容区同步变单列，避免双栏被压塌 */
+@media (max-width: 1024px) {
 	.mrf-cols,
 	.mrf-cols.is-even {
 		grid-template-columns: minmax(0, 1fr);
@@ -1344,9 +1437,6 @@
 	.mrf-hero {
 		box-shadow: none;
 	}
-
-	.mrf-tab.is-active {
-	}
 }
 
 /* ---------- 窄屏 ---------- */
@@ -1366,10 +1456,6 @@
 
 	.mrf-hero {
 		padding: 18px;
-	}
-
-	.mrf-tab {
-		padding: 7px 13px;
 	}
 }
 
@@ -1727,9 +1813,6 @@
 	}
 
 	/* 触控目标不小于 38px */
-	.mrf-tab {
-		padding: 9px 15px;
-	}
 
 	.mrf-btn {
 		min-height: 38px;
@@ -2413,23 +2496,6 @@
 }
 
 @media (max-width: 520px) {
-	.mrf-tabs {
-		display: flex;
-		width: 100%;
-		overflow-x: auto;
-		scrollbar-width: none;
-	}
-
-	.mrf-tabs::-webkit-scrollbar {
-		display: none;
-	}
-
-	.mrf-tab {
-		flex: 1 0 auto;
-		padding: 7px 11px;
-		font-size: 12.5px;
-		text-align: center;
-	}
 
 	}
 
@@ -3596,31 +3662,6 @@
    动效 3 档：120 微反馈 · 200 常规 · 320 进入，统一一条曲线
    ============================================================ */
 
-.mrf {
-	--mrf-r-1: 6px;
-	--mrf-r-2: 10px;
-	--mrf-r-3: 14px;
-	--mrf-r-pill: 999px;
-
-	--mrf-fs-1: 11px;
-	--mrf-fs-2: 12px;
-	--mrf-fs-3: 13.5px;
-	--mrf-fs-4: 15px;
-	--mrf-fs-5: 19px;
-	--mrf-fs-num: 26px;
-
-	--mrf-dur-1: 120ms;
-	--mrf-dur-2: 200ms;
-	--mrf-dur-3: 320ms;
-	--mrf-ease: cubic-bezier(.22, .61, .36, 1);
-
-	--mrf-gap-2: 16px;
-	--mrf-shadow-1: 0 1px 2px rgba(20, 24, 32, .04);
-	--mrf-shadow-2: 0 10px 28px -14px rgba(20, 24, 32, .28);
-	--mrf-ring: color-mix(in srgb, var(--mrf-primary) 20%, transparent);
-	--mrf-tap: color-mix(in srgb, var(--color-main-text) 5%, transparent);
-}
-
 /* ---------- 1. 字号归位：同类信息只有一个字号 ---------- */
 
 .mrf-kpi b {
@@ -3705,7 +3746,6 @@
 	border-radius: var(--mrf-r-2);
 }
 
-.mrf-tab,
 .mrf-chip,
 .mrf-pill,
 .mrf-memchip,
@@ -3719,7 +3759,6 @@
 
 .mrf-btn,
 .mrf-icon,
-.mrf-tab,
 .mrf-chip.as-btn,
 .mrf-memchip,
 .mrf-setnav-btn,
@@ -3774,7 +3813,6 @@
 
 /* 焦点环统一：只在键盘操作时出现 */
 .mrf-btn:focus-visible,
-.mrf-tab:focus-visible,
 .mrf-chip.as-btn:focus-visible,
 .mrf-memchip:focus-visible,
 .mrf-setnav-btn:focus-visible,
@@ -3807,7 +3845,6 @@
 	background: transparent;
 }
 
-.mrf-tab,
 .mrf-setnav-btn {
 	min-height: 32px;
 	padding: 0 16px;
@@ -3824,7 +3861,6 @@
 	cursor: pointer;
 }
 
-.mrf-tab.is-active,
 .mrf-setnav-btn.is-active {
 	border-bottom-color: var(--mrf-primary);
 	background: transparent;
@@ -4322,20 +4358,6 @@
 /* ---------- 13. 窄屏：标签可横向滑动、部门名让位 ---------- */
 
 @media (max-width: 860px) {
-	.mrf-tabs {
-		max-width: 100%;
-		overflow-x: auto;
-		scrollbar-width: none;
-		-webkit-overflow-scrolling: touch;
-	}
-
-	.mrf-tabs::-webkit-scrollbar {
-		display: none;
-	}
-
-	.mrf-tab {
-		flex: 0 0 auto;
-	}
 
 	.mrf-l2-head {
 		flex-wrap: nowrap;
@@ -4361,18 +4383,6 @@
 }
 
 @media (max-width: 520px) {
-	.mrf-tabs {
-		padding: 2px;
-	}
-
-	.mrf-tab {
-		padding: 0 10px;
-		font-size: 12.5px;
-	}
-
-	.mrf-tab.is-active {
-		padding: 0 12px;
-	}
 }
 
 /* 部门看板去掉内层圆角，只保留格线，避免出现「卡中卡」 */
@@ -4828,7 +4838,6 @@
 		max-width: none !important;
 	}
 
-	.mrf-tabs,
 	.mrf-head-actions,
 	.mrf-form-foot,
 	.mrf-sethead,
@@ -5325,4 +5334,99 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+/* ---------- 中间宽度：内容区被侧栏挤窄，项目行要收列宽 ----------
+   注意范围必须从 861px 起：860px 以下是手机布局（两列），
+   这个断点写在文件末尾，不限定下限会把手机布局覆盖掉。 */
+
+@media (min-width: 861px) and (max-width: 1200px) {
+	.mrf-prow {
+		grid-template-columns: minmax(0, 1fr) 64px 66px 68px 70px 50px 46px;
+		gap: 10px;
+	}
+}
+
+/* ---------- 分栏响应式：窄屏回到上下结构 ---------- */
+
+@media (max-width: 1024px) {
+	.mrf {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr);
+	}
+
+	.mrf-side {
+		flex-direction: row;
+		align-items: center;
+		gap: 10px;
+		height: auto;
+		padding: 8px 14px;
+		overflow-x: auto;
+		overflow-y: hidden;
+		border-right: 0;
+		border-bottom: 1px solid var(--mrf-line);
+	}
+
+	.mrf-side-head {
+		flex: 0 0 auto;
+		padding: 0 12px 0 0;
+		margin: 0;
+		border-bottom: 0;
+		border-right: 1px solid var(--mrf-line);
+		white-space: nowrap;
+	}
+
+	.mrf-side-sub {
+		display: none;
+	}
+
+	.mrf-side-nav {
+		flex-direction: row;
+		gap: 2px;
+	}
+
+	.mrf-side-link {
+		min-height: 32px;
+		padding: 0 12px;
+	}
+
+	.mrf-side-foot {
+		display: none;
+	}
+
+	.mrf-main {
+		padding: 18px 20px 32px;
+	}
+
+	.mrf-panel {
+		padding: 0 20px 20px;
+	}
+
+	.mrf-panel.mrf-panel-form {
+		padding: 0 20px 22px;
+	}
+}
+
+@media (max-width: 520px) {
+	.mrf-side {
+		gap: 8px;
+		padding: 6px 10px;
+	}
+
+	.mrf-side-head {
+		padding-right: 8px;
+	}
+
+	.mrf-side-title {
+		font-size: var(--mrf-fs-2);
+	}
+
+	.mrf-side-link {
+		padding: 0 10px;
+		font-size: var(--mrf-fs-2);
+	}
+
+	.mrf-main {
+		padding: 14px 14px 28px;
+	}
 }
