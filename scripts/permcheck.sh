@@ -429,28 +429,30 @@ try:
         run(f"POST /api/task 新建 [{k}]", ("POST", "/api/task"), lambda me, f=f: gate(me, can_edit(me, f)),
             lambda me, c, f=f: c.api("POST", "/api/task", {"projectId": f["id"], "title": f"{TAG}t-{me['col']}"}))
 
-    # 指派给 am、项目是总经理建在湖北一部的：am 是被指派人，但不能改这个项目
+    # 1.31.7 起的任务规则：被指派人须在成员池且能看到项目；没有编辑权的被指派人只能用 /status 改状态，
+    # saveTask 一律 403。夹具：总经理建在湖北一部的项目，指派给渠道经理 chn（全辖可见、只改自己的 → 看得到改不了）
     fg = FIX["hb1-gm"]
-    T_TITLE = f"{TAG}assigned-to-am"
-    tid = new_task_sql(fg["id"], T_TITLE, "am")
+    T_TITLE = f"{TAG}assigned-to-chn"
+    tid = new_task_sql(fg["id"], T_TITLE, "chn")
     def reset_task(*_):
-        sql(f"UPDATE oc_msflreport_tasks SET title='{T_TITLE}', description='', assignee_id='am', status='todo', "
+        sql(f"UPDATE oc_msflreport_tasks SET title='{T_TITLE}', description='', assignee_id='chn', status='todo', "
             f"priority=1, due_date=NULL WHERE id={tid}")
-    base = {"id": tid, "title": T_TITLE, "description": "", "assigneeId": "am", "priority": 1, "dueDate": "", "status": "todo"}
-    is_assignee = lambda me: me["uid"] == "am"
-    run("POST /api/task/{id}/status（指派给 am）", ("POST", "/api/task/{id}/status"),
+    base = {"id": tid, "title": T_TITLE, "description": "", "assigneeId": "chn", "priority": 1, "dueDate": "", "status": "todo"}
+    is_assignee = lambda me: me["uid"] == "chn"
+    run("POST /api/task/{id}/status（指派给 chn，被指派人可以）", ("POST", "/api/task/{id}/status"),
         lambda me: gate(me, can_edit(me, fg) or is_assignee(me)),
         lambda me, c: c.api("POST", f"/api/task/{tid}/status", {"status": "doing"}), after=reset_task)
-    run("POST /api/task 编辑：只改状态（被指派人可以）", ("POST", "/api/task"),
-        lambda me: gate(me, can_edit(me, fg) or is_assignee(me)),
+    run("POST /api/task 编辑：只改状态（被指派人应走 /status，saveTask 403）", ("POST", "/api/task"),
+        lambda me: gate(me, can_edit(me, fg)),
         lambda me, c: c.api("POST", "/api/task", dict(base, status="doing")), after=reset_task)
-    KNOWN["POST /api/task 编辑：改标题（被指派人应 403）"] = "main 已知越权：被指派人可经 saveTask 改全部字段（fix/sec-deploy 在修）"
     run("POST /api/task 编辑：改标题（被指派人应 403）", ("POST", "/api/task"),
         lambda me: gate(me, can_edit(me, fg)),
         lambda me, c: c.api("POST", "/api/task", dict(base, title=T_TITLE + "-x")), after=reset_task)
-    KNOWN["POST /api/task 编辑：转派他人（被指派人应 403）"] = "main 已知越权：被指派人可经 saveTask 改指派（fix/sec-deploy 在修）"
-    run("POST /api/task 编辑：转派他人（被指派人应 403）", ("POST", "/api/task"),
+    run("POST /api/task 编辑：转派给 sup_hb1（被指派人应 403）", ("POST", "/api/task"),
         lambda me: gate(me, can_edit(me, fg)),
+        lambda me, c: c.api("POST", "/api/task", dict(base, assigneeId="sup_hb1")), after=reset_task)
+    run("POST /api/task 编辑：转派给看不到项目的 pc_am（应 400 bad-assignee）", ("POST", "/api/task"),
+        lambda me: gate(me, can_edit(me, fg), yes=400),
         lambda me, c: c.api("POST", "/api/task", dict(base, assigneeId="pc_am")), after=reset_task)
     def del_task(me, c):
         t = new_task_sql(fg["id"], f"{TAG}del-{me['col']}", "am")
