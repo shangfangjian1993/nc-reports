@@ -2809,7 +2809,7 @@
 			html += '</ul></details></div></section>';
 
 			html += '</aside></div>';
-			setToolbar('组织', people.length + ' 人');
+			setToolbar('组织', num(data.total) + ' 人');
 			view.innerHTML = html;
 		}).catch(function (err) {
 			view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
