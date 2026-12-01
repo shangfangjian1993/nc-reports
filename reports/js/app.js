@@ -742,6 +742,7 @@
 				: SCOPE_WORD[SCOPE] + '范围内已提交 ' + done + ' 人，还有 ' + pending.length + ' 人没交。')) + '</p>';
 
 		// 部门维度：谁没交，按部门分组，取代原来散落在看板行里的「汇报 x/y」
+		// 部门多时收进折叠：默认给结论（「差 N 人」），展开看是哪个部门
 		var groups = {};
 		(depts || []).forEach(function (d) {
 			if (d.level !== 2 && d.level !== 3) {
@@ -754,18 +755,34 @@
 		});
 		var gk = Object.keys(groups);
 		if (gk.length) {
-			html += '<div class="mrf-dist mrf-dist-gap">';
-			gk.forEach(function (k) {
-				var g = groups[k];
-				html += '<div class="mrf-dist-row"><span>' + esc(g.name) + '</span>'
-					+ '<b>' + g.done + ' / ' + g.total + '</b>'
-					+ '<em class="is-warn">差 ' + (g.total - g.done) + ' 人</em></div>';
-			});
-			html += '</div>';
+			var gapTotal = 0;
+			gk.forEach(function (k) { gapTotal += groups[k].total - groups[k].done; });
+			if (gk.length > 4) {
+				html += '<details class="mrf-pendingfold"><summary>按部门看（' + gk.length + ' 个部门，差 ' + gapTotal + ' 人）</summary>';
+				html += '<div class="mrf-dist mrf-dist-gap">';
+				gk.forEach(function (k) {
+					var g = groups[k];
+					html += '<div class="mrf-dist-row"><span>' + esc(g.name) + '</span>'
+						+ '<b>' + g.done + ' / ' + g.total + '</b>'
+						+ '<em class="is-warn">差 ' + (g.total - g.done) + ' 人</em></div>';
+				});
+				html += '</div></details>';
+			} else {
+				html += '<div class="mrf-dist mrf-dist-gap">';
+				gk.forEach(function (k) {
+					var g = groups[k];
+					html += '<div class="mrf-dist-row"><span>' + esc(g.name) + '</span>'
+						+ '<b>' + g.done + ' / ' + g.total + '</b>'
+						+ '<em class="is-warn">差 ' + (g.total - g.done) + ' 人</em></div>';
+				});
+				html += '</div>';
+			}
 		}
 
-		// 人名清单：全员已交时不占位
+		// 人名清单收进折叠：默认看到「谁还没交」在哪个部门，
+		// 需要具体人名时再展开，避免 50 个名字把板块撑成一面墙
 		if (pending.length) {
+			html += '<details class="mrf-pendingfold"><summary>查看未提交的人名（' + pending.length + '）</summary>';
 			html += '<div class="mrf-chips">';
 			pending.slice(0, 24).forEach(function (m) {
 				html += '<span class="mrf-chip">' + esc(m.name) + '</span>';
@@ -773,7 +790,7 @@
 			if (pending.length > 24) {
 				html += '<span class="mrf-chip">+' + (pending.length - 24) + '</span>';
 			}
-			html += '</div>';
+			html += '</div></details>';
 		}
 		html += '</div></section>';
 		return html;

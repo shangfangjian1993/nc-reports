@@ -5956,3 +5956,35 @@
 .mrf-diagbox .mrf-panel {
 	padding-bottom: 12px;
 }
+
+/* 提交进度里的二级折叠（按部门看 / 看人名）：
+   默认只给结论，需要细节再展开，避免板块被明细撑成一面墙 */
+.mrf-pendingfold {
+	margin-top: 10px;
+}
+
+.mrf-pendingfold summary {
+	cursor: pointer;
+	list-style: none;
+	font-size: 13px;
+	color: var(--mrf-primary);
+	padding: 4px 0;
+	user-select: none;
+}
+
+.mrf-pendingfold summary::-webkit-details-marker {
+	display: none;
+}
+
+.mrf-pendingfold summary::after {
+	content: ' ›';
+}
+
+.mrf-pendingfold[open] summary::after {
+	content: ' ⌄';
+}
+
+.mrf-pendingfold .mrf-chips,
+.mrf-pendingfold .mrf-dist {
+	margin-top: 6px;
+}
