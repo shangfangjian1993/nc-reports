@@ -2,7 +2,7 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-01
-> 当前生产版本：**1.26.0**
+> 当前生产版本：**1.26.1**
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -754,27 +754,68 @@ $gm->method('isAdmin')->willReturnCallback(
 「内容完全不可读」这种问题在预览壳里根本看不出来 —— 这轮就漏掉了，
 是用户提出来才发现。
 
-**验证真实环境的三种办法**（按可靠度）：
+**验证真实环境的正确办法：CDP 注入认证头**（v1.26.1 起的标准做法）
 
-1. **拿到真实 HTML + 改写资源路径后本地渲染**（最实用）
+不用登录表单，直接给所有请求加 `Authorization` 头：
 
-   ```bash
-   curl -s -u "uid:app-password" "http://<nas>:8080/apps/reports/overview" -o /tmp/real.html
-   # 把 href="/..." src="/..." 改写成 http://<nas>:8080/...
-   # 再用 chromium --allow-file-access-from-files 打开本地文件
-   ```
+```js
+// 用 node 启 chromium，连 CDP
+await cdp.send('Network.enable');
+await cdp.send('Network.setExtraHTTPHeaders', {
+  headers: { Authorization: 'Basic ' + Buffer.from(uid + ':' + appPass).toString('base64') }
+});
+await cdp.send('Page.navigate', { url: baseUrl + path });
+```
 
-   这样能拿到真实的 `#content` 外层结构和真实的 Nextcloud CSS。
-   API 会报 `Failed to fetch`（本地无 session），但**样式布局是准的**。
+这样页面和它自己发的 fetch 都会带上凭据，看到的是**真实渲染**，
+不再是「加载失败: Failed to fetch」。脚本见开发机 `/tmp/shoot2.js`
+（本地留档：`work/dev/shoot2.js`）。
 
-2. **模拟背景图**：写个测试页，`body` 上放深色渐变，引入应用 CSS，
-   看内容区是否被蒙板托住。快，但 DOM 结构是假的。
+**踩过的三个坑**：
 
-3. **chromium 直接访问 + Basic Auth**：**不行**。
-   Nextcloud 的页面走 session，`user:pass@host` 不会被页面接受（会跳登录页）。
-   Basic Auth 只对 OCS API 有效。
+1. **页面不接受 `user:pass@host`**，会跳登录页。Basic Auth 只对 OCS API 有效。
+2. **主密码 ≠ app password**。`Sfj921215.` 是 NAS 的 SSH 密码，
+   Nextcloud 用户密码是另一个，用主密码做 Basic Auth 会 401。
+3. **`overwriteprotocol = https`**。用 `http://<nas>:8080` 访问时，
+   登录后的重定向协议不匹配。真实入口是 `https://<nas>:10443`
+   （用 `occ config:system:get cloud_id` 能看出真实域名端口），
+   还要加 chromium 参数 `--ignore-certificate-errors`。
 
-### 7.9 同一个选择器可能有多份定义，改完要复查
+拿到真实页面后，顺手用 `getBoundingClientRect` 把关键尺寸打印出来，
+比看截图准得多。
+
+### 7.9 `--body-height` 不能套到 `#content` 的子元素上
+
+Nextcloud 给 `#content` 算的高度是：
+
+```css
+--body-height: calc(100% - 0px - 44px - calc(4px * 2));
+```
+
+这个值**已经扣掉了 header 高度**（44px）和上下 margin（8px）。
+把它套到 `#content` 的子元素上，等于把 header 扣了两次：
+
+```
+#content    = 848px
+.mrf-scroll = 796px   ← 少 52px，底部露出一条 body 背景色
+```
+
+正确做法：子元素不设 `height`，靠 `#content` 的 `display:flex` + stretch 撑满：
+
+```css
+.mrf-scroll {
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 0;      /* flex item 要能收缩 */
+	background: var(--color-main-background, #fff);
+	overflow: hidden;
+}
+```
+
+**这个 bug 在预览壳里永远看不到** —— 预览壳直接用 `height: 100vh`，
+没有 Nextcloud 那层 `--body-height` 计算。只有真机才暴露。
+
+### 7.10 同一个选择器可能有多份定义，改完要复查
 
 `.mrf` 的变量块在文件里有**两份**（第 20 行和第 3599 行）。
 第二份把圆角改回 `6/10/14/999px`，把 v1.24.0 做的「圆角收敛到 3px」**全部覆盖**了 ——
@@ -796,7 +837,38 @@ grep -oE "border-radius: *[0-9]+px" css/style.css | sort | uniq -c   # 硬编码
 导致 480px 下项目行又变回 6 列挤爆。修法是限定范围
 `@media (min-width: 861px) and (max-width: 1200px)`。
 
-### 7.10 类名冲突比想象中容易踩
+### 7.11 ⚠️ 删 app password 的正确命令（别再删错了）
+
+**没有 `occ user:delete-app-password` 这个命令。**
+用它会静默失败（只打印一行 "Command not defined"，很容易被 `tail -1` 吃掉）。
+
+结果是：每轮验证生成的临时 app password **全部留在了账号里** ——
+这次一口气查出 11 个 `cli` 令牌，从 11-30 一直堆到 12-01。
+
+正确做法：
+
+```bash
+D=/share/ZFS1_DATA/.qpkg/container-station/bin/docker
+# 列出（注意是 auth-tokens，不是 app-passwords）
+$D exec -u www-data nextcloud php occ user:auth-tokens:list <uid>
+# 删除单个
+$D exec -u www-data nextcloud php occ user:auth-tokens:delete <uid> <id>
+```
+
+批量清掉本轮产生的（`cli` 类型就是 app password）：
+
+```bash
+IDS=$($D exec -u www-data nextcloud php occ user:auth-tokens:list <uid> 2>&1 \
+      | tr -d '\r' | awk -F'|' '/\| cli /{gsub(/ /,"",$2); print $2}')
+for id in $IDS; do
+  $D exec -u www-data nextcloud php occ user:auth-tokens:delete <uid> "$id"
+done
+```
+
+**验证方式**：删完再 `list` 一次，应该是空表。
+不要只看删除命令的返回值 —— 它可能压根没执行。
+
+### 7.12 类名冲突比想象中容易踩
 
 v1.26.0 加左栏时用了 `.mrf-side`，而 JS 里有 3 处
 `<aside class="mrf-side">`（右侧辅助栏）—— 右侧栏被套上了左栏的
@@ -811,7 +883,7 @@ grep -n "mrf-side" reports/js/app.js reports/templates/*.php reports/css/style.c
 命名建议：导航用 `.mrf-nav`、辅助栏用 `.mrf-aside`，
 不要让两个语义不同的东西共用一个类名。
 
-### 7.11 用像素测量代替目测
+### 7.13 用像素测量代替目测
 
 用户给了原生截图要「照着做」时，别靠眼睛估。截图存下来用纯标准库解码
 （没有 PIL 也能做，`zlib` + 手写反滤波），逐行扫描找色带边界：
@@ -827,7 +899,7 @@ grep -n "mrf-side" reports/js/app.js reports/templates/*.php reports/css/style.c
 另外注意**浏览器缩放**：截图 2550px 宽不一定是 2550 CSS px。
 先用已知值反推缩放比（header 55/44 = 1.25），再换算其余尺寸。
 
-### 7.12 改样式前先量 Nextcloud 的真实数值
+### 7.14 改样式前先量 Nextcloud 的真实数值
 
 不要凭印象写「Nextcloud 风格」。权威来源在容器里：
 
@@ -839,7 +911,7 @@ $D exec nextcloud base64 /var/www/html/core/css/variables.scss > /tmp/vars.b64
 拉回来解码就能看到圆角、字号、动效时长的官方默认值。
 `core/css/apps.css` 里有 `.section` 的完整定义，是「区块而非卡片」的范本。
 
-### 7.13 删代码时要用「函数清单比对」兜底
+### 7.15 删代码时要用「函数清单比对」兜底
 
 删一整段代码（比如整段 CSV 导入）时，很容易连带删掉**紧邻的、上面的**函数。
 
@@ -860,7 +932,7 @@ missing = funcs('before.js') - funcs('after.js')
 
 比对脚本可以放进 `scripts/` 里，以后删东西直接跑。
 
-### 7.14 改 CSS 的脚本要「失败即写盘」
+### 7.16 改 CSS 的脚本要「失败即写盘」
 
 Python 脚本里如果 `raise SystemExit` 在写文件之前，**前面所有改动都会丢**。
 这次就丢过一次（面板改区块的改动没了，界面还是老样子却看不出来）。
@@ -868,7 +940,7 @@ Python 脚本里如果 `raise SystemExit` 在写文件之前，**前面所有改
 要么每步都写盘，要么先收集所有改动、最后统一写。
 最简单：把所有 `sub()` 调用做完再写，中途失败就打印警告而不是退出。
 
-### 7.15 删 PHP 方法别用正则匹配跨边界
+### 7.17 删 PHP 方法别用正则匹配跨边界
 
 删 `importPayload()` 时用正则找方法边界，结果**跨过了方法结束**，
 把后面 `saveProject` / `deleteProject` / `restoreProject` /
@@ -893,7 +965,7 @@ for need in ['saveProject', 'deleteProject', 'restoreProject', ...]:
 文本匹配会对不上（`projImportUi` 的提示文案变了就匹配失败），
 硬改容易用旧副本覆盖掉新代码。
 
-### 7.16 分页器要重画 + 事件要用委托
+### 7.18 分页器要重画 + 事件要用委托
 
 人员表加分页时踩的坑：
 
@@ -905,7 +977,7 @@ for need in ['saveProject', 'deleteProject', 'restoreProject', ...]:
 还有一条通用规律：**内容重画的地方，事件就得用委托**；
 否则第二次交互必然失效。
 
-### 7.17 拼字符串时别写成 `x += '...' + x`
+### 7.19 拼字符串时别写成 `x += '...' + x`
 
 ```js
 // 错：右侧的 x 读到的是「已经拼过 chips 的 x」，提示条会自己套自己，渲染两遍
@@ -919,7 +991,7 @@ planBody = '<div class="mrf-pullbar">' + chips + '</div>' + planBody;
 现象是页面上同一段提示条出现两次。查的时候用 `out.count("提示条文案")` 数一下出现次数，
 比盯着代码看快。
 
-### 7.18 CSS 里「自我引用的变量」会让 color-mix 算出无效值
+### 7.20 CSS 里「自我引用的变量」会让 color-mix 算出无效值
 
 `reports/css/style.css` 开头（第 23~35 行）有一组兜底写法：
 
@@ -957,7 +1029,7 @@ console.log(el.getBoundingClientRect().width, cs.backgroundColor, cs.display);
 
 不要靠猜 —— 同一个 DOM 可以宽度正常、颜色透明。
 
-### 7.19 测试加载的类曾经一直是线上那份（已修）
+### 7.21 测试加载的类曾经一直是线上那份（已修）
 
 **现象**：加了 `Membership::flush()`（只在仓库里有、还没部署），
 测试报 `Call to undefined method OCA\MsflReport\Service\Membership::flush()`。
@@ -1020,6 +1092,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 | v1.24.0 | **UI 改造**：变量层映射到原生 `--color-*`、圆角收敛 3 档、卡片改区块、标签页改下划线；顺带修 `bindRowPaste` / `emptyState` 被误删 |
 | v1.25.0 | **左右分栏 + 白色蒙板**：`.mrf-scroll` 加 `--color-main-background`（否则内容压在背景图上不可读）+ 左侧导航栏；合并重复的 `.mrf` 变量块 |
 | v1.26.0 | **左栏照原生还原**：逐像素量原生文件应用截图，左栏 300px + 浅灰底 + 16px 图标导航 + 34px 项高；修 `.mrf-side` 类名冲突与部门看板灰底 |
+| v1.26.1 | 修内容区高度少 52px（`--body-height` 套到子元素上，header 扣了两次）；改用 CDP 注入认证头做真机验证 |
 
 **原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
 
