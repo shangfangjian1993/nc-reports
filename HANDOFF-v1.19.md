@@ -2,7 +2,7 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-01
-> 当前生产版本：**1.19.0**
+> 当前生产版本：**1.20.0**
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -157,8 +157,9 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 
 ## 3. 剩下的活
 
-**已完成**：任务 A（阶段推进留痕，v1.19.0）、任务 F（补 Membership / ReportLock 单测）。
-**待做**：任务 B、C、D、E（见下）。
+**已完成**：任务 A（阶段推进留痕，v1.19.0）、任务 B（周目标与达成率，v1.20.0）、
+任务 F（补 Membership / ReportLock 单测）。
+**待做**：任务 C、D、E（见下）。
 
 ### ✅ 任务 A：阶段推进留痕（v1.19.0，已完成并上线）
 
@@ -210,18 +211,34 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 
 ---
 
-### 任务 B：周目标与达成率（对应原建议 #13 的后半段）
+### ✅ 任务 B：周目标与达成率（v1.20.0，已完成并上线）
 
-**为什么做**：环比已经做了（v1.15.0，概览 KPI 显示「本周全辖投放 ▲+28%」），但**没有目标**，业务看不出「投得够不够」。
+环比早就有了（v1.15.0 概览 KPI 显示「本周全辖投放 ▲+28%」），但没有目标就看不出「投得够不够」。
+现在给每个**三级部门**设一个每周投放目标，概览的投放卡片下方显示达成率 + 进度条。
 
-**设计**：
-- 目标存 `appconfig` 的 `org_config` 里，加一个 `targets` 字段：`{ "hb3": 1000, "he": 800 }`（三级部门 id → 周投放目标，万元）
-  - **不用新表**，加在 org_config JSON 里即可，零迁移
-  - `Settings` 里加 `targets()` / `save()` 里加校验（目标不能是负数）
-- 设置页加一个「周目标」区块（放在「岗位与组名」下面），能按部门填目标
-- 概览 KPI：本周投放 / 目标 = 达成率，超过 100% 用涨红跌绿里的「好」色
+做了什么：
 
-**注意**：达成率的分母对不同 scope 不同——全辖看合计，省级看本省合计，三级看本部门。`deptBoard()` 已经有按部门汇总的口径，可以直接复用。
+- 目标存 `org_config` 的 `targets` 字段：`{ "hb3": 1000 }`（三级部门 id → 万元），**零迁移**
+- `Settings`：`targets()` 读、`save()` 收、`validate()` 校验
+- 新增 `reports/lib/Service/Target.php`：按 scope 算达成率
+- 设置页「岗位与组名」下面加「周投放目标」区块，省那行是**只读合计**
+- 概览 KPI 下方显示「目标达成 72%  目标 1,200 万」+ 进度条
+- `TargetTest` 11 例（62 → 73 用例，149 → 181 断言）
+
+**口径：目标只配在三级部门**
+
+部门看板（`deptBoard()`）里，**省行的 `weekInvest` 已经包含下属三级部门** ——
+一个在「湖北一部」的成员，他的投放既计入 `hb` 行，也计入 `hb1` 行。
+如果目标既能配在省又能配在部，全辖汇总时就会重复计算，分母和分子口径对不上。
+
+所以：
+- 目标只配三级部门，省那行只是本省合计的只读展示
+- 实际投放 = 配了目标的那些三级部门的 `weekInvest` 之和，每个部门只算一次
+- 分母按 scope 收敛：root 看全辖、dept2 看本省、dept3/self 看本部门
+
+后端校验会拒绝配在省上的目标（提示「周目标要配在它下面的三级部门上」）。
+
+**线上已实测**：dashboard 返回 `target` 字段、设置接口读写 `targets` 正常。
 
 ---
 
@@ -417,7 +434,25 @@ open(path, 'wb').write(t.encode('utf-8'))
 改完用 `git diff --stat` 确认：正常应该是几十行，
 如果某个文件显示几百行全变，说明换行被破坏了，要还原重做。
 
-### 5.5 预览壳
+### 5.5 ⚠️ 改配置接口必须带全量字段
+
+`/api/settings` 的 POST 是**整份配置覆盖**，不是增量。
+少传一个字段，那个字段就按「没传」处理 —— `tree` 少传一个省，那个省就没了。
+
+线上验证时踩过：为了测 `targets`，只传了 `tree` 里的一个省两个部，
+结果把生产的部门树覆盖成了只剩那些。**恢复方法是 POST `/api/settings/reset`**。
+
+正确做法：
+
+```bash
+# 1. 先 GET 现有配置
+curl -s -u "$U:$T" -H 'OCS-APIRequest: true' "$B/api/settings" > /tmp/cfg.json
+# 2. 在 cfg.json 的 config 上改字段，再整份 POST 回去
+```
+
+或者干脆别用 curl 改配置 —— 走设置页的「保存配置」按钮，它本来就是全量提交。
+
+### 5.6 预览壳
 
 ```bash
 python3 -m http.server 8899 --directory . &
@@ -429,7 +464,7 @@ bash preview/regress.sh gm              # 密集宽度回归
 - **chromium headless 最小视口宽度是 500px**，测窄屏必须走 `preview/mobile.html`（iframe 壳）
 - chromium 在沙箱里需要 `--disable-crash-reporter` + 自定义 `HOME` + `--user-data-dir`，`shot.sh` 里已经配好
 
-### 5.6 测试
+### 5.7 测试
 
 ```bash
 NAS_PASS='Sfj921215.' bash scripts/test.sh
@@ -547,7 +582,45 @@ $gm->method('isAdmin')->willReturnCallback(
 测试里的用户是先在成员表（`makeUser()`）里建好的，组对象本身不知道他。
 `inGroup()` 若查组自己的 `addUser` 记录，会误判「不在组」。
 
-### 7.8 测试加载的类曾经一直是线上那份（已修）
+### 7.8 CSS 里「自我引用的变量」会让 color-mix 算出无效值
+
+`reports/css/style.css` 开头（第 23~35 行）有一组兜底写法：
+
+```css
+.mrf {
+  --mrf-line: var(--mrf-border);
+  --mrf-border: var(--mrf-border);   /* ← 自己指向自己 */
+  --mrf-primary: var(--mrf-primary); /* ← 同上 */
+}
+```
+
+CSS 里这是**循环引用**，浏览器判定为无效值，靠外层（Nextcloud 主题 / 全局样式）
+定义的同名变量兜底。绝大多数场合没事，但有两个坑：
+
+1. `color-mix()` 遇到无效变量会算出无效值
+   —— 用在 `background` 上就是**透明**，用在 `border-color` 上会退回 `currentColor`
+2. 外层没定义时就彻底没有颜色
+
+**本次的教训**：达成率的进度条轨道写成
+`background: color-mix(in srgb, var(--mrf-line) 85%, transparent)`，
+结果轨道直接变透明，进度条死活不显示。DOM 结构、宽度、变量全对，
+只有颜色是 `rgba(0,0,0,0)`。
+
+**修法**：做背景色时用带 fallback 的原生变量
+（`var(--color-main-text, #16181d)`、`var(--color-border)`），
+或者用 `--mrf-ink`（它走的是 `var(--color-main-text, #16181d)`）。
+
+排查这类「元素明明在但看不见」的问题，最快的办法是量计算样式：
+
+```js
+var el = document.querySelector('.xxx');
+var cs = getComputedStyle(el);
+console.log(el.getBoundingClientRect().width, cs.backgroundColor, cs.display);
+```
+
+不要靠猜 —— 同一个 DOM 可以宽度正常、颜色透明。
+
+### 7.9 测试加载的类曾经一直是线上那份（已修）
 
 **现象**：加了 `Membership::flush()`（只在仓库里有、还没部署），
 测试报 `Call to undefined method OCA\MsflReport\Service\Membership::flush()`。
@@ -603,6 +676,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 | v1.17.0 | 周报明细关联项目 / 项目批量导入 |
 | v1.18.0~5 | 拆 ApiController（1431→5 个文件）/ Policy 类 / 33 个单元测试 |
 | v1.19.0 | 阶段推进留痕（StageLogMapper / moveStage note / 时间线区块）+ 补 Membership·ReportLock 单测（62 用例）+ 修测试加载的类不对 |
+| v1.20.0 | 周目标与达成率（org_config.targets / Service\_Target / 设置页周目标区块 / 概览进度条）+ TargetTest 11 例（73 用例） |
 
 **原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
 
@@ -610,12 +684,12 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 
 ## 10. 建议的推进顺序
 
-任务 A、F 已完成（见 §3）。接下来：
+任务 A、B、F 已完成（见 §3）。接下来：
 
-1. **任务 B（周目标）** —— 零迁移，改 appconfig + 设置页 + 概览
-2. **任务 C（自动带动作）** —— 纯前端，复用已有的「带入」机制
-3. **补 `Settings::save()` 的单测** —— 改设置页（任务 B）之后做
-4. **任务 D / E（UI 补全）** —— 锦上添花，不影响业务跑
+1. **任务 C（自动带动作）** —— 纯前端，复用已有的「带入」机制
+2. **补 `Settings::save()` 的单测** —— 任务 B 动了 `Settings::save()`，
+   正好补上（组名重复、信审组与岗位组冲突、周目标校验这些分支）
+3. **任务 D / E（UI 补全）** —— 锦上添花，不影响业务跑
 
 > 提醒：改完代码先跑 `scripts/sanity.sh` 和 `scripts/test.sh`，两者都过了再部署。
 
