@@ -32,6 +32,14 @@ use OCP\IUserSession;
 /**
  * 项目下的任务接口：新增、改状态、删除。
  *
+ * 权限规则：
+ *   - saveTask（新建 / 改标题、描述、指派人、优先级、截止日）：必须有项目编辑权；
+ *     被指派人没有编辑权时 403，只能用 moveTask 改状态。
+ *   - 指派人非空时必须可指派：在成员池、不在信审排除组、不是系统管理员，
+ *     且 Policy::canViewProject 对此人成立；否则 400 bad-assignee。
+ *   - moveTask（只改状态）：项目编辑权，或本人就是被指派人。
+ *   - deleteTask：项目编辑权。
+ *
  * 公共部分见 BaseApiController；权限判定见 Policy。
  */
 class TaskApiController extends BaseApiController {
@@ -104,9 +112,17 @@ class TaskApiController extends BaseApiController {
 		if ($project === null) {
 			return new JSONResponse(['error' => 'project-not-found'], Http::STATUS_NOT_FOUND);
 		}
-		$canEdit = Policy::canEditProject($this->me(), $project->toApi());
-		if (!$canEdit && $task->getAssigneeId() !== $this->uid()) {
+		$projectApi = $project->toApi();
+		// 只有项目编辑权才能新建 / 改任务内容；被指派人只能走 moveTask 改状态
+		if (!Policy::canEditProject($this->me(), $projectApi)) {
 			return $this->denied();
+		}
+		$assigneeId = trim($assigneeId);
+		if ($assigneeId !== '' && !Policy::canBeAssigned($this->assigneeContext($assigneeId), $projectApi)) {
+			return new JSONResponse([
+				'error' => 'bad-assignee',
+				'message' => '只能指派给看得到这个项目的业务人员（成员池内，不含信审与系统管理员）。',
+			], Http::STATUS_BAD_REQUEST);
 		}
 
 		$task->setTitle($title);
@@ -138,8 +154,13 @@ class TaskApiController extends BaseApiController {
 			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
 		}
 		$project = $this->projectMapper->findById((int)$task->getProjectId());
-		$canEdit = $project !== null && Policy::canEditProject($this->me(), $project->toApi());
-		if (!$canEdit && $task->getAssigneeId() !== $this->uid()) {
+		if ($project === null) {
+			// 项目已删除（进回收站）或不存在：任务跟着冻结，被指派人也不能再改
+			return new JSONResponse(['error' => 'project-not-found'], Http::STATUS_NOT_FOUND);
+		}
+		$canEdit = Policy::canEditProject($this->me(), $project->toApi());
+		$assignee = (string)($task->getAssigneeId() ?? '');
+		if (!$canEdit && ($assignee === '' || $assignee !== $this->uid())) {
 			return $this->denied();
 		}
 		$task->setStatus($status);

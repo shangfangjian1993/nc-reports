@@ -147,6 +147,24 @@ class Policy {
 	}
 
 	/**
+	 * 某人能不能被指派到这个项目的任务上。
+	 *
+	 * $assignee 是被指派人的角色上下文（Role::context() 的结果 + uid）；
+	 * null 表示此人不在可指派范围（不存在 / 不在成员池 / 在信审排除组 / 管理员账号），
+	 * 由控制器 BaseApiController::assigneeContext() 判定。
+	 * 系统管理员不参与业务，不可被指派；其余人必须看得到这个项目。
+	 */
+	public static function canBeAssigned(?array $assignee, array $p): bool {
+		if ($assignee === null || (string)($assignee['uid'] ?? '') === '') {
+			return false;
+		}
+		if ((string)($assignee['id'] ?? '') === Role::SYSADMIN) {
+			return false;
+		}
+		return self::canViewProject($assignee, $p);
+	}
+
+	/**
 	 * 能不能给周报下结论之外的操作（提任务、指派）。
 	 */
 	public static function canManageProject(array $me, array $p): bool {

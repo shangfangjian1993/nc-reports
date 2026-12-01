@@ -118,6 +118,30 @@ abstract class BaseApiController extends Controller {
 		return $this->meCache;
 	}
 
+	/**
+	 * 可被指派任务的人的角色上下文；不可指派时返回 null。
+	 *
+	 * 可指派 = 用户存在 + 在成员池 + 不在信审排除组 + 不是管理员账号（系统管理员不参与业务）。
+	 * 「看不看得到项目」交给 Policy::canBeAssigned()。
+	 */
+	protected function assigneeContext(string $uid): ?array {
+		$user = $uid !== '' ? $this->userManager->get($uid) : null;
+		if ($user === null) {
+			return null;
+		}
+		$uid = $user->getUID();
+		$groups = $this->groupManager->getUserGroupIds($user);
+		if (Role::isExcluded($groups) || $this->groupManager->isAdmin($uid)) {
+			return null;
+		}
+		if (!$this->inAnyGroup($uid, Settings::staffGroups())) {
+			return null;
+		}
+		$role = Role::context($groups);
+		$role['uid'] = $uid;
+		return $role;
+	}
+
 	protected function denied(): JSONResponse {
 		return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
 	}

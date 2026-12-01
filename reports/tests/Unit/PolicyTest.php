@@ -142,4 +142,31 @@ final class PolicyTest extends BaseTestCase {
 			'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => true, 'configure' => true, 'manage' => true],
 		])));
 	}
+
+	public function testCanBeAssignedNeedsContext(): void {
+		$this->assertFalse(Policy::canBeAssigned(null, $this->project()));
+		$this->assertFalse(Policy::canBeAssigned($this->me(['uid' => '']), $this->project()));
+	}
+
+	public function testSysadminCannotBeAssigned(): void {
+		$admin = $this->me([
+			'id' => 'sysadmin', 'scope' => 'root', 'uid' => 'admin',
+			'can' => ['team' => true, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => true, 'manage' => true],
+		]);
+		$this->assertFalse(Policy::canBeAssigned($admin, $this->project()));
+	}
+
+	public function testCanBeAssignedFollowsProjectVisibility(): void {
+		// 客户经理：只能被指派到自己的项目
+		$this->assertTrue(Policy::canBeAssigned($this->me(), $this->project()));
+		$this->assertFalse(Policy::canBeAssigned($this->me(), $this->project(['ownerId' => 'u2'])));
+		// 渠道经理：全辖可见，可被指派到别人的项目（但改不了，只能 moveTask）
+		$channel = $this->me(['id' => 'channel', 'scope' => 'root', 'dept3' => '', 'dept2' => '']);
+		$this->assertTrue(Policy::canBeAssigned($channel, $this->project(['ownerId' => 'u2', 'deptId' => 'jx1'])));
+		$this->assertFalse(Policy::canEditProject($channel, $this->project(['ownerId' => 'u2'])));
+		// 业务主管：本部门可见
+		$sup = $this->me(['id' => 'supervisor', 'scope' => 'dept3', 'uid' => 'u3']);
+		$this->assertTrue(Policy::canBeAssigned($sup, $this->project(['ownerId' => 'u2', 'deptId' => 'hb1'])));
+		$this->assertFalse(Policy::canBeAssigned($sup, $this->project(['ownerId' => 'u2', 'deptId' => 'hb2'])));
+	}
 }
