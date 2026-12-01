@@ -2,7 +2,7 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-01
-> 当前生产版本：**1.24.0**
+> 当前生产版本：**1.25.0**
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -546,6 +546,34 @@ Nextcloud 原生的几条规矩（`.section` 的定义就是范本）：
 --mrf-primary: var(--color-primary-element, #0082c9);
 ```
 
+**布局：左右分栏（v1.25.0 起）**
+
+照 Nextcloud 的 `app-navigation` + `app-content`：
+
+```
+.mrf-scroll   ← 白色蒙板，overflow: hidden
+└─ .mrf       ← grid: 232px + 1fr
+   ├─ .mrf-side   左栏：标题 / 周次 / 导航 / 底部角色，白底 + 右侧 1px 线
+   └─ .mrf-main   右栏：内容区，自己滚动，padding 24px 30px
+```
+
+**⚠️ 白色蒙板是必需品，不是装饰**
+
+Nextcloud 的 `#content` 只有 `overflow: clip` 和圆角，**没有背景色** ——
+原生应用的白底来自 `#app-content` 的 `background-color`。
+我们是自定义模板，没有那个 id，所以内容会直接压在 `body` 的背景图上。
+
+**在配了背景图的 Nextcloud 里，不加这层蒙板，内容完全不可读。**
+
+```css
+.mrf-scroll {
+	background: var(--color-main-background, #fff);
+}
+```
+
+用语义变量而不是写死 `#fff` —— 深色主题下蒙板自动变深，
+不会出现「白底浅字」。两种主题都实测过。
+
 **新写样式时**：只用这些 token，不要再写新的 `--mrf-*`，
 更不要写硬编码圆角（现在全文件硬编码圆角为 0 处）。
 
@@ -706,7 +734,55 @@ $gm->method('isAdmin')->willReturnCallback(
 测试里的用户是先在成员表（`makeUser()`）里建好的，组对象本身不知道他。
 `inGroup()` 若查组自己的 `addUser` 记录，会误判「不在组」。
 
-### 7.16 改样式前先量 Nextcloud 的真实数值
+### 7.8 样式问题只在真实环境才暴露，别只看预览壳
+
+预览壳的背景是纯色 `#f5f5f5`，真实 Nextcloud 有**背景图**。
+「内容完全不可读」这种问题在预览壳里根本看不出来 —— 这轮就漏掉了，
+是用户提出来才发现。
+
+**验证真实环境的三种办法**（按可靠度）：
+
+1. **拿到真实 HTML + 改写资源路径后本地渲染**（最实用）
+
+   ```bash
+   curl -s -u "uid:app-password" "http://<nas>:8080/apps/reports/overview" -o /tmp/real.html
+   # 把 href="/..." src="/..." 改写成 http://<nas>:8080/...
+   # 再用 chromium --allow-file-access-from-files 打开本地文件
+   ```
+
+   这样能拿到真实的 `#content` 外层结构和真实的 Nextcloud CSS。
+   API 会报 `Failed to fetch`（本地无 session），但**样式布局是准的**。
+
+2. **模拟背景图**：写个测试页，`body` 上放深色渐变，引入应用 CSS，
+   看内容区是否被蒙板托住。快，但 DOM 结构是假的。
+
+3. **chromium 直接访问 + Basic Auth**：**不行**。
+   Nextcloud 的页面走 session，`user:pass@host` 不会被页面接受（会跳登录页）。
+   Basic Auth 只对 OCS API 有效。
+
+### 7.9 同一个选择器可能有多份定义，改完要复查
+
+`.mrf` 的变量块在文件里有**两份**（第 20 行和第 3599 行）。
+第二份把圆角改回 `6/10/14/999px`，把 v1.24.0 做的「圆角收敛到 3px」**全部覆盖**了 ——
+改完看不出变化，因为生效的是后面那份。
+
+同类问题：`.mrf-panel` 定义 5 次、`.mrf-btn` 定义 8 次、`.mrf-setnav-btn` 定义 4 次。
+
+**改完必须复查**：
+
+```bash
+grep -n "^\\.mrf {" css/style.css    # 看有几个同名块
+grep -oE "border-radius: *[0-9]+px" css/style.css | sort | uniq -c   # 硬编码圆角应为 0
+```
+
+同一选择器定义多次，就是历史迭代叠加出来的债。**能合并就合并**。
+
+再补一条断点顺序的坑：写在文件末尾的媒体查询优先级更高（同权重按顺序）。
+新加的 `@media (max-width: 1200px)` 覆盖了前面 860px 的手机布局，
+导致 480px 下项目行又变回 6 列挤爆。修法是限定范围
+`@media (min-width: 861px) and (max-width: 1200px)`。
+
+### 7.10 改样式前先量 Nextcloud 的真实数值
 
 不要凭印象写「Nextcloud 风格」。权威来源在容器里：
 
@@ -718,7 +794,7 @@ $D exec nextcloud base64 /var/www/html/core/css/variables.scss > /tmp/vars.b64
 拉回来解码就能看到圆角、字号、动效时长的官方默认值。
 `core/css/apps.css` 里有 `.section` 的完整定义，是「区块而非卡片」的范本。
 
-### 7.17 删代码时要用「函数清单比对」兜底
+### 7.11 删代码时要用「函数清单比对」兜底
 
 删一整段代码（比如整段 CSV 导入）时，很容易连带删掉**紧邻的、上面的**函数。
 
@@ -739,7 +815,7 @@ missing = funcs('before.js') - funcs('after.js')
 
 比对脚本可以放进 `scripts/` 里，以后删东西直接跑。
 
-### 7.18 改 CSS 的脚本要「失败即写盘」
+### 7.12 改 CSS 的脚本要「失败即写盘」
 
 Python 脚本里如果 `raise SystemExit` 在写文件之前，**前面所有改动都会丢**。
 这次就丢过一次（面板改区块的改动没了，界面还是老样子却看不出来）。
@@ -747,7 +823,7 @@ Python 脚本里如果 `raise SystemExit` 在写文件之前，**前面所有改
 要么每步都写盘，要么先收集所有改动、最后统一写。
 最简单：把所有 `sub()` 调用做完再写，中途失败就打印警告而不是退出。
 
-### 7.19 删 PHP 方法别用正则匹配跨边界
+### 7.13 删 PHP 方法别用正则匹配跨边界
 
 删 `importPayload()` 时用正则找方法边界，结果**跨过了方法结束**，
 把后面 `saveProject` / `deleteProject` / `restoreProject` /
@@ -772,7 +848,7 @@ for need in ['saveProject', 'deleteProject', 'restoreProject', ...]:
 文本匹配会对不上（`projImportUi` 的提示文案变了就匹配失败），
 硬改容易用旧副本覆盖掉新代码。
 
-### 7.15 分页器要重画 + 事件要用委托
+### 7.14 分页器要重画 + 事件要用委托
 
 人员表加分页时踩的坑：
 
@@ -784,7 +860,7 @@ for need in ['saveProject', 'deleteProject', 'restoreProject', ...]:
 还有一条通用规律：**内容重画的地方，事件就得用委托**；
 否则第二次交互必然失效。
 
-### 7.20 拼字符串时别写成 `x += '...' + x`
+### 7.15 拼字符串时别写成 `x += '...' + x`
 
 ```js
 // 错：右侧的 x 读到的是「已经拼过 chips 的 x」，提示条会自己套自己，渲染两遍
@@ -798,7 +874,7 @@ planBody = '<div class="mrf-pullbar">' + chips + '</div>' + planBody;
 现象是页面上同一段提示条出现两次。查的时候用 `out.count("提示条文案")` 数一下出现次数，
 比盯着代码看快。
 
-### 7.21 CSS 里「自我引用的变量」会让 color-mix 算出无效值
+### 7.16 CSS 里「自我引用的变量」会让 color-mix 算出无效值
 
 `reports/css/style.css` 开头（第 23~35 行）有一组兜底写法：
 
@@ -836,7 +912,7 @@ console.log(el.getBoundingClientRect().width, cs.backgroundColor, cs.display);
 
 不要靠猜 —— 同一个 DOM 可以宽度正常、颜色透明。
 
-### 7.22 测试加载的类曾经一直是线上那份（已修）
+### 7.17 测试加载的类曾经一直是线上那份（已修）
 
 **现象**：加了 `Membership::flush()`（只在仓库里有、还没部署），
 测试报 `Call to undefined method OCA\MsflReport\Service\Membership::flush()`。
@@ -897,6 +973,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 | v1.22.0 | 表格排序分页补全（人员归属表 / 回收站，共用 pagerHtml + sortBarHtml）+ 三处空状态 CTA |
 | v1.23.0 | **去掉批量导入**（人员归属 CSV 导入 + 项目批量导入，净删 1001 行） |
 | v1.24.0 | **UI 改造**：变量层映射到原生 `--color-*`、圆角收敛 3 档、卡片改区块、标签页改下划线；顺带修 `bindRowPaste` / `emptyState` 被误删 |
+| v1.25.0 | **左右分栏 + 白色蒙板**：`.mrf-scroll` 加 `--color-main-background`（否则内容压在背景图上不可读）+ 左侧导航栏；合并重复的 `.mrf` 变量块 |
 
 **原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
 
