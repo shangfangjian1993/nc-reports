@@ -618,10 +618,17 @@
 					+ '联系管理员把你的账号加入部门组（如「湖北一部」）和岗位组后即可看到本部门数据。</div>';
 			}
 			html += '<div class="mrf-kpis">';
+			var tg = data.target || {};
 			html += '<div class="mrf-kpi"><b>' + num(stats.invest) + '<small> 万</small></b>'
 				+ '<span>' + (mine ? '我本周投放' : '本周' + scopeWord() + '投放')
 				+ (stats.prev ? delta(stats.invest, stats.prev.invest, ' 万元') : '')
-				+ '</span><em>起租 ' + num(stats.lease) + ' 笔</em></div>';
+				+ '</span><em>起租 ' + num(stats.lease) + ' 笔</em>'
+				+ (tg.hasTarget ? '<div class="mrf-target-rate' + (tg.rate >= 100 ? ' is-ok' : '') + '">'
+					+ '<span class="mrf-tr-top"><b>目标达成 ' + tg.rate + '%</b>'
+					+ '<em>目标 ' + num(tg.target) + ' 万</em></span>'
+					+ '<i style="--mrf-rate:' + Math.min(100, Math.max(0, tg.rate)) + '%"></i>'
+					+ '</div>' : '')
+				+ '</div>';
 			html += '<div class="mrf-kpi"><b>' + num(port.pipelineCount) + '<small> 个</small></b>'
 				+ '<span>' + (mine ? '我在推进的项目' : '推进中的项目') + '</span><em>' + num(port.pipelineAmount) + ' 万元</em></div>';
 			html += '<div class="mrf-kpi"><b>' + num(port.activeAmount) + '<small> 万</small></b>'
@@ -3407,6 +3414,26 @@
 		html += '</div>';
 		html += '</div></section>';
 
+		html += '<section class="mrf-panel">';
+		html += '<div class="mrf-panel-head"><h2>周投放目标</h2>'
+			+ '<span class="mrf-scopetag">按部门设，看板算达成率</span></div>';
+		html += '<div class="mrf-panel-body">';
+		html += '<p class="mrf-hint">给每个三级部门设一个每周投放目标（万元），概览上会显示「本周投放 / 目标」的达成率。'
+			+ '留空表示不设目标，不参与达成率计算。省那一行是本省合计，只读。</p>';
+		html += '<div class="mrf-targets">';
+		cfg.tree.forEach(function (l2) {
+			var sum = 0;
+			l2.children.forEach(function (l3) {
+				sum += Number((cfg.targets || {})[l3.id] || 0);
+			});
+			html += targetRow(l2.id, l2.name, 2, '', sum, true);
+			l2.children.forEach(function (l3) {
+				html += targetRow(l3.id, l3.name, 3, l2.name, (cfg.targets || {})[l3.id], false);
+			});
+		});
+		html += '</div>';
+		html += '</div></section>';
+
 		html += '</div><aside class="mrf-set-side">';
 
 		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>配置体检</h2>'
@@ -4013,6 +4040,23 @@
 		return {root: '全辖', dept2: '本省', dept3: '本部门', self: '本人', none: '无'}[scope] || '无';
 	}
 
+	/**
+	 * 周目标的一行：一个部门 + 一个金额输入框。
+	 */
+	function targetRow(id, name, level, parent, value, readonly) {
+		var cur = value === undefined || value === null ? '' : value;
+		var cls = 'mrf-targetrow' + (level === 3 ? ' is-leaf' : ' is-sum')
+			+ (readonly ? ' is-readonly' : '');
+		var input = readonly
+			? '<span class="mrf-target-sum">' + (cur ? num(cur) : '—') + '</span>'
+			: '<input type="number" class="mrf-target-input" min="0" step="1" placeholder="不设" value="' + esc(cur) + '">';
+		return '<div class="' + cls + '" data-id="' + esc(id) + '">'
+			+ '<span class="mrf-target-name">' + (parent ? esc(parent) + ' · ' : '') + esc(name) + '</span>'
+			+ input
+			+ '<span class="mrf-target-unit">万</span>'
+			+ '</div>';
+	}
+
 	function roleLine(r) {
 		if (r.fixed) {
 			return '<div class="mrf-roleline is-fixed" data-role="' + esc(r.id) + '">'
@@ -4088,6 +4132,7 @@
 			creditDept: '',
 			staffGroups: [],
 			tree: [],
+			targets: {},
 			roleGroups: {}
 		};
 		var rootInput = view.querySelector('#set-root');
@@ -4118,6 +4163,15 @@
 		});
 		view.querySelectorAll('.mrf-roleline').forEach(function (n) {
 			cfg.roleGroups[n.dataset.role] = tagsOf(n.querySelector('.mrf-tags'));
+		});
+		// 周目标：空值表示这个部门不设目标，不提交这一项
+		view.querySelectorAll('.mrf-targetrow').forEach(function (n) {
+			var input = n.querySelector('.mrf-target-input');
+			var v = input ? input.value.trim() : '';
+			if (v === '' || Number(v) <= 0) {
+				return;
+			}
+			cfg.targets[n.dataset.id] = Math.round(Number(v));
 		});
 		return cfg;
 	}

@@ -18,6 +18,7 @@ use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\ReportLock;
 use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\Settings;
+use OCA\MsflReport\Service\Target;
 use OCA\MsflReport\Service\Week;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -150,6 +151,8 @@ class ReportApiController extends BaseApiController {
 			$team['pending'] = [];
 		}
 
+		$depts = $this->deptBoard($projects, $members, $weekReports);
+
 		return new JSONResponse([
 			'week' => $this->weekPayloadEnd($week),
 			'myReport' => $report?->toApi(),
@@ -160,7 +163,8 @@ class ReportApiController extends BaseApiController {
 				'prevWeek' => $prevWeek,
 			],
 			'portfolio' => $this->portfolio($projects),
-			'depts' => $this->deptBoard($projects, $members, $weekReports),
+			'depts' => $depts,
+			'target' => Target::rateFor($me, $depts),
 			'myTasks' => $myTasks,
 			'doneThisWeek' => $doneThisWeek,
 			'projects' => $projects,

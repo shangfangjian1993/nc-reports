@@ -131,6 +131,53 @@
 		scopeLabel: '全辖', inPool: true, groups: ['admin'], isAdmin: true
 	}]);
 
+	// 周投放目标（万元）：按三级部门 id
+	var TARGETS = {hb3: 800, hb1: 400};
+
+	/**
+	 * 达成率：口径与后端 Target::rateFor 一致 ——
+	 * 目标只配在三级部门，实际投放也只取这批部门（省行是下属之和，混进来会重复算）。
+	 */
+	function targetRate(role) {
+		var me = meFor(role);
+		var rows = deptBoard();
+		var scope = me.scope;
+		var target = 0;
+		var actual = 0;
+		var count = 0;
+		rows.forEach(function (r) {
+			if (!r.id || r.level !== 3 || TARGETS[r.id] === undefined) {
+				return;
+			}
+			if (scope === 'dept2' && r.parent !== me.dept2) {
+				return;
+			}
+			if ((scope === 'dept3' || scope === 'self') && r.id !== me.dept3) {
+				return;
+			}
+			if (scope !== 'root' && scope !== 'dept2' && scope !== 'dept3' && scope !== 'self') {
+				return;
+			}
+			target += TARGETS[r.id];
+			actual += r.weekInvest;
+			count++;
+		});
+		if ((scope === 'self' || scope === 'dept3') && !me.dept3) {
+			target = 0;
+			actual = 0;
+			count = 0;
+		}
+		return {
+			target: target,
+			actual: actual,
+			rate: target > 0 ? Math.round(actual * 100 / target) : 0,
+			hasTarget: target > 0,
+			scope: scope,
+			label: {root: '全辖', dept2: '本省', dept3: '本部门', self: '我的部门'}[scope] || '',
+			deptCount: count
+		};
+	}
+
 	function deptBoard() {
 		function blank(id, name, level, parent) {
 			return {id: id, name: name, level: level, parent: parent, members: 0, submitted: 0,
@@ -253,6 +300,7 @@
 			},
 			portfolio: portfolio(),
 			depts: deptBoard(),
+			target: targetRate(role),
 			myTasks: [
 				{id: 1, projectId: 1, title: '补充近三年审计报告', status: 'doing', priority: 1, dueDate: '2026-12-05', projectName: '数控加工中心直租'},
 				{id: 2, projectId: 2, title: '整理抵押物清单', status: 'todo', priority: 0, dueDate: '2026-12-03', projectName: '医疗器械供应链回租'}
@@ -348,6 +396,7 @@
 			config: {
 				root: '华中业务部', creditDept: '信审经理', staffGroups: ['staff'],
 				tree: ORG_TREE,
+				targets: {hb3: 800, hb1: 400},
 				roleGroups: {
 					gm: ['总经理'], gm_assist: ['总经理助理'], channel: ['渠道经理'], ops: ['运营经理'],
 					director: ['区域总监'], supervisor: ['业务主管'], am: ['客户经理']

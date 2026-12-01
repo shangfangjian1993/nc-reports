@@ -18,6 +18,15 @@
 }
 
 .mrf {
+	/* ⚠️ 下面这一组是「兜底」写法，变量名和值同名（--mrf-border: var(--mrf-border)）。
+	   CSS 里这是循环引用，浏览器判定为无效值 —— 靠外层（Nextcloud 主题 / 全局样式）
+	   定义的同名变量兜底。绝大多数场合没事，但有两个坑：
+	     1. color-mix() 遇到无效变量会算出无效值；
+	        用在 background 上就是「透明」，用在 border-color 上会退回 currentColor。
+	     2. 外层没定义时就彻底没有颜色。
+	   所以：要用颜色做 background，请用带 fallback 的
+	   var(--color-main-text, #16181d) 或 var(--color-border) 这类原生变量，
+	   别拿 --mrf-line / --mrf-border 去做 color-mix。 */
 	--mrf-radius: 14px;
 	--mrf-gap: 24px;
 	--mrf-line: var(--mrf-border);
@@ -4972,6 +4981,155 @@
 	color: var(--mrf-danger-text, #b42318);
 	font-size: 11.5px;
 	font-style: normal;
+}
+
+/* ---------- 周目标 ---------- */
+
+.mrf-targets {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.mrf-targetrow {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 2px;
+	border-bottom: 1px solid color-mix(in srgb, var(--mrf-line) 60%, transparent);
+	font-size: 13px;
+}
+
+.mrf-targetrow:last-child {
+	border-bottom: 0;
+}
+
+.mrf-targetrow.is-leaf {
+	padding-left: 16px;
+}
+
+.mrf-targetrow.is-sum {
+	font-weight: 600;
+}
+
+.mrf-targetrow.is-readonly {
+	color: var(--mrf-muted);
+}
+
+
+
+.mrf-target-name {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mrf-target-input {
+	width: 96px;
+	flex: 0 0 auto;
+	height: 30px;
+	padding: 0 8px;
+	border: 1px solid var(--mrf-border);
+	border-radius: var(--mrf-r-2, 10px);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	font: inherit;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	transition: border-color var(--mrf-dur-1) var(--mrf-ease), box-shadow var(--mrf-dur-2) var(--mrf-ease);
+}
+
+/* 输入框和只读合计共用一列宽度，数字才会对齐 */
+.mrf-target-sum {
+	flex: 0 0 auto;
+	width: 96px;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	color: var(--mrf-muted);
+}
+
+.mrf-target-input:focus {
+	outline: none;
+	border-color: var(--mrf-primary);
+	box-shadow: 0 0 0 3px var(--mrf-ring, rgba(45, 115, 190, .2));
+}
+
+.mrf-target-unit {
+	flex: 0 0 auto;
+	width: 20px;
+	color: var(--mrf-muted);
+	font-size: 11.5px;
+}
+
+/* 达成率：KPI 卡片里的一小块
+   —— 上行是「目标达成 72%」和「目标 1,200 万」，下面一条进度条。
+   KPI 是 grid 不是 flex，所以这里用块级 + 行内 flex 排。 */
+.mrf-target-rate {
+	display: block;
+	margin-top: 8px;
+	padding-top: 7px;
+	border-top: 1px dashed color-mix(in srgb, var(--mrf-line) 70%, transparent);
+	color: var(--mrf-muted);
+	font-size: 11.5px;
+	font-variant-numeric: tabular-nums;
+}
+
+.mrf-target-rate .mrf-tr-top {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	margin-bottom: 5px;
+}
+
+/* 注意：.mrf-kpi b 是后代选择器（大数字 25px），
+   这里的 b 必须写足权重压过去，不然会继承成大数字。 */
+.mrf-kpi .mrf-target-rate .mrf-tr-top b {
+	display: inline;
+	font-size: 11.5px;
+	font-weight: 600;
+	line-height: inherit;
+	letter-spacing: normal;
+	color: var(--mrf-ink);
+}
+
+.mrf-target-rate .mrf-tr-top em {
+	font-style: normal;
+	white-space: nowrap;
+}
+
+/* 轨道 + 填充：填充条用一个 ::after，不依赖 background 简写，
+   也不用嵌套 <b>（那会继承 .mrf-kpi b 的 25px 大数字样式）。 */
+/* 轨道色用 --mrf-ink 混透明，不要用 --mrf-line：
+   .mrf 里 --mrf-line / --mrf-border 是自我引用的（见文件开头第 23~35 行），
+   color-mix 遇到循环引用会算出无效值，background 直接变透明。
+   --mrf-ink 走的是 var(--color-main-text, #16181d)，带 fallback，稳。 */
+.mrf-target-rate i {
+	position: relative;
+	display: block;
+	height: 4px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--mrf-ink) 12%, transparent);
+}
+
+.mrf-target-rate i::after {
+	content: '';
+	position: absolute;
+	inset: 0 auto 0 0;
+	width: var(--mrf-rate, 0%);
+	border-radius: 999px;
+	background: var(--mrf-primary);
+	transition: width var(--mrf-dur-3, 320ms) var(--mrf-ease);
+}
+
+.mrf-target-rate.is-ok .mrf-tr-top b {
+	color: var(--mrf-ok-text, #067647);
+}
+
+.mrf-target-rate.is-ok i::after {
+	background: var(--mrf-ok, #2f9e44);
 }
 
 /* ---------- 阶段时间线 ---------- */

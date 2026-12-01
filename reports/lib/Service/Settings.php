@@ -71,6 +71,8 @@ class Settings {
 					['id' => 'jx2', 'name' => '江西二部'],
 				]],
 			],
+			// 周投放目标：部门 id → 目标金额（万元）。空数组 = 没设目标。
+			'targets' => [],
 			'roleGroups' => [
 				'gm' => ['总经理'],
 				'gm_assist' => ['总经理助理'],
@@ -118,6 +120,9 @@ class Settings {
 		if (isset($saved['tree']) && is_array($saved['tree']) && $saved['tree'] !== []) {
 			$out['tree'] = self::normalizeTree($saved['tree']);
 		}
+		if (isset($saved['targets']) && is_array($saved['targets'])) {
+			$out['targets'] = self::cleanTargets($saved['targets']);
+		}
 		if (isset($saved['roleGroups']) && is_array($saved['roleGroups'])) {
 			foreach (self::ROLE_IDS as $id) {
 				if (isset($saved['roleGroups'][$id]) && is_array($saved['roleGroups'][$id])) {
@@ -131,6 +136,56 @@ class Settings {
 		}
 		self::$cache = $out;
 		return self::$cache;
+	}
+
+	/**
+	 * 周投放目标：部门 id → 目标金额（万元）。
+	 *
+	 * @return array<string, int>
+	 */
+	public static function targets(): array {
+		return self::config()['targets'];
+	}
+
+	/**
+	 * 目标值清洗：只留整数、丢掉不认识的键。
+	 *
+	 * @param array<mixed> $in
+	 * @return array<string, int>
+	 */
+	private static function cleanTargets(array $in): array {
+		$out = [];
+		foreach ($in as $id => $amount) {
+			$id = trim((string)$id);
+			if ($id === '') {
+				continue;
+			}
+			$amount = (int)$amount;
+			if ($amount < 0) {
+				continue;
+			}
+			$out[$id] = $amount;
+		}
+		return $out;
+	}
+
+	/**
+	 * 部门 id → 部门名（用于报错文案）。
+	 *
+	 * @param array<int, array> $tree
+	 */
+	private static function deptLabelOfId(string $id, array $tree): string {
+		foreach ($tree as $l2) {
+			if ($l2['id'] === $id) {
+				return (string)$l2['name'];
+			}
+			foreach ($l2['children'] as $l3) {
+				if ($l3['id'] === $id) {
+					return (string)$l3['name'];
+				}
+			}
+		}
+		return $id;
 	}
 
 	public static function root(): string {
@@ -224,6 +279,7 @@ class Settings {
 			'creditDept' => array_key_exists('creditDept', $in) ? trim((string)$in['creditDept']) : $defaults['creditDept'],
 			'staffGroups' => self::cleanList($in['staffGroups'] ?? $defaults['staffGroups']),
 			'tree' => self::normalizeTree(is_array($in['tree'] ?? null) ? $in['tree'] : $defaults['tree']),
+			'targets' => self::cleanTargets(is_array($in['targets'] ?? null) ? $in['targets'] : []),
 			'roleGroups' => [],
 		];
 
@@ -364,6 +420,32 @@ class Settings {
 					$errors[] = '部门 id「' . $l3['id'] . '」重复，每个部门必须有唯一 id。';
 				}
 				$ids[$l3['id']] = true;
+			}
+		}
+
+		// 周目标：只能配在三级部门上，金额不能为负
+		$leafIds = [];
+		$l2Ids = [];
+		foreach ($tree as $l2) {
+			$l2Ids[$l2['id']] = true;
+			foreach ($l2['children'] as $l3) {
+				$leafIds[$l3['id']] = true;
+			}
+		}
+		foreach ($clean['targets'] as $id => $amount) {
+			if (isset($l2Ids[$id])) {
+				$errors[] = '「' . self::deptLabelOfId($id, $tree) . '」是二级部门，周目标要配在它下面的三级部门上。';
+				continue;
+			}
+			if (!isset($leafIds[$id])) {
+				$errors[] = '周目标里的部门 id「' . $id . '」不存在（可能是部门被删了）。';
+				continue;
+			}
+			if ($amount < 0) {
+				$errors[] = '「' . self::deptLabelOfId($id, $tree) . '」的周目标不能是负数。';
+			}
+			if ($amount > 1000000) {
+				$errors[] = '「' . self::deptLabelOfId($id, $tree) . '」的周目标太大了（上限 1000000 万元）。';
 			}
 		}
 
