@@ -195,7 +195,8 @@
 	min-height: var(--mrf-nav-h);
 	padding: 0 8px;
 	border-radius: var(--mrf-r-1);
-	color: var(--mrf-muted);
+	/* 原生导航项是 rgb(34,34,34) 深色，不是灰色 —— 灰的会让整排发淡 */
+	color: var(--color-main-text, #222);
 	font-size: var(--mrf-fs-2);
 	font-weight: 500;
 	line-height: 1.3;
@@ -283,7 +284,6 @@
 	margin: 0;
 	font-size: 24px;
 	font-weight: 700;
-	letter-spacing: -.3px;
 	line-height: 1.25;
 }
 
@@ -375,14 +375,13 @@
 .mrf-panel h3 {
 	margin: 0;
 	font-size: 15px;
-	font-weight: 500;
-	letter-spacing: -.1px;
+	font-weight: 400;
 }
 
 .mrf-panel-head .mrf-count {
 	margin-left: 6px;
 	font-size: 12px;
-	font-weight: 500;
+	font-weight: 400;
 	color: var(--mrf-muted);
 }
 
@@ -440,7 +439,7 @@
 .mrf-simple-item .t b {
 	display: block;
 	font-size: 15px;
-	font-weight: 500;
+	font-weight: 400;
 	color: var(--color-main-text);
 	white-space: nowrap;
 	overflow: hidden;
@@ -480,7 +479,6 @@
 .mrf-team-num b {
 	font-size: 20px;
 	font-weight: 650;
-	letter-spacing: -.5px;
 	line-height: 1.2;
 }
 
@@ -531,8 +529,7 @@
 .mrf-eyebrow {
 	display: block;
 	font-size: 12px;
-	font-weight: 500;
-	letter-spacing: .04em;
+	font-weight: 400;
 	text-transform: uppercase;
 	color: var(--mrf-muted);
 	margin-bottom: 6px;
@@ -542,7 +539,6 @@
 	margin: 0 0 5px;
 	font-size: 20px;
 	font-weight: 650;
-	letter-spacing: -.2px;
 }
 
 .mrf-hero p {
@@ -584,14 +580,12 @@
 	font-size: 24px;
 	font-weight: 650;
 	line-height: 1.15;
-	letter-spacing: -.6px;
 }
 
 .mrf-kpi b small {
 	font-size: 15px;
-	font-weight: 500;
+	font-weight: 400;
 	color: var(--mrf-muted);
-	letter-spacing: 0;
 }
 
 .mrf-kpi > span {
@@ -656,7 +650,7 @@
 	padding: 2px 9px;
 	border-radius: var(--mrf-r-pill);
 	font-size: 12px;
-	font-weight: 500;
+	font-weight: 400;
 	line-height: 1.65;
 	white-space: nowrap;
 	background: var(--mrf-soft);
@@ -814,7 +808,7 @@
 .mrf-prow-name {
 	display: block;
 	font-size: 15px;
-	font-weight: 500;
+	font-weight: 400;
 	color: var(--color-main-text);
 	white-space: nowrap;
 	overflow: hidden;
@@ -907,15 +901,14 @@
 	gap: 8px;
 	margin: 16px 0 4px;
 	font-size: 12px;
-	font-weight: 500;
-	letter-spacing: .03em;
+	font-weight: 400;
 	text-transform: uppercase;
 	color: var(--mrf-muted);
 }
 
 .mrf-taskgroup-title em {
 	font-style: normal;
-	font-weight: 500;
+	font-weight: 400;
 	color: var(--mrf-muted);
 	opacity: .8;
 }
@@ -1103,7 +1096,7 @@
 	align-items: baseline;
 	gap: 8px;
 	font-size: 13px;
-	font-weight: 500;
+	font-weight: 400;
 }
 
 .mrf-field .mrf-tip {
@@ -1275,7 +1268,7 @@
 }
 
 .mrf-hist-item .wk {
-	font-weight: 500;
+	font-weight: 400;
 }
 
 .mrf-hist-item .dt {
@@ -1358,7 +1351,6 @@
 	margin: 0 0 6px;
 	font-size: 20px;
 	font-weight: 700;
-	letter-spacing: -.3px;
 }
 
 .mrf-projhead .mrf-desc {
@@ -1568,7 +1560,6 @@
 	background: transparent;
 	font-size: 20px;
 	font-weight: 650;
-	letter-spacing: -.4px;
 	color: var(--color-main-text);
 	font-variant-numeric: tabular-nums;
 }
@@ -1671,7 +1662,7 @@
 
 .mrf-fact b {
 	font-size: 15px;
-	font-weight: 500;
+	font-weight: 400;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -1759,7 +1750,7 @@
 
 .mrf-next b {
 	font-size: 15px;
-	font-weight: 500;
+	font-weight: 400;
 }
 
 .mrf-next em {
@@ -2036,7 +2027,7 @@
 
 .mrf-deptcard-head b {
 	font-size: 13px;
-	font-weight: 500;
+	font-weight: 400;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -2058,7 +2049,6 @@
 .mrf-deptcard-main b {
 	font-size: 20px;
 	font-weight: 650;
-	letter-spacing: -.5px;
 	line-height: 1.15;
 	font-variant-numeric: tabular-nums;
 }
@@ -2067,8 +2057,7 @@
 	margin-left: 3px;
 	font-style: normal;
 	font-size: 12px;
-	font-weight: 500;
-	letter-spacing: 0;
+	font-weight: 400;
 	color: var(--mrf-muted);
 }
 
@@ -2161,7 +2150,7 @@
 
 .mrf-teamdept-head b {
 	font-size: 13px;
-	font-weight: 500;
+	font-weight: 400;
 }
 
 .mrf-teamdept-head span {
@@ -2353,9 +2342,8 @@
 	align-items: baseline;
 	justify-content: space-between;
 	font-size: 12px;
-	font-weight: 500;
+	font-weight: 400;
 	color: var(--mrf-muted);
-	letter-spacing: .02em;
 }
 
 .mrf-orglv em {
@@ -2383,7 +2371,7 @@
 
 .mrf-person b {
 	font-size: 13px;
-	font-weight: 500;
+	font-weight: 400;
 	line-height: 1.35;
 }
 
@@ -2447,7 +2435,7 @@
 }
 
 .mrf-orgleaf-head b {
-	font-weight: 500;
+	font-weight: 400;
 }
 
 .mrf-orgleaf-head em {
@@ -2634,7 +2622,7 @@
 	flex: 0 1 210px;
 	min-width: 0;
 	font-size: 15px;
-	font-weight: 500;
+	font-weight: 400;
 	border-color: color-mix(in srgb, var(--mrf-line) 90%, transparent) !important;
 }
 
@@ -2815,7 +2803,7 @@
 
 .mrf-roleline-head b {
 	font-size: 13px;
-	font-weight: 500;
+	font-weight: 400;
 }
 
 .mrf-roleline-head span {
@@ -3129,7 +3117,7 @@
 	border-bottom: 1px solid var(--mrf-line);
 	color: var(--mrf-muted);
 	font-size: 12px;
-	font-weight: 500;
+	font-weight: 400;
 	text-align: left;
 	white-space: nowrap;
 }
@@ -3166,7 +3154,7 @@
 
 .mrf-mwho b {
 	display: block;
-	font-weight: 500;
+	font-weight: 400;
 }
 
 .mrf-mwho em {
@@ -3443,7 +3431,6 @@
 	margin: 0;
 	font-size: 15px;
 	font-weight: 650;
-	letter-spacing: -.1px;
 }
 
 .mrf-blk-note {
@@ -3482,7 +3469,7 @@
 
 .mrf-blk.is-subtle .mrf-blk-head h3 {
 	font-size: 13px;
-	font-weight: 500;
+	font-weight: 400;
 	color: var(--mrf-muted);
 }
 
@@ -3737,7 +3724,6 @@
 .mrf-kpi b {
 	font-size: var(--mrf-fs-num);
 	font-weight: 650;
-	letter-spacing: -.7px;
 }
 
 .mrf-kpi > span,
@@ -3749,7 +3735,6 @@
 
 .mrf-deptcard-main b {
 	font-size: 20px;
-	letter-spacing: -.5px;
 }
 
 .mrf-deptcard-main em,
@@ -3760,13 +3745,11 @@
 
 .mrf-setstats b {
 	font-size: 18px;
-	letter-spacing: -.3px;
 }
 
 .mrf-blk-head h3 {
 	font-size: var(--mrf-fs-4);
-	font-weight: 500;
-	letter-spacing: -.15px;
+	font-weight: 400;
 }
 
 .mrf-blk-note,
@@ -4268,7 +4251,6 @@
 .mrf-projhead h2 {
 	font-size: var(--mrf-fs-5);
 	font-weight: 650;
-	letter-spacing: -.25px;
 }
 
 .mrf-form-head p {
@@ -4327,13 +4309,13 @@
 	border-color: transparent !important;
 	border-radius: var(--mrf-r-1);
 	background: transparent;
-	font-weight: 500;
+	font-weight: 400;
 	transition: background var(--mrf-dur-1) var(--mrf-ease), border-color var(--mrf-dur-1) var(--mrf-ease);
 }
 
 .mrf-l3-name {
 	max-width: 200px;
-	font-weight: 500;
+	font-weight: 400;
 }
 
 .mrf-l2-name:hover,
@@ -4418,7 +4400,6 @@
 
 .mrf-setstats b {
 	font-size: 20px;
-	letter-spacing: -.3px;
 }
 
 .mrf-setstats span {
@@ -4482,7 +4463,6 @@
 .mrf-orgdept-head b {
 	font-size: var(--mrf-fs-4);
 	font-weight: 650;
-	letter-spacing: -.15px;
 }
 
 .mrf-orgdept-head span {
@@ -4539,7 +4519,7 @@
 }
 
 .mrf-wizard-head b {
-	font-weight: 500;
+	font-weight: 400;
 }
 
 .mrf-wizard-steps {
@@ -4593,7 +4573,7 @@
 
 .mrf-wizard-txt b {
 	font-size: 13px;
-	font-weight: 500;
+	font-weight: 400;
 }
 
 .mrf-wizard-txt em {
@@ -5003,7 +4983,7 @@
 	display: block;
 	margin-bottom: 6px;
 	font-size: 12px;
-	font-weight: 500;
+	font-weight: 400;
 	color: var(--mrf-muted);
 }
 
@@ -5147,9 +5127,8 @@
 .mrf-kpi .mrf-target-rate .mrf-tr-top b {
 	display: inline;
 	font-size: 12px;
-	font-weight: 500;
+	font-weight: 400;
 	line-height: inherit;
-	letter-spacing: normal;
 	color: var(--mrf-ink);
 }
 
@@ -5321,7 +5300,7 @@
 
 .mrf-empty-state b {
 	font-size: 15px;
-	font-weight: 500;
+	font-weight: 400;
 }
 
 .mrf-empty-state p {
