@@ -1,0 +1,24 @@
+{
+    "name": "msfl/nc-reports",
+    "description": "Nextcloud 应用「周报与项目」(app id: reports) 的测试工具链；应用源码在 reports/，测试由 scripts/test.sh 在 docker 里跑。nextcloud/ocp 包本身不带 autoload，故在 autoload-dev 里映射 OCP/NCU 命名空间",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.4.1"
+    },
+    "require-dev": {
+        "nextcloud/ocp": "35.0.3",
+        "phpunit/phpunit": "^13.4"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "OCP\\": "vendor/nextcloud/ocp/OCP/",
+            "NCU\\": "vendor/nextcloud/ocp/NCU/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

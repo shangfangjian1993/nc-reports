@@ -1,51 +1,100 @@
-#!/bin/bash
-# 跑单元测试。
+#!/usr/bin/env bash
+# 门禁：在 fnOS 本机用 docker 跑（不碰生产、不连 NAS）。
 #
-# 测的是「当前工作副本」，不是线上已部署的那份：
-# 本地代码打包送进容器的 /tmp/msfl-test，测试的 autoloader 指向它。
+#   1. php -l          reports/ 下全部 *.php（PHP 8.5）
+#   2. node --check    reports/js/*.js
+#   3. phpunit         reports/tests（PHP 8.5 + phpunit + nextcloud/ocp；不需要 Nextcloud 实例，
+#                      OCP\Server::get() 由测试里的内存替身接住，见 reports/tests/bootstrap.php）
 #
-# 依赖：QNAP 上的 nextcloud 容器里能跑 PHP；phpunit.phar 放在
-# /share/Container/nextcloud/tools/（在 web 根目录之外，不会被公网访问到）。
+# 测的是「当前工作副本」：工作副本以只读方式挂进容器，测试的 autoloader 指向它。
 #
-# 用法: NAS_PASS='xxx' scripts/test.sh
-set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
-APPROOT="$(cd "$HERE/.." && pwd)"
-NAS="${NAS:-shangfangjian@10.0.0.8}"
-DOCKER="${DOCKER:-/share/ZFS1_DATA/.qpkg/container-station/bin/docker}"
-TOOLS="${TOOLS:-/share/Container/nextcloud/tools}"
-PHAR="$TOOLS/phpunit.phar"
-WORKDIR="/tmp/msfl-test"
+# vendor/（phpunit + nextcloud/ocp）按顺序找：VENDOR_DIR → 本仓库 vendor/ →
+#   主仓库（git worktree 的公共目录）vendor/ → ~/ncr-staging/vendor/。都没有时用
+#   composer 镜像按仓库根的 composer.json 在本仓库装一份。
+#
+# 用法：scripts/test.sh [phpunit 参数…]，例如 scripts/test.sh --filter TaskAccess
+# 环境变量：PHP_IMAGE（默认 php:8.5-cli）/ NODE_IMAGE（默认 node:22-alpine）/ VENDOR_DIR
+set -euo pipefail
 
-ssh_do() {
-	sshpass -p "${NAS_PASS:-}" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-		-o LogLevel=ERROR -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-		-o ConnectTimeout=15 "$NAS" "$@"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+PHP_IMAGE="${PHP_IMAGE:-php:8.5-cli}"
+NODE_IMAGE="${NODE_IMAGE:-node:22-alpine}"
+MIRROR_PREFIX="${MIRROR_PREFIX:-docker.m.daocloud.io/library/}"
+
+log() { printf '\n==> %s\n' "$*"; }
+die() { printf '\n[失败] %s\n' "$*" >&2; exit 1; }
+
+ensure_image() {
+	local img="$1"
+	docker image inspect "$img" >/dev/null 2>&1 && return 0
+	log "拉取镜像 $img"
+	if docker pull "${MIRROR_PREFIX}${img}" >/dev/null 2>&1; then
+		docker tag "${MIRROR_PREFIX}${img}" "$img"
+	else
+		docker pull "$img" >/dev/null
+	fi
 }
 
-echo "== 1. 把 phpunit 放进容器 =="
-if ! ssh_do "test -f '$PHAR'"; then
-	echo "NAS 上找不到 phpunit.phar：$PHAR" >&2
-	echo "在容器里下载一份并拷过去：" >&2
-	echo "  docker exec nextcloud curl -sL -o /tmp/phpunit.phar https://phar.phpunit.de/phpunit-11.phar" >&2
-	echo "  docker cp <container>:/tmp/phpunit.phar $PHAR" >&2
-	exit 1
+# 找 vendor/：必须同时有 phpunit 与 nextcloud/ocp
+find_vendor() {
+	local common cand
+	common="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+	for cand in "${VENDOR_DIR:-}" "$ROOT/vendor" "${common:+$(dirname "$common")/vendor}" "$HOME/ncr-staging/vendor"; do
+		[ -n "$cand" ] || continue
+		if [ -f "$cand/autoload.php" ] && [ -f "$cand/bin/phpunit" ] && [ -d "$cand/nextcloud/ocp/OCP" ]; then
+			(cd "$cand" && pwd)
+			return 0
+		fi
+	done
+	return 1
+}
+
+# 以当前用户身份运行（仓库靠 ACL 授权给本用户），工作副本只读挂载
+drun() {
+	docker run --rm -i -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$ROOT:/app:ro" -w /app "$@"
+}
+
+ensure_image "$PHP_IMAGE"
+ensure_image "$NODE_IMAGE"
+
+log "1/3 php -l（$PHP_IMAGE）"
+drun "$PHP_IMAGE" sh -c '
+	n=0; bad=0
+	for f in $(find reports -name "*.php" | sort); do
+		n=$((n+1))
+		if ! out=$(php -l "$f" 2>&1); then bad=$((bad+1)); echo "$out"; fi
+	done
+	echo "php -l: $n 个文件，$bad 个失败"
+	[ "$bad" -eq 0 ]
+'
+
+log "2/3 node --check reports/js/*.js（$NODE_IMAGE）"
+drun "$NODE_IMAGE" sh -c '
+	n=0; bad=0
+	for f in $(find reports/js -maxdepth 1 -name "*.js" | sort); do
+		n=$((n+1))
+		node --check "$f" || { bad=$((bad+1)); echo "失败: $f"; }
+	done
+	echo "node --check: $n 个文件，$bad 个失败"
+	[ "$n" -gt 0 ] && [ "$bad" -eq 0 ]
+'
+
+log "3/3 phpunit（$PHP_IMAGE）"
+if ! VENDOR="$(find_vendor)"; then
+	# 都没有：按仓库根的 composer.json 在本仓库装一份（vendor/ 已在 .gitignore）
+	log "composer install（${COMPOSER_IMAGE:-composer:2}）"
+	ensure_image "${COMPOSER_IMAGE:-composer:2}"
+	docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e COMPOSER_HOME=/tmp/composer \
+		-v "$ROOT:/app" -w /app "${COMPOSER_IMAGE:-composer:2}" \
+		composer install --no-interaction --no-progress --prefer-dist --ignore-platform-req=ext-*
+	VENDOR="$(find_vendor)" || die "找不到 vendor/（需要 phpunit + nextcloud/ocp）：设 VENDOR_DIR"
 fi
-ssh_do "cat '$PHAR' | $DOCKER exec -i nextcloud sh -c 'cat > /tmp/phpunit.phar && chmod +x /tmp/phpunit.phar'"
-
-echo "== 2. 把当前代码同步到容器 =="
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
-tar czf "$TMP/app.tar.gz" -C "$APPROOT" reports
-# 先传到 NAS 宿主的 /tmp，再从宿主管道进容器（宿主的 /tmp 容器看不到）
-ssh_do "cat > /tmp/msfl-app.tar.gz" < "$TMP/app.tar.gz"
-ssh_do "cat /tmp/msfl-app.tar.gz | $DOCKER exec -i nextcloud sh -c 'cat > /tmp/msfl-app.tar.gz'"
-ssh_do "$DOCKER exec nextcloud sh -c 'rm -rf $WORKDIR && mkdir -p $WORKDIR && tar xzf /tmp/msfl-app.tar.gz -C $WORKDIR && ls $WORKDIR/reports'"
-
-echo
-echo "== 3. 跑测试 =="
-ssh_do "$DOCKER exec -w $WORKDIR/reports/tests nextcloud php /tmp/phpunit.phar -c $WORKDIR/reports/tests/phpunit.xml --testdox"
-RC=$?
+echo "  vendor：$VENDOR"
+RC=0
+drun -v "$VENDOR:/vendor:ro" -e MSFL_VENDOR=/vendor "$PHP_IMAGE" \
+	php /vendor/bin/phpunit -c reports/tests/phpunit.xml --cache-directory /tmp/phpunit-cache \
+	--colors=never "$@" || RC=$?
 
 echo
 if [ "$RC" -eq 0 ]; then
@@ -53,4 +102,4 @@ if [ "$RC" -eq 0 ]; then
 else
 	echo "测试失败（退出码 $RC）"
 fi
-exit $RC
+exit "$RC"

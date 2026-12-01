@@ -418,7 +418,7 @@ class ProjectApiController extends BaseApiController {
 				'taskDone' => $stats['done'],
 			],
 			'tasks' => $tasks,
-			'members' => $this->assignableMembers(),
+			'members' => $this->assignableMembers($base),
 			'canEdit' => Policy::canEditProject($me, $base),
 			'canDelete' => Policy::canDeleteProject($me, $base),
 			'canManage' => ReportLock::canManage($me),
@@ -459,9 +459,19 @@ class ProjectApiController extends BaseApiController {
 		return $out;
 	}
 
-	protected function assignableMembers(): array {
+	/**
+	 * 任务表单里可选的指派人：在我的管理幅度内，且按 Policy::canBeAssigned 能指派到这个项目
+	 * （与 TaskApiController::saveTask 的校验一致，避免选了再报 bad-assignee）。
+	 */
+	protected function assignableMembers(array $project): array {
 		$me = $this->me();
-		$all = $this->staffMembers();
+		$all = array_values(array_filter(
+			$this->staffMembers(),
+			static fn (array $m): bool => Policy::canBeAssigned(
+				['uid' => $m['uid'], 'id' => $m['roleId'], 'scope' => $m['scope'], 'dept3' => $m['dept3'], 'dept2' => $m['dept2']],
+				$project
+			)
+		));
 		$scope = $me['scope'];
 		if ($scope === 'root') {
 			return $all;

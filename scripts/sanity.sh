@@ -1,5 +1,6 @@
 #!/bin/bash
 # 静态自检：抓那些 php -l 抓不到、但会让线上 500 的问题。
+# 全部在 fnOS 本机 / staging 容器里跑，不碰生产。
 #
 # 1. 类是否真的存在（php -l 只查语法，不查类）
 # 2. 路由指向的方法是否都有 #[NoAdminRequired]
@@ -56,55 +57,77 @@ PYEOF
 if [ $? -eq 0 ]; then ok "短类名检查通过"; else bad "短类名检查有遗漏"; fi
 
 echo
-echo "== 1b. 控制器引用的类真的存在吗 =="
-# 在容器里用 PHP 反射把控制器类都加载一遍：
-# 类不存在 / 类型提示指向不存在的类，这里就会炸。
-NAS="${NAS:-shangfangjian@10.0.0.8}"
-DOCKER="${DOCKER:-/share/ZFS1_DATA/.qpkg/container-station/bin/docker}"
-if [ -n "${NAS_PASS:-}" ]; then
-  OUT="$(sshpass -p "$NAS_PASS" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-    -o LogLevel=ERROR -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-    -o ConnectTimeout=15 "$NAS" "$DOCKER exec nextcloud php -r '
-      require_once \"/var/www/html/lib/base.php\";
-      \$app = \OCP\Server::get(\OCP\App\IAppManager::class);
-      foreach (\$app->getInstalledApps() as \$id) {
-        if (\$id !== \"reports\") { continue; }
-        foreach (glob(\"/var/www/html/custom_apps/reports/lib/Controller/*.php\") as \$f) {
-          \$cls = \"OCA\\\\MsflReport\\\\Controller\\\\\" . basename(\$f, \".php\");
-          if (!class_exists(\$cls)) {
-            if (trait_exists(\$cls) || interface_exists(\$cls)) { continue; }
-            echo \"加载失败: \$cls\n\";
-            continue;
-          }
-          \$rc = new ReflectionClass(\$cls);
-          foreach (\$rc->getMethods() as \$m) {
-            foreach (\$m->getParameters() as \$p) {
-              \$t = \$p->getType();
-              if (!\$t) { continue; }
-              \$names = \$t instanceof ReflectionNamedType ? [\$t->getName()] : (\$t instanceof ReflectionUnionType ? \$t->getTypes() : []);
-              foreach (\$names as \$n) {
-                \$n = \$n instanceof ReflectionNamedType ? \$n->getName() : (string)\$n;
-                if (\$n === \"self\" || \$n === \"static\" || \$n === \"parent\") { continue; }
-                if (in_array(\$n, ["string", "int", "float", "bool", "array", "void", "mixed", "null", "iterable", "callable", "object", "never", "false", "true"], true)) { continue; }
-                if (!class_exists(\$n) && !interface_exists(\$n)) {
-                  echo \"类型不存在: {\$cls}::{\$m->getName()}() 参数 \\\${\$p->getName()} -> {\$n}\n\";
-                }
-              }
-            }
-          }
-        }
-      }
-    '" 2>&1)"
+echo "== 1b. 控制器引用的类真的存在吗（staging 容器）=="
+# 在 fnOS 的 staging 容器里（app 挂到本工作副本的 reports/）用 PHP 反射把控制器类都加载一遍：
+# 类不存在 / 类型提示指向不存在的类，这里就会炸。不碰生产。
+# staging 多代理共用：持 ~/ncr-staging/.lock，在锁内先 staging-up.sh 改挂本工作副本，再检查。
+# 环境变量：STAGING_UP（默认 scripts/staging-up.sh）、STAGING_DIR（默认 ~/ncr-staging）、
+#   STAGING_CONTAINER（默认 ncr-staging-app-1）、SKIP_CLASS_CHECK=1 跳过
+STAGING_DIR="${STAGING_DIR:-$HOME/ncr-staging}"
+STAGING_UP="${STAGING_UP:-$HERE/staging-up.sh}"
+APPC="${STAGING_CONTAINER:-ncr-staging-app-1}"
+CLASS_PHP="$(cat <<'PHPEOF'
+<?php
+require_once '/var/www/html/lib/base.php';
+$app = \OCP\Server::get(\OCP\App\IAppManager::class);
+if (!in_array('reports', $app->getInstalledApps(), true)) {
+	echo "加载失败: reports 应用没有安装\n";
+	exit;
+}
+$n = 0;
+foreach (glob('/var/www/html/custom_apps/reports/lib/Controller/*.php') as $f) {
+	$cls = 'OCA\\MsflReport\\Controller\\' . basename($f, '.php');
+	if (!class_exists($cls)) {
+		if (trait_exists($cls) || interface_exists($cls)) { continue; }
+		echo "加载失败: $cls\n";
+		continue;
+	}
+	$n++;
+	$rc = new ReflectionClass($cls);
+	foreach ($rc->getMethods() as $m) {
+		foreach ($m->getParameters() as $p) {
+			$t = $p->getType();
+			if (!$t) { continue; }
+			$types = $t instanceof ReflectionNamedType ? [$t] : (($t instanceof ReflectionUnionType || $t instanceof ReflectionIntersectionType) ? $t->getTypes() : []);
+			foreach ($types as $nt) {
+				$name = $nt->getName();
+				if ($nt->isBuiltin() || in_array($name, ['self', 'static', 'parent'], true)) { continue; }
+				if (!class_exists($name) && !interface_exists($name)) {
+					echo "类型不存在: {$cls}::{$m->getName()}() 参数 \${$p->getName()} -> {$name}\n";
+				}
+			}
+		}
+	}
+}
+echo "已检查 $n 个控制器类\n";
+PHPEOF
+)"
+if [ "${SKIP_CLASS_CHECK:-0}" = 1 ]; then
+  OUT="（跳过：SKIP_CLASS_CHECK=1）"
+elif [ ! -f "$STAGING_UP" ]; then
+  OUT="加载失败: 找不到 $STAGING_UP（设 STAGING_UP 指向 staging-up.sh，或 SKIP_CLASS_CHECK=1 跳过）"
 else
-  OUT="（跳过：没有 NAS_PASS）"
+  UPLOG="$(mktemp /tmp/msfl-sanity-up.XXXXXX)"
+  # 锁内：改挂本工作副本 → 确认挂载源 → 跑反射检查
+  OUT="$(printf '%s\n' "$CLASS_PHP" | flock "$STAGING_DIR/.lock" bash -c '
+    set -e
+    bash "$1" "$2" </dev/null >"$3" 2>&1 || { echo "加载失败: staging-up.sh 失败，日志 $3"; exit 0; }
+    src="$(docker inspect -f "{{range .Mounts}}{{if eq .Destination \"/var/www/html/custom_apps/reports\"}}{{.Source}}{{end}}{{end}}" "$4")"
+    [ "$(cd "$src" && pwd -P)" = "$(cd "$2" && pwd -P)" ] || { echo "加载失败: staging 挂载的是 $src，不是 $2"; exit 0; }
+    docker exec -i "$4" php
+  ' _ "$STAGING_UP" "$APP" "$UPLOG" "$APPC" 2>&1)"
+  echo "$OUT" | grep -q "staging-up.sh 失败" || rm -f "$UPLOG"
 fi
 if echo "$OUT" | grep -qE "加载失败|类型不存在"; then
   echo "$OUT" | grep -E "加载失败|类型不存在" | sed 's/^/    /'
   bad "类 / 类型提示有问题"
-elif [ "$OUT" = "（跳过：没有 NAS_PASS）" ]; then
-  ok "类检查跳过（未设 NAS_PASS）"
+elif [ "$OUT" = "（跳过：SKIP_CLASS_CHECK=1）" ]; then
+  ok "类检查跳过（SKIP_CLASS_CHECK=1）"
+elif echo "$OUT" | grep -q "已检查"; then
+  ok "所有控制器类与参数类型都能加载（$(echo "$OUT" | grep -o '已检查 [0-9]* 个控制器类')）"
 else
-  ok "所有控制器类与参数类型都能加载"
+  echo "$OUT" | tail -5 | sed 's/^/    /'
+  bad "类检查没有跑完"
 fi
 
 echo
