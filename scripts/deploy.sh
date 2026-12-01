@@ -4,28 +4,22 @@
 #   打包 → 上传 → 备份旧版 → 解压覆盖 → occ upgrade → 重启容器 → md5 校验
 #
 # 用法：
-#   NAS_PASS='你的密码' scripts/deploy.sh
-#   不设 NAS_PASS 时走普通 ssh（需已配好免密）
+#   scripts/deploy.sh
+#   用 SSH 密钥登录 NAS：主机取环境变量 NAS_SSH（默认 qnap，即 ~/.ssh/config 里的别名）
 #
 # 回滚（部署后若出问题）：
-#   NAS_PASS='...' scripts/deploy.sh --rollback /tmp/reports.bak.20261130-101530
+#   scripts/deploy.sh --rollback /tmp/reports.bak.20261130-101530
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APPROOT="$(cd "$HERE/.." && pwd)"
-NAS="${NAS:-shangfangjian@10.0.0.8}"
+NAS_SSH="${NAS_SSH:-qnap}"
 REMOTE="${REMOTE:-/share/Container/nextcloud/nextcloud/html/custom_apps}"
 DOCKER="${DOCKER:-/share/ZFS1_DATA/.qpkg/container-station/bin/docker}"
 
+# 密钥登录；BatchMode 让缺密钥时直接失败而不是卡在密码提示
 nas() {
-  if [ -n "${NAS_PASS:-}" ]; then
-    sshpass -p "$NAS_PASS" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-      -o LogLevel=ERROR -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-      -o ConnectTimeout=15 "$NAS" "$@"
-  else
-    ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-      -o LogLevel=ERROR -o ConnectTimeout=15 "$NAS" "$@"
-  fi
+  ssh -o BatchMode=yes -o ConnectTimeout=15 "$NAS_SSH" "$@"
 }
 
 # ---- 回滚模式 ----
@@ -104,7 +98,7 @@ for f in js/app.js css/style.css appinfo/info.xml; do
   else
     printf '  \033[31m✗\033[0m %s 本地=%s 远端=%s\n' "$f" "$L" "$R"
     echo "部署校验失败，回滚命令："
-    echo "  NAS_PASS='***' scripts/deploy.sh --rollback $BACKUP"
+    echo "  scripts/deploy.sh --rollback $BACKUP"
     exit 1
   fi
 done
@@ -113,4 +107,4 @@ nas "$DOCKER exec -u www-data nextcloud php occ app:list" | grep -i 'reports:'
 
 echo
 echo "部署完成（v$VERSION）。"
-echo "如需回滚： NAS_PASS='***' scripts/deploy.sh --rollback $BACKUP"
+echo "如需回滚： scripts/deploy.sh --rollback $BACKUP"

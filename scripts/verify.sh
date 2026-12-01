@@ -7,14 +7,14 @@
 #   5. 应用在 Nextcloud 里已启用
 #
 # 用法：
-#   NAS_PASS='你的密码' scripts/verify.sh
-#   不设 NAS_PASS 时走普通 ssh（需已配好免密）
+#   scripts/verify.sh
+#   用 SSH 密钥登录 NAS：主机取环境变量 NAS_SSH（默认 qnap，即 ~/.ssh/config 里的别名）
 set -u
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APPROOT="$(cd "$HERE/.." && pwd)"
 APPDIR="$APPROOT/reports"
-NAS="${NAS:-shangfangjian@10.0.0.8}"
+NAS_SSH="${NAS_SSH:-qnap}"
 REMOTE="${REMOTE:-/share/Container/nextcloud/nextcloud/html/custom_apps/reports}"
 DOCKER="${DOCKER:-/share/ZFS1_DATA/.qpkg/container-station/bin/docker}"
 
@@ -26,14 +26,7 @@ bad() { printf '  \033[31m✗\033[0m %s\n' "$1"; FAIL=$((FAIL + 1)); }
 
 nas() {
   # 注意：ssh 默认会读 stdin，循环里会把 find 的输出吃掉，所以这里断开 stdin
-  if [ -n "${NAS_PASS:-}" ]; then
-    sshpass -p "$NAS_PASS" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-      -o LogLevel=ERROR -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-      -o ConnectTimeout=15 "$NAS" "$@" < /dev/null
-  else
-    ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-      -o LogLevel=ERROR -o ConnectTimeout=15 "$NAS" "$@" < /dev/null
-  fi
+  ssh -o BatchMode=yes -o ConnectTimeout=15 "$NAS_SSH" "$@" < /dev/null
 }
 
 echo "== 1. 本地文件 =="

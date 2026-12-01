@@ -7,20 +7,18 @@
 # 依赖：QNAP 上的 nextcloud 容器里能跑 PHP；phpunit.phar 放在
 # /share/Container/nextcloud/tools/（在 web 根目录之外，不会被公网访问到）。
 #
-# 用法: NAS_PASS='xxx' scripts/test.sh
+# 用法: scripts/test.sh（SSH 密钥登录，主机取 NAS_SSH，默认 qnap）
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APPROOT="$(cd "$HERE/.." && pwd)"
-NAS="${NAS:-shangfangjian@10.0.0.8}"
+NAS_SSH="${NAS_SSH:-qnap}"
 DOCKER="${DOCKER:-/share/ZFS1_DATA/.qpkg/container-station/bin/docker}"
 TOOLS="${TOOLS:-/share/Container/nextcloud/tools}"
 PHAR="$TOOLS/phpunit.phar"
 WORKDIR="/tmp/msfl-test"
 
 ssh_do() {
-	sshpass -p "${NAS_PASS:-}" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-		-o LogLevel=ERROR -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-		-o ConnectTimeout=15 "$NAS" "$@"
+	ssh -o BatchMode=yes -o ConnectTimeout=15 "$NAS_SSH" "$@"
 }
 
 echo "== 1. 把 phpunit 放进容器 =="

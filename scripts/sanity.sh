@@ -59,12 +59,10 @@ echo
 echo "== 1b. 控制器引用的类真的存在吗 =="
 # 在容器里用 PHP 反射把控制器类都加载一遍：
 # 类不存在 / 类型提示指向不存在的类，这里就会炸。
-NAS="${NAS:-shangfangjian@10.0.0.8}"
+NAS_SSH="${NAS_SSH:-qnap}"
 DOCKER="${DOCKER:-/share/ZFS1_DATA/.qpkg/container-station/bin/docker}"
-if [ -n "${NAS_PASS:-}" ]; then
-  OUT="$(sshpass -p "$NAS_PASS" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-    -o LogLevel=ERROR -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-    -o ConnectTimeout=15 "$NAS" "$DOCKER exec nextcloud php -r '
+if [ "${SKIP_CLASS_CHECK:-0}" != 1 ]; then
+  OUT="$(ssh -o BatchMode=yes -o ConnectTimeout=15 "$NAS_SSH" "$DOCKER exec nextcloud php -r '
       require_once \"/var/www/html/lib/base.php\";
       \$app = \OCP\Server::get(\OCP\App\IAppManager::class);
       foreach (\$app->getInstalledApps() as \$id) {
@@ -96,13 +94,13 @@ if [ -n "${NAS_PASS:-}" ]; then
       }
     '" 2>&1)"
 else
-  OUT="（跳过：没有 NAS_PASS）"
+  OUT="（跳过：SKIP_CLASS_CHECK=1）"
 fi
 if echo "$OUT" | grep -qE "加载失败|类型不存在"; then
   echo "$OUT" | grep -E "加载失败|类型不存在" | sed 's/^/    /'
   bad "类 / 类型提示有问题"
-elif [ "$OUT" = "（跳过：没有 NAS_PASS）" ]; then
-  ok "类检查跳过（未设 NAS_PASS）"
+elif [ "$OUT" = "（跳过：SKIP_CLASS_CHECK=1）" ]; then
+  ok "类检查跳过（SKIP_CLASS_CHECK=1）"
 else
   ok "所有控制器类与参数类型都能加载"
 fi

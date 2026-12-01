@@ -15,10 +15,10 @@ cd /vol2/@appshare/fn-deepseek-harness/projects/reports
 git log --oneline | head -20
 
 # 2. 跑静态自检（部署前必过，见 §5.1）
-NAS_PASS='Sfj921215.' bash scripts/sanity.sh
+bash scripts/sanity.sh
 
 # 3. 跑单元测试（33 个用例）
-NAS_PASS='Sfj921215.' bash scripts/test.sh
+bash scripts/test.sh
 
 # 4. 本地 UI 预览 + 截图 + 溢出探针
 python3 -m http.server 8899 --directory . &
@@ -26,10 +26,10 @@ bash preview/shot.sh              # 截图 + 探针
 bash preview/regress.sh gm        # 密集宽度回归（26 个宽度 × 5 页）
 
 # 5. 部署
-NAS_PASS='Sfj921215.' bash scripts/deploy.sh
+bash scripts/deploy.sh
 
 # 6. 部署后校验
-NAS_PASS='Sfj921215.' bash scripts/verify.sh
+bash scripts/verify.sh
 ```
 
 > 以上命令都在**开发机**（10.0.0.7）上跑，仓库在那里。
@@ -72,7 +72,7 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 
 > ⚠️ 仓库**不在 NAS 本机**，在另一台机器上：
 > `shangfangjian@10.0.0.7:10022`（主机名 DataCenter）。
-> 密码与 NAS 相同。连法：`ssh -p 10022 shangfangjian@10.0.0.7`。
+> 用 SSH 密钥登录（不再使用密码）：`ssh -p 10022 shangfangjian@10.0.0.7`。
 > NAS 本机（10.0.0.8）上**没有**这个目录，不要在 NAS 上找。
 
 ```
@@ -125,8 +125,8 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 
 | 项 | 位置 |
 |---|---|
-| 宿主机 | `shangfangjian@10.0.0.8`（SSH 密码 `Sfj921215.` —— **末尾有点**） |
-| 开发机 | `shangfangjian@10.0.0.7:10022`（同上密码，仓库在这里） |
+| 宿主机 | `shangfangjian@10.0.0.8`（SSH 密钥登录；fnOS 上 `~/.ssh/config` 别名 `qnap`，脚本用环境变量 `NAS_SSH` 覆盖） |
+| 开发机 | `shangfangjian@10.0.0.7:10022`（SSH 密钥登录，仓库在这里） |
 | 应用目录 | `/share/Container/nextcloud/nextcloud/html/custom_apps/reports` |
 | docker | `/share/ZFS1_DATA/.qpkg/container-station/bin/docker` |
 | 数据库 | MariaDB 10.11，容器 `nextcloud-db`，库 `nextcloud`，前缀 `oc_` |
@@ -762,7 +762,7 @@ v1.31.1 时是 24px）、`boxSizing=border-box`、
 ### 5.9 测试
 
 ```bash
-NAS_PASS='Sfj921215.' bash scripts/test.sh
+bash scripts/test.sh
 ```
 
 - 测试在**应用目录内**（`reports/tests/`），会一起部署
@@ -903,8 +903,8 @@ await cdp.send('Page.navigate', { url: baseUrl + path });
 **踩过的三个坑**：
 
 1. **页面不接受 `user:pass@host`**，会跳登录页。Basic Auth 只对 OCS API 有效。
-2. **主密码 ≠ app password**。`Sfj921215.` 是 NAS 的 SSH 密码，
-   Nextcloud 用户密码是另一个，用主密码做 Basic Auth 会 401。
+2. **SSH 凭据 ≠ Nextcloud 凭据**。NAS 的 SSH 走密钥登录，与 Nextcloud 账号无关；
+   Basic Auth 要用 Nextcloud 的 app password（放环境变量传入，不要写进仓库），否则 401。
 3. **`overwriteprotocol = https`**。用 `http://<nas>:8080` 访问时，
    登录后的重定向协议不匹配。真实入口是 `https://<nas>:10443`
    （用 `occ config:system:get cloud_id` 能看出真实域名端口），
@@ -1294,7 +1294,7 @@ classmap 直接 `require` 线上部署的那份 `/var/www/html/custom_apps/repor
 ## 8. 部署流程与回滚
 
 ```bash
-NAS_PASS='Sfj921215.' bash scripts/deploy.sh
+bash scripts/deploy.sh
 ```
 
 依次做：静态自检 → 打包 → 上传 → 备份旧版到 `/tmp/reports.bak.<时间戳>` → 解压覆盖 → `occ upgrade` → `docker restart nextcloud` → md5 校验 → `app:list` 确认版本。
@@ -1302,7 +1302,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh
 **回滚**：
 
 ```bash
-NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.20261201-001722
+bash scripts/deploy.sh --rollback /tmp/reports.bak.20261201-001722
 ```
 
 回滚只恢复代码 + 重启。**数据库列是 `ADD COLUMN` 加的，回滚代码不会破坏数据**（多余列无视即可）。

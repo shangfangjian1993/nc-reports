@@ -3,7 +3,7 @@
  * 用 CDP 驱动 headless Chromium，带 Basic Auth 看真实 Nextcloud 页面。
  *
  * 为什么不用网页登录：
- *   - 主密码未知（Sfj921215. 是 NAS 的 SSH 密码，不是 Nextcloud 密码）
+ *   - Nextcloud 网页登录密码未知（NAS 的 SSH 走密钥登录，与 Nextcloud 账号无关）
  *   - app password 不能用于网页登录表单
  *   - 但 app password 的 Basic Auth 对页面和 API 都有效（curl 实测 200）
  *
