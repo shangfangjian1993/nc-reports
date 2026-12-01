@@ -2,7 +2,7 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-01
-> 当前生产版本：**1.23.0**
+> 当前生产版本：**1.24.0**
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -505,7 +505,51 @@ curl -s -u "$U:$T" -H 'OCS-APIRequest: true' "$B/api/settings" > /tmp/cfg.json
 
 或者干脆别用 curl 改配置 —— 走设置页的「保存配置」按钮，它本来就是全量提交。
 
-### 5.6 ⚠️ 批量导入已移除（v1.23.0）
+### 5.6 视觉规范：照 Nextcloud 原生来（v1.24.0 起）
+
+**权威来源**：容器里 Nextcloud 35 的 `core/css/variables.scss`，
+不是凭印象。关键实测值：
+
+```scss
+$border-radius: 3px;        // 基础圆角
+$border-radius-large: 10px; // 大圆角
+$border-radius-pill: 100px; // 药丸
+$default-font-size: 15px;
+$animation-quick: 100ms;
+$animation-slow: 300ms;
+```
+
+Nextcloud 原生的几条规矩（`.section` 的定义就是范本）：
+
+```scss
+.section { display: block; padding: 30px; margin-bottom: 24px; }
+// 无边框、无背景、无圆角、无阴影 —— 层次靠留白与分隔线
+```
+
+- **区块不是卡片**：不要给内容块加边框+圆角+阴影
+- **按钮**：`padding 7px 14px` / 边框 `1px solid var(--color-border-dark)` /
+  圆角 3px / 主按钮用 `--color-primary-element`
+- **标签页**：选中态是 `border-bottom` 下划线，不是药丸底色
+- **阴影**：只在浮层（toast / popover / dialog）与聚焦环用，别处不用
+- **颜色**：一律走原生 `--color-*` 语义变量，浅色/深色主题由 Nextcloud 切换，
+  不要自己维护两套
+
+**本项目现在的 token**（`reports/css/style.css` 开头）：
+
+```css
+--mrf-r-1: var(--border-radius, 3px);      /* 基础 */
+--mrf-r-3: var(--border-radius-large, 10px);/* 大块 */
+--mrf-r-pill: var(--border-radius-pill, 100px);
+--mrf-bg: var(--color-main-background, #fff);
+--mrf-ink: var(--color-main-text, #16181d);
+--mrf-line: var(--color-border, #d8d8d8);
+--mrf-primary: var(--color-primary-element, #0082c9);
+```
+
+**新写样式时**：只用这些 token，不要再写新的 `--mrf-*`，
+更不要写硬编码圆角（现在全文件硬编码圆角为 0 处）。
+
+### 5.7 ⚠️ 批量导入已移除（v1.23.0）
 
 用户决定：人数就几十个人，批量导入不值得留。**两处导入都删了**：
 
@@ -532,7 +576,7 @@ curl -s -u "$U:$T" -H 'OCS-APIRequest: true' "$B/api/settings" > /tmp/cfg.json
 设置页向导第三步的说明也改了：「前两步在这里改，第三步可以批量导入」
 →「前两步在这里改，第三步逐条归位人员」。
 
-### 5.7 预览壳
+### 5.8 预览壳
 
 ```bash
 python3 -m http.server 8899 --directory . &
@@ -544,7 +588,7 @@ bash preview/regress.sh gm              # 密集宽度回归
 - **chromium headless 最小视口宽度是 500px**，测窄屏必须走 `preview/mobile.html`（iframe 壳）
 - chromium 在沙箱里需要 `--disable-crash-reporter` + 自定义 `HOME` + `--user-data-dir`，`shot.sh` 里已经配好
 
-### 5.8 测试
+### 5.9 测试
 
 ```bash
 NAS_PASS='Sfj921215.' bash scripts/test.sh
@@ -662,7 +706,48 @@ $gm->method('isAdmin')->willReturnCallback(
 测试里的用户是先在成员表（`makeUser()`）里建好的，组对象本身不知道他。
 `inGroup()` 若查组自己的 `addUser` 记录，会误判「不在组」。
 
-### 7.14 删 PHP 方法别用正则匹配跨边界
+### 7.16 改样式前先量 Nextcloud 的真实数值
+
+不要凭印象写「Nextcloud 风格」。权威来源在容器里：
+
+```bash
+D=/share/ZFS1_DATA/.qpkg/container-station/bin/docker
+$D exec nextcloud base64 /var/www/html/core/css/variables.scss > /tmp/vars.b64
+```
+
+拉回来解码就能看到圆角、字号、动效时长的官方默认值。
+`core/css/apps.css` 里有 `.section` 的完整定义，是「区块而非卡片」的范本。
+
+### 7.17 删代码时要用「函数清单比对」兜底
+
+删一整段代码（比如整段 CSV 导入）时，很容易连带删掉**紧邻的、上面的**函数。
+
+这次就误删了两个：`bindRowPaste`（粘贴多行多列，导致周报页直接白屏报错）
+和 `emptyState`（任务 E 刚做的空状态组件，7 处调用全断）。
+
+**删完必须比对函数清单**：
+
+```python
+import re
+def funcs(path):
+    t = open(path, encoding='utf-8').read()
+    return set(re.findall(r'^\tfunction ([a-zA-Z0-9_]+)\(', t, re.M))
+
+missing = funcs('before.js') - funcs('after.js')
+# 逐个确认：这些是不是「有意删的」
+```
+
+比对脚本可以放进 `scripts/` 里，以后删东西直接跑。
+
+### 7.18 改 CSS 的脚本要「失败即写盘」
+
+Python 脚本里如果 `raise SystemExit` 在写文件之前，**前面所有改动都会丢**。
+这次就丢过一次（面板改区块的改动没了，界面还是老样子却看不出来）。
+
+要么每步都写盘，要么先收集所有改动、最后统一写。
+最简单：把所有 `sub()` 调用做完再写，中途失败就打印警告而不是退出。
+
+### 7.19 删 PHP 方法别用正则匹配跨边界
 
 删 `importPayload()` 时用正则找方法边界，结果**跨过了方法结束**，
 把后面 `saveProject` / `deleteProject` / `restoreProject` /
@@ -699,7 +784,7 @@ for need in ['saveProject', 'deleteProject', 'restoreProject', ...]:
 还有一条通用规律：**内容重画的地方，事件就得用委托**；
 否则第二次交互必然失效。
 
-### 7.16 拼字符串时别写成 `x += '...' + x`
+### 7.20 拼字符串时别写成 `x += '...' + x`
 
 ```js
 // 错：右侧的 x 读到的是「已经拼过 chips 的 x」，提示条会自己套自己，渲染两遍
@@ -713,7 +798,7 @@ planBody = '<div class="mrf-pullbar">' + chips + '</div>' + planBody;
 现象是页面上同一段提示条出现两次。查的时候用 `out.count("提示条文案")` 数一下出现次数，
 比盯着代码看快。
 
-### 7.17 CSS 里「自我引用的变量」会让 color-mix 算出无效值
+### 7.21 CSS 里「自我引用的变量」会让 color-mix 算出无效值
 
 `reports/css/style.css` 开头（第 23~35 行）有一组兜底写法：
 
@@ -751,7 +836,7 @@ console.log(el.getBoundingClientRect().width, cs.backgroundColor, cs.display);
 
 不要靠猜 —— 同一个 DOM 可以宽度正常、颜色透明。
 
-### 7.18 测试加载的类曾经一直是线上那份（已修）
+### 7.22 测试加载的类曾经一直是线上那份（已修）
 
 **现象**：加了 `Membership::flush()`（只在仓库里有、还没部署），
 测试报 `Call to undefined method OCA\MsflReport\Service\Membership::flush()`。
@@ -811,6 +896,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 | v1.21.0 | 下周动作带入周报（周报页「下周计划」提示条 + 带入按钮）+ SettingsTest 27 例（101 用例）+ 修负数周目标被静默丢弃 |
 | v1.22.0 | 表格排序分页补全（人员归属表 / 回收站，共用 pagerHtml + sortBarHtml）+ 三处空状态 CTA |
 | v1.23.0 | **去掉批量导入**（人员归属 CSV 导入 + 项目批量导入，净删 1001 行） |
+| v1.24.0 | **UI 改造**：变量层映射到原生 `--color-*`、圆角收敛 3 档、卡片改区块、标签页改下划线；顺带修 `bindRowPaste` / `emptyState` 被误删 |
 
 **原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
 
