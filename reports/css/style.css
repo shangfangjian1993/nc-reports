@@ -286,8 +286,8 @@
 }
 
 /* 工具栏：原生 .files-list__header 是 h34 / margin 8 8 8 50 / flex gap 4。
-   那 50px 是给复选框列(44)让位的。原生文件列表容器左右实测只有 8~9px，
-   右侧 margin 8px；我们没有复选框列，左右都按原生的 8px 节奏，跟内容对齐。 */
+   那个 50px 和列表文字起点（44px 复选框列 + 单元格间距 ≈ 45px）几乎一致，
+   所以左右统一缩进 48px，与 .mrf-view 内容同线（真机实测对齐）。 */
 .mrf-toolbar {
 	display: flex;
 	align-items: center;
@@ -295,7 +295,7 @@
 	gap: 8px;
 	flex: 0 0 auto;
 	height: 34px;
-	margin: 8px;
+	margin: 8px 48px;
 }
 
 /* 页面自带工具栏时（设置页）隐藏，避免两层 */
@@ -413,12 +413,14 @@
 /* 注意：#mrf-view 现在包在 .mrf-scroller 里（为了工具栏固定 + sticky 表头），
    不再是 .mrf-main 的直接子元素。选择器必须跟着结构走，否则这条规则失配，
    内容区左右 24px 内边距全部丢失 → 内容贴边、右侧顶到容器边缘被裁。 */
-/* 左右内边距按原生文件应用实测值：文件列表容器左 9px / 右 8px，
-   取 8px 的原生间距节奏。原来是 24px，比原生宽两倍，用户反馈「留白太宽」。 */
+/* 左右缩进对齐原生文件应用「内容文字起点」：
+   原生工具栏 margin-left 51px、文件名文字距内容区左边 ~45px（44px 复选框列 + 单元格间距），
+   两者都在 48px 左右。v1.31.2 用 8px（容器边距）导致文字贴边、整体不像原生，
+   这里按文字起点统一缩进 48px，工具栏同值，二者在一条线上。 */
 .mrf-scroller > .mrf-view {
 	box-sizing: border-box;
 	max-width: var(--mrf-content-w);
-	padding: 0 8px 24px;
+	padding: 0 48px 24px;
 	margin: 0 auto;
 }
 
@@ -5686,9 +5688,13 @@
 		font-size: var(--mrf-fs-2);
 	}
 
-	/* 同上：左右不再加回 padding，跟桌面版一致保持原生 8px */
+	/* 窄屏收回小缩进：48px 在 390px 屏上会把内容挤没了 */
 	.mrf-scroller > .mrf-view {
-		padding: 0 8px 20px;
+		padding: 0 12px 20px;
+	}
+
+	.mrf-toolbar {
+		margin: 8px 12px;
 	}
 }
 
@@ -5710,5 +5716,141 @@
 
 	.mrf-pager .mrf-btn {
 		min-width: 62px;
+	}
+}
+
+/* ============================================================
+   v1.31.3 原生列表化：把区块拼贴改成一张连续列表
+   目标：像原生文件应用那样，一张铺满的列表，行高统一、细分隔线、
+        文字从统一左边界开始。纯 CSS 覆盖，不改 JS/DOM。
+   ============================================================ */
+
+/* 概览/周报/组织的双栏 → 单栏，辅助信息排到主列表下方，
+   消除「左边大列表 + 右边小卡片」的拼贴感。表单页(周报主体)保持自己的布局。 */
+.mrf-view > .mrf-cols {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0;
+}
+
+.mrf-view > .mrf-cols .mrf-side {
+	margin-top: 8px;
+}
+
+/* 状态条：去掉米黄卡片和圆角，改成列表顶部的一行状态 + 细底线 */
+.mrf-hero {
+	padding: 12px 0;
+	border-radius: 0;
+	border: 0;
+	border-bottom: 1px solid var(--mrf-line);
+	background: transparent;
+	gap: 12px;
+}
+
+.mrf-hero.is-todo {
+	background: transparent;
+	border-color: var(--mrf-line);
+}
+
+.mrf-eyebrow {
+	text-transform: none;
+	margin-bottom: 2px;
+}
+
+.mrf-hero h2 {
+	font-size: 15px;
+	font-weight: 500;
+	margin: 0 0 3px;
+}
+
+.mrf-hero p {
+	font-size: 13px;
+}
+
+/* KPI 四列：去掉大数字的「卡片」观感，压成原生表格那种一行统计。
+   数字缩到 20px、去掉竖线改用底部细线，和下面的列表行同一节奏。 */
+.mrf-kpis {
+	border-bottom: 1px solid var(--mrf-line);
+}
+
+.mrf-kpi {
+	padding: 12px 14px 12px 0;
+	border-left: 0;
+}
+
+.mrf-kpi:first-child {
+	padding-left: 0;
+}
+
+.mrf-kpi b {
+	font-size: 20px;
+}
+
+/* 部门看板：卡片 → 列表行。去边框圆角，四列并排改成一列一行，
+   每行一条细分隔线，文字从统一左边界起。 */
+.mrf-deptboard {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.mrf-deptcard {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 10px 0;
+	border-right: 0;
+	border-bottom: 1px solid var(--mrf-line);
+}
+
+.mrf-deptcard:last-child {
+	border-bottom: 0;
+}
+
+.mrf-deptcard-head {
+	flex: 0 0 auto;
+	min-width: 160px;
+}
+
+.mrf-deptcard-meta,
+.mrf-deptcard-foot {
+	margin-left: auto;
+}
+
+/* 面板：统一成列表分区，去掉多余的大段留白和底部线，
+   让所有分区像一张表格里的连续行组 */
+.mrf-panel {
+	padding-bottom: 12px;
+	margin-bottom: 12px;
+}
+
+.mrf-panel > .mrf-panel-head {
+	padding: 12px 0 8px;
+}
+
+/* 项目行：统一 44px 行高 + 细分隔线（原生文件列表行的节奏） */
+.mrf-prow {
+	min-height: 44px;
+}
+
+@media (max-width: 1200px) {
+	.mrf-view > .mrf-cols {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* 超窄屏：部门列表行的 head 不设最小宽，避免撑破 */
+@media (max-width: 380px) {
+	.mrf-deptcard {
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.mrf-deptcard-head {
+		min-width: 0;
+		flex-basis: 100%;
+	}
+
+	.mrf-deptcard-meta,
+	.mrf-deptcard-foot {
+		margin-left: 0;
 	}
 }
