@@ -501,6 +501,18 @@
 		return num(value) === '—' ? '—' : num(value);
 	}
 
+	/**
+	 * KPI 主数字。有真实数据才用大字号；空值降级成「暂无」。
+	 * 满屏的 0 和「—」会把真正有数的项淹掉，这是概览页最大的噪音源。
+	 */
+	function kpiNum(value, unit) {
+		var v = Number(value || 0);
+		if (!v) {
+			return '<b class="is-empty">暂无</b>';
+		}
+		return '<b>' + num(v) + (unit ? '<small>' + unit + '</small>' : '') + '</b>';
+	}
+
 	/* ---------- 业务常量 ---------- */
 
 	var TASK_STATUS = { todo: '待办', doing: '进行中', done: '已完成' };
@@ -601,23 +613,29 @@
 			}
 			html += '<div class="mrf-kpis">';
 			var tg = data.target || {};
-			html += '<div class="mrf-kpi"><b>' + num(stats.invest) + '<small> 万</small></b>'
+			html += '<div class="mrf-kpi">' + kpiNum(stats.invest, ' 万')
 				+ '<span>' + (mine ? '我本周投放' : '本周' + scopeWord() + '投放')
-				+ (stats.prev ? delta(stats.invest, stats.prev.invest, ' 万元') : '')
-				+ '</span><em>起租 ' + num(stats.lease) + ' 笔</em>'
+				+ (stats.prev && stats.invest ? delta(stats.invest, stats.prev.invest, ' 万元') : '')
+				+ '</span>' + (stats.lease ? '<em>起租 ' + num(stats.lease) + ' 笔</em>' : '')
 				+ (tg.hasTarget ? '<div class="mrf-target-rate' + (tg.rate >= 100 ? ' is-ok' : '') + '">'
 					+ '<span class="mrf-tr-top"><b>目标达成 ' + tg.rate + '%</b>'
 					+ '<em>目标 ' + num(tg.target) + ' 万</em></span>'
 					+ '<i style="--mrf-rate:' + Math.min(100, Math.max(0, tg.rate)) + '%"></i>'
 					+ '</div>' : '')
 				+ '</div>';
-			html += '<div class="mrf-kpi"><b>' + num(port.pipelineCount) + '<small> 个</small></b>'
-				+ '<span>' + (mine ? '我在推进的项目' : '推进中的项目') + '</span><em>' + num(port.pipelineAmount) + ' 万元</em></div>';
-			html += '<div class="mrf-kpi"><b>' + num(port.activeAmount) + '<small> 万</small></b>'
-				+ '<span>' + (mine ? '我的在管资产' : '在管租赁资产') + '</span><em>' + num(port.activeCount) + ' 个项目</em></div>';
+			html += '<div class="mrf-kpi">' + kpiNum(port.pipelineCount, ' 个')
+				+ '<span>' + (mine ? '我在推进的项目' : '推进中的项目') + '</span>'
+				+ (port.pipelineAmount ? '<em>' + num(port.pipelineAmount) + ' 万元</em>' : '') + '</div>';
+			html += '<div class="mrf-kpi">' + kpiNum(port.activeAmount, ' 万')
+				+ '<span>' + (mine ? '我的在管资产' : '在管租赁资产') + '</span>'
+				+ (port.activeCount ? '<em>' + num(port.activeCount) + ' 个项目</em>' : '') + '</div>';
 			if (CAN.team) {
-				html += '<div class="mrf-kpi"><b>' + team.submitted + '<small> / ' + team.total + '</small></b>'
-					+ '<span>本周汇报提交</span><div class="mrf-bar is-thin"><i style="width:' + pct + '%"></i></div></div>';
+				html += '<div class="mrf-kpi">'
+					+ (team.submitted
+						? '<b>' + team.submitted + '<small> / ' + team.total + '</small></b>'
+						: '<b class="is-empty">还没人提交</b>')
+					+ '<span>本周汇报提交' + (team.submitted ? ' · ' + pct + '%' : '') + '</span>'
+					+ '<div class="mrf-bar is-thin"><i style="width:' + pct + '%"></i></div></div>';
 			} else if (businessUser) {
 				html += '<div class="mrf-kpi"><b>' + (report ? '已提交' : '未提交') + '</b>'
 					+ '<span>我的本周汇报</span><em>' + (report ? '可继续修改' : '点上方去填写') + '</em></div>';
@@ -737,13 +755,26 @@
 			var href = url('/projects') + '?dept=' + encodeURIComponent(d.id);
 			html += '<a class="mrf-deptcard" href="' + href + '">';
 			html += '<div class="mrf-deptcard-head"><b>' + esc(d.name) + '</b><em>' + d.members + ' 人</em></div>';
-			html += '<div class="mrf-deptcard-main"><span>在管资产</span><b>' + amt(d.activeAmount) + '<em>万元</em></b></div>';
+			// 主数字：没在管资产就整行不出现 —— 四个部门全写「暂无」更吵
+			if (d.activeAmount) {
+				html += '<div class="mrf-deptcard-main"><span>在管</span>'
+					+ '<b>' + amt(d.activeAmount) + '<em>万元</em></b></div>';
+			}
+			// 一行摘要：只列有数的项，全空就整行不出现
+			var parts = [];
+			if (d.pipelineCount) {
+				parts.push('推进 ' + amt(d.pipelineAmount) + ' 万 / ' + d.pipelineCount + ' 个');
+			}
+			if (d.reserveCount) {
+				parts.push('储备 ' + amt(d.reserveAmount) + ' 万 / ' + d.reserveCount + ' 个');
+			}
+			if (d.weekInvest) {
+				parts.push('本周投放 ' + amt(d.weekInvest) + ' 万');
+			}
 			html += '<div class="mrf-deptcard-meta">'
-				+ '<span>推进 ' + amt(d.pipelineAmount) + ' 万 · ' + d.pipelineCount + ' 个</span>'
-				+ '<span>储备 ' + amt(d.reserveAmount) + ' 万 · ' + d.reserveCount + ' 个</span>'
+				+ (parts.length ? '<span>' + parts.join(' · ') + '</span>' : '')
 				+ '</div>';
 			html += '<div class="mrf-deptcard-foot">'
-				+ '<span>本周投放 ' + amt(d.weekInvest) + ' 万</span>'
 				+ '<span class="' + (d.submitted < d.members ? 'is-warn' : '') + '">汇报 ' + d.submitted + '/' + d.members + '</span>'
 				+ '</div>';
 			html += '</a>';

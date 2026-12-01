@@ -80,7 +80,7 @@
 	--mrf-fs-3: 15px;
 	--mrf-fs-4: 20px;
 	--mrf-fs-5: 24px;
-	--mrf-fs-num: 28px;
+	--mrf-fs-num: 36px;   /* 主数字：有真实数据时才用这个尺寸 */
 
 	/* —— 动效：原生 100ms / 300ms —— */
 	--mrf-dur-1: 100ms;
@@ -343,7 +343,7 @@
 .mrf-title {
 	margin: 0;
 	font-size: 24px;
-	font-weight: 700;
+	font-weight: 500;
 	line-height: 1.25;
 }
 
@@ -540,7 +540,7 @@
 
 .mrf-team-num b {
 	font-size: 20px;
-	font-weight: 650;
+	font-weight: 500;
 	line-height: 1.2;
 }
 
@@ -600,7 +600,7 @@
 .mrf-hero h2 {
 	margin: 0 0 5px;
 	font-size: 20px;
-	font-weight: 650;
+	font-weight: 500;
 }
 
 .mrf-hero p {
@@ -640,7 +640,7 @@
 .mrf-kpi b {
 	display: block;
 	font-size: 24px;
-	font-weight: 650;
+	font-weight: 500;
 	line-height: 1.15;
 }
 
@@ -1155,7 +1155,7 @@
 .mrf-form-head h2 {
 	margin: 0 0 4px;
 	font-size: 18px;
-	font-weight: 650;
+	font-weight: 500;
 }
 
 .mrf-form-head p {
@@ -1299,7 +1299,7 @@
 }
 
 .mrf-pullbar b {
-	font-weight: 650;
+	font-weight: 500;
 }
 
 .mrf-pullbar .mrf-btn {
@@ -1442,7 +1442,7 @@
 	flex-wrap: wrap;
 	margin: 0 0 6px;
 	font-size: 20px;
-	font-weight: 700;
+	font-weight: 500;
 }
 
 .mrf-projhead .mrf-desc {
@@ -1479,7 +1479,7 @@
 
 .mrf-progress b {
 	font-size: 13px;
-	font-weight: 650;
+	font-weight: 500;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
@@ -1620,16 +1620,27 @@
 	margin: 4px 0 20px;
 }
 
+/* 指标：下划线式输入。原来上下都有线 + 浅底，看着像「数据展示块」，
+   不像能填的地方。改成只有一条底线，聚焦时变主色 —— 一眼就知道能点。 */
 .mrf-metric {
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
-	padding: 12px 14px;
+	gap: 2px;
+	padding: 10px 0 7px;
 	border: 0;
-	border-top: 1px solid var(--mrf-line);
 	border-bottom: 1px solid var(--mrf-line);
 	border-radius: 0;
 	background: transparent;
+	cursor: text;
+	transition: border-color var(--mrf-dur-1) var(--mrf-ease);
+}
+
+.mrf-metric:hover {
+	border-bottom-color: var(--color-border-dark, #d0d4d9);
+}
+
+.mrf-metric:focus-within {
+	border-bottom-color: var(--mrf-primary);
 }
 
 .mrf-metric-label {
@@ -1651,12 +1662,17 @@
 	border: 0;
 	background: transparent;
 	font-size: 20px;
-	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0;
+	font-weight: 500;
 	color: var(--color-main-text);
 	font-variant-numeric: tabular-nums;
 }
 
 .mrf-metric-input em {
+	/* 数字左起、单位推到右端，中间那段就是可写的区域，
+	   读起来像一条填空横线，而不是「0 家」两个元素挤在左边 */
+	margin-left: auto;
 	font-style: normal;
 	font-size: 13px;
 	color: var(--mrf-muted);
@@ -1696,7 +1712,7 @@
 
 .mrf-sum b {
 	font-size: 18px;
-	font-weight: 650;
+	font-weight: 500;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -1729,14 +1745,16 @@
 }
 
 /* 项目详情要素 */
+/* 靠间距分组，不用「背景色 + gap:1px」画分隔线 ——
+   那个技巧要求子元素自己有背景，子元素一透明就整块露灰。 */
 .mrf-facts {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 1px;
-	margin: 18px 0 4px;
-	border-radius: var(--mrf-r-2);
-	overflow: hidden;
-	background: var(--mrf-line);
+	gap: 0 28px;
+	margin: 16px 0 4px;
+	border-radius: 0;
+	overflow: visible;
+	background: transparent;
 }
 
 .mrf-fact {
@@ -2095,8 +2113,8 @@
 .mrf-deptcard {
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
-	padding: 13px 15px 12px;
+	gap: 5px;
+	padding: 12px 14px;
 	border-right: 1px solid var(--mrf-line);
 	background: transparent;
 	color: var(--color-main-text);
@@ -2140,7 +2158,7 @@
 
 .mrf-deptcard-main b {
 	font-size: 20px;
-	font-weight: 650;
+	font-weight: 500;
 	line-height: 1.15;
 	font-variant-numeric: tabular-nums;
 }
@@ -2158,13 +2176,19 @@
 	color: var(--mrf-muted);
 }
 
+/* 摘要行：原来两行（推进/储备）合成一行，空的时候整行不占位 */
 .mrf-deptcard-meta {
 	display: flex;
-	flex-direction: column;
-	gap: 1px;
-	font-size: 12px;
+	flex-wrap: wrap;
+	gap: 2px 10px;
+	font-size: var(--mrf-fs-1);
+	line-height: 1.5;
 	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
+}
+
+.mrf-deptcard-meta:empty {
+	display: none;
 }
 
 .mrf-deptcard-foot {
@@ -2173,9 +2197,9 @@
 	justify-content: space-between;
 	gap: 6px;
 	margin-top: 2px;
-	padding-top: 7px;
-	border-top: 1px solid color-mix(in srgb, var(--mrf-line) 70%, transparent);
-	font-size: 12px;
+	padding-top: 6px;
+	font-size: var(--mrf-fs-1);
+	line-height: 1.5;
 	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
@@ -2404,7 +2428,7 @@
 
 .mrf-rolecap b {
 	font-size: 15px;
-	font-weight: 650;
+	font-weight: 500;
 }
 
 .mrf-rolecap span {
@@ -2501,7 +2525,7 @@
 
 .mrf-orgdept-head b {
 	font-size: 13px;
-	font-weight: 650;
+	font-weight: 500;
 }
 
 .mrf-orgdept-head span {
@@ -2575,7 +2599,7 @@
 
 .mrf-rolecard-head b {
 	font-size: 13px;
-	font-weight: 650;
+	font-weight: 500;
 }
 
 .mrf-rolecard-head em {
@@ -2962,7 +2986,7 @@
 
 .mrf-setstats b {
 	font-size: 18px;
-	font-weight: 650;
+	font-weight: 500;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -3507,22 +3531,26 @@
 	min-height: 20px;
 }
 
+/* 章节号：原来是蓝底小方块，既不够醒目也不够干净。
+   改成纯数字 + 主色 + 降透明度，退到标题后面当引子，
+   跟标题同字号，读起来像「第一章」而不是「一个徽标」。 */
 .mrf-blk-no {
 	flex: 0 0 auto;
-	padding: 2px 5px;
-	border-radius: var(--mrf-r-1);
-	background: color-mix(in srgb, var(--mrf-primary) 12%, transparent);
+	padding: 0;
+	border-radius: 0;
+	background: transparent;
 	color: var(--mrf-primary);
-	font-size: 12px;
-	font-weight: 700;
+	font-size: var(--mrf-fs-2);
+	font-weight: 500;
 	line-height: 1.4;
 	font-variant-numeric: tabular-nums;
+	opacity: .55;
 }
 
 .mrf-blk-head h3 {
 	margin: 0;
 	font-size: 15px;
-	font-weight: 650;
+	font-weight: 500;
 }
 
 .mrf-blk-note {
@@ -3542,8 +3570,10 @@
 	margin: 0;
 }
 
+/* 周报页的指标也是下划线式，左右内边距归零，
+   下划线才能跟上面的区块标题对齐 */
 .mrf-blk .mrf-metric {
-	padding: 10px 12px;
+	padding: 10px 0 7px;
 }
 
 .mrf-blk .mrf-metric-input input {
@@ -3815,7 +3845,26 @@
 
 .mrf-kpi b {
 	font-size: var(--mrf-fs-num);
-	font-weight: 650;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0;
+}
+
+/* 空值不用主数字尺寸 —— 满屏的 0 和「—」会把真数据淹掉。
+   降成正文大小 + 次要色，位置还在，但不抢焦点。 */
+.mrf-kpi b.is-empty,
+.mrf-deptcard-main b.is-empty,
+.mrf-sum b.is-empty {
+	font-size: var(--mrf-fs-2);
+	font-weight: 400;
+	color: var(--color-text-maxcontrast, #6b6b6b);
+	opacity: .7;
+	line-height: 2.4;
+}
+
+.mrf-kpi b.is-empty small,
+.mrf-deptcard-main b.is-empty em {
+	display: none;
 }
 
 .mrf-kpi > span,
@@ -4085,19 +4134,6 @@
 	border-top: 0;
 }
 
-/* 数字指标：底纹块，不再额外描边，避免和板块边框叠成双线 */
-.mrf-metric {
-	border-color: transparent;
-	background: var(--mrf-soft);
-	transition: background var(--mrf-dur-1) var(--mrf-ease), box-shadow var(--mrf-dur-2) var(--mrf-ease);
-}
-
-.mrf-metric:focus-within {
-	background: var(--mrf-bg);
-	border-color: var(--mrf-primary);
-	box-shadow: 0 0 0 3px var(--mrf-ring);
-}
-
 /* 右栏与设置列表的纵向节奏统一为 16px */
 .mrf-side,
 .mrf-set-main,
@@ -4341,7 +4377,7 @@
 .mrf-form-head h2,
 .mrf-projhead h2 {
 	font-size: var(--mrf-fs-5);
-	font-weight: 650;
+	font-weight: 500;
 }
 
 .mrf-form-head p {
@@ -4553,7 +4589,7 @@
 
 .mrf-orgdept-head b {
 	font-size: var(--mrf-fs-4);
-	font-weight: 650;
+	font-weight: 500;
 }
 
 .mrf-orgdept-head span {
@@ -4568,7 +4604,7 @@
 
 .mrf-rolecard-head b {
 	font-size: var(--mrf-fs-3);
-	font-weight: 650;
+	font-weight: 500;
 }
 
 .mrf-rolecard-head em {
@@ -5046,7 +5082,7 @@
 .mrf-dialog h3 {
 	margin: 0 0 8px;
 	font-size: 15px;
-	font-weight: 650;
+	font-weight: 500;
 }
 
 .mrf-dialog p {
