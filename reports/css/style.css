@@ -146,9 +146,12 @@
 	gap: 2px;
 	min-width: 0;
 	height: 100%;
-	/* 原生 #app-navigation 是 padding:0，导航项自己留 16px 左边距，
-	   这里用 8px 容器内边距 + 项内 8px，效果等价且更好控制 */
-	padding: 8px;
+	/* 上内边距 44px：让第一个导航项的文字跟右侧第一行标题齐平。
+	   实测依据：右侧 .mrf-panel 起于 68px（44 header + 24 padding），
+	   .mrf-panel-head 再叠 18px padding-top，标题文字落在 94.8px；
+	   左栏项高 34、文字 19.5，居中后文字顶 = 44 + 44 + 7.25 = 95.25。
+	   两边相差 0.45px，视觉上齐平。 */
+	padding: 44px 8px 8px;
 	overflow-y: auto;
 	overflow-x: hidden;
 	border-right: 1px solid var(--color-border, #ededed);
