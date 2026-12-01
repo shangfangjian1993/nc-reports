@@ -578,7 +578,6 @@
 			var port = data.portfolio || {};
 			var projects = data.projects || [];
 			var tasks = data.myTasks || [];
-			var pct = team.total ? Math.round(team.submitted * 100 / team.total) : 0;
 
 			var html = '';
 
@@ -611,36 +610,64 @@
 				html += '<div class="mrf-notice">你还没有被分配到部门，当前只显示你本人主办的项目和周报。'
 					+ '联系管理员把你的账号加入部门组（如「湖北一部」）和岗位组后即可看到本部门数据。</div>';
 			}
-			html += '<div class="mrf-kpis">';
+
+			/* ---- 业务 KPI：只放业务指标（金额/个数），不放进度类 ----
+			   进度类（谁没交）已合并进「提交进度」板块，不再占 KPI 位。
+			   空值不占位：全空就整格不出现，避免两个「暂无」占着最贵的视觉位置。 */
 			var tg = data.target || {};
-			html += '<div class="mrf-kpi">' + kpiNum(stats.invest, ' 万')
-				+ '<span>' + (mine ? '我本周投放' : '本周' + scopeWord() + '投放')
-				+ (stats.prev && stats.invest ? delta(stats.invest, stats.prev.invest, ' 万元') : '')
-				+ '</span>' + (stats.lease ? '<em>起租 ' + num(stats.lease) + ' 笔</em>' : '')
-				+ (tg.hasTarget ? '<div class="mrf-target-rate' + (tg.rate >= 100 ? ' is-ok' : '') + '">'
-					+ '<span class="mrf-tr-top"><b>目标达成 ' + tg.rate + '%</b>'
-					+ '<em>目标 ' + num(tg.target) + ' 万</em></span>'
-					+ '<i style="--mrf-rate:' + Math.min(100, Math.max(0, tg.rate)) + '%"></i>'
-					+ '</div>' : '')
-				+ '</div>';
-			html += '<div class="mrf-kpi">' + kpiNum(port.pipelineCount, ' 个')
-				+ '<span>' + (mine ? '我在推进的项目' : '推进中的项目') + '</span>'
-				+ (port.pipelineAmount ? '<em>' + num(port.pipelineAmount) + ' 万元</em>' : '') + '</div>';
-			html += '<div class="mrf-kpi">' + kpiNum(port.activeAmount, ' 万')
-				+ '<span>' + (mine ? '我的在管资产' : '在管租赁资产') + '</span>'
-				+ (port.activeCount ? '<em>' + num(port.activeCount) + ' 个项目</em>' : '') + '</div>';
-			if (CAN.team) {
-				html += '<div class="mrf-kpi">'
-					+ (team.submitted
-						? '<b>' + team.submitted + '<small> / ' + team.total + '</small></b>'
-						: '<b class="is-empty">还没人提交</b>')
-					+ '<span>本周汇报提交' + (team.submitted ? ' · ' + pct + '%' : '') + '</span>'
-					+ '<div class="mrf-bar is-thin"><i style="width:' + pct + '%"></i></div></div>';
-			} else if (businessUser) {
-				html += '<div class="mrf-kpi"><b>' + (report ? '已提交' : '未提交') + '</b>'
-					+ '<span>我的本周汇报</span><em>' + (report ? '可继续修改' : '点上方去填写') + '</em></div>';
+			var kpiCells = '';
+			/* 顺序：先金额后个数 —— 两格金额并排，个数格单独收尾，
+			   避免「万 / 个 / 万」交替出现读着跳 */
+			if (stats.invest || tg.hasTarget) {
+				kpiCells += '<div class="mrf-kpi">' + kpiNum(stats.invest, ' 万')
+					+ '<span>' + (mine ? '我本周投放' : '本周' + scopeWord() + '投放')
+					+ (stats.prev && stats.invest ? delta(stats.invest, stats.prev.invest, ' 万元') : '')
+					+ '</span>' + (stats.lease ? '<em>起租 ' + num(stats.lease) + ' 笔</em>' : '')
+					+ (tg.hasTarget ? '<div class="mrf-target-rate' + (tg.rate >= 100 ? ' is-ok' : '') + '">'
+						+ '<span class="mrf-tr-top"><b>目标达成 ' + tg.rate + '%</b>'
+						+ '<em>目标 ' + num(tg.target) + ' 万</em></span>'
+						+ '<i style="--mrf-rate:' + Math.min(100, Math.max(0, tg.rate)) + '%"></i>'
+						+ '</div>' : '')
+					+ '</div>';
 			}
-			html += '</div>';
+			if (port.activeAmount || port.activeCount) {
+				kpiCells += '<div class="mrf-kpi">' + kpiNum(port.activeAmount, ' 万')
+					+ '<span>' + (mine ? '我的在管资产' : '在管租赁资产') + '</span>'
+					+ (port.activeCount ? '<em>' + num(port.activeCount) + ' 个项目</em>' : '') + '</div>';
+			}
+			if (port.pipelineCount) {
+				kpiCells += '<div class="mrf-kpi">' + kpiNum(port.pipelineCount, ' 个')
+					+ '<span>' + (mine ? '我在推进的项目' : '推进中的项目') + '</span>'
+					+ (port.pipelineAmount ? '<em>' + num(port.pipelineAmount) + ' 万元</em>' : '') + '</div>';
+			}
+			if (kpiCells) {
+				html += '<div class="mrf-kpis">' + kpiCells + '</div>';
+			}
+
+			/* ---- 管理视角：提交进度是一个完整板块（进度+部门分布+未提交名单） ---- */
+			if (CAN.team) {
+				html += submitProgress(team, data.depts || []);
+			} else if (businessUser) {
+				/* ---- 员工视角：唯一需要「我做动作」的板块提到最前 ---- */
+				html += '<section class="mrf-panel mrf-taskpanel">';
+				html += '<div class="mrf-panel-head"><h2>我的任务<span class="mrf-count">' + tasks.length + '</span></h2></div>';
+				html += '<div class="mrf-panel-body">';
+				if (!tasks.length) {
+					html += '<p class="mrf-muted">暂时没有指派给你的任务。</p>';
+				} else {
+					html += '<div class="mrf-simple">';
+					tasks.slice(0, 6).forEach(function (t) {
+						var over = isOverdue(t.dueDate);
+						html += '<div class="mrf-simple-item"><div class="t">'
+							+ '<b>' + esc(t.title) + '</b>'
+							+ '<span>' + esc(t.projectName || '') + '</span></div>'
+							+ (t.dueDate ? '<div class="when' + (over ? ' over' : '') + '">' + fmtDate(t.dueDate) + '</div>' : '')
+							+ '</div>';
+					});
+					html += '</div>';
+				}
+				html += '</div></section>';
+			}
 
 			html += deptBoard(data.depts || []);
 
@@ -666,41 +693,12 @@
 
 			html += '<aside class="mrf-side">';
 
-			html += '<section class="mrf-panel">';
-			html += '<div class="mrf-panel-head"><h2>我的任务<span class="mrf-count">' + tasks.length + '</span></h2></div>';
-			html += '<div class="mrf-panel-body">';
-			if (!tasks.length) {
-				html += '<p class="mrf-muted">暂时没有指派给你的任务。</p>';
-			} else {
-				html += '<div class="mrf-simple">';
-				tasks.slice(0, 6).forEach(function (t) {
-					var over = isOverdue(t.dueDate);
-					html += '<div class="mrf-simple-item"><div class="t">'
-						+ '<b>' + esc(t.title) + '</b>'
-						+ '<span>' + esc(t.projectName || '') + '</span></div>'
-						+ (t.dueDate ? '<div class="when' + (over ? ' over' : '') + '">' + fmtDate(t.dueDate) + '</div>' : '')
-						+ '</div>';
-				});
-				html += '</div>';
-			}
-			html += '</div></section>';
-
+			/* ---- 阶段分布：管理视角看盘子，员工视角看自己的项目结构 ---- */
 			html += stageSummary(port);
+
+			/* ---- 岗位构成：只在管理视角出现（员工看这个没有意义） ---- */
 			if (CAN.team) {
 				html += rolePanel(data.roleCounts || {});
-			}
-
-			if (CAN.team && (team.total - team.submitted) > 0) {
-				html += '<section class="mrf-panel">';
-				html += '<div class="mrf-panel-head"><h2>本周未提交<span class="mrf-count">' + (team.total - team.submitted) + '</span></h2></div>';
-				html += '<div class="mrf-panel-body"><div class="mrf-chips">';
-				(team.pending || []).slice(0, 12).forEach(function (m) {
-					html += '<span class="mrf-chip">' + esc(m.name) + '</span>';
-				});
-				if ((team.total - team.submitted) > 12) {
-					html += '<span class="mrf-chip">+' + (team.total - team.submitted - 12) + '</span>';
-				}
-				html += '</div></div></section>';
 			}
 
 			html += '</aside></div>';
@@ -716,6 +714,69 @@
 	/** 0 也照常显示的数字（千分位） */
 	function amt(value) {
 		return Number(value || 0).toLocaleString('zh-CN');
+	}
+
+	/**
+	 * 提交进度：一个板块说清「谁还没交」。
+	 * 合并前这块信息散在三处 —— KPI 第4格、部门看板每行的「汇报 x/y」、
+	 * 页面底部的「本周未提交」名单。现在只留这里一处。
+	 */
+	function submitProgress(team, depts) {
+		var total = (team && team.total) || 0;
+		var done = (team && team.submitted) || 0;
+		if (!total) {
+			return '';
+		}
+		var pct = Math.round(done * 100 / total);
+		var pending = (team && team.pending) || [];
+		var html = '<section class="mrf-panel mrf-submitpanel">';
+		html += '<div class="mrf-panel-head"><h2>提交进度<span class="mrf-count">'
+			+ done + ' / ' + total + '</span></h2>'
+			+ (pending.length ? '<span class="mrf-panel-sub">还差 ' + pending.length + ' 人</span>' : '')
+			+ '</div>';
+		html += '<div class="mrf-panel-body">';
+		html += '<div class="mrf-bar"><i style="width:' + pct + '%"></i></div>';
+		html += '<p class="mrf-hint mrf-sp-hint">' + (done === total
+			? '全部已提交，本周汇报收齐了。'
+			: (SCOPE === 'self' ? '你还没提交本周汇报。'
+				: SCOPE_WORD[SCOPE] + '范围内已提交 ' + done + ' 人，还有 ' + pending.length + ' 人没交。')) + '</p>';
+
+		// 部门维度：谁没交，按部门分组，取代原来散落在看板行里的「汇报 x/y」
+		var groups = {};
+		(depts || []).forEach(function (d) {
+			if (d.level !== 2 && d.level !== 3) {
+				return;
+			}
+			if (d.submitted >= d.members) {
+				return;
+			}
+			groups[d.id] = groups[d.id] || { name: d.name, done: d.submitted, total: d.members, id: d.id };
+		});
+		var gk = Object.keys(groups);
+		if (gk.length) {
+			html += '<div class="mrf-dist mrf-dist-gap">';
+			gk.forEach(function (k) {
+				var g = groups[k];
+				html += '<div class="mrf-dist-row"><span>' + esc(g.name) + '</span>'
+					+ '<b>' + g.done + ' / ' + g.total + '</b>'
+					+ '<em class="is-warn">差 ' + (g.total - g.done) + ' 人</em></div>';
+			});
+			html += '</div>';
+		}
+
+		// 人名清单：全员已交时不占位
+		if (pending.length) {
+			html += '<div class="mrf-chips">';
+			pending.slice(0, 24).forEach(function (m) {
+				html += '<span class="mrf-chip">' + esc(m.name) + '</span>';
+			});
+			if (pending.length > 24) {
+				html += '<span class="mrf-chip">+' + (pending.length - 24) + '</span>';
+			}
+			html += '</div>';
+		}
+		html += '</div></section>';
+		return html;
 	}
 
 	/**
@@ -774,9 +835,7 @@
 			html += '<div class="mrf-deptcard-meta">'
 				+ (parts.length ? '<span>' + parts.join(' · ') + '</span>' : '')
 				+ '</div>';
-			html += '<div class="mrf-deptcard-foot">'
-				+ '<span class="' + (d.submitted < d.members ? 'is-warn' : '') + '">汇报 ' + d.submitted + '/' + d.members + '</span>'
-				+ '</div>';
+			// 汇报进度不再在这里出现 —— 已并入「提交进度」板块，避免同一信息三处重复
 			html += '</a>';
 		});
 		html += '</div>';
@@ -3004,11 +3063,19 @@
 		html += '</div>';
 		html += '</div></section>';
 
-		html += '</div><aside class="mrf-set-side">';
+		/* ---- 只读诊断：紧贴它体检的那份配置，放在主栏末尾 ----
+		   「配置体检 / 当前影响 / 建议建的组」都是**只读诊断报告**，
+		   和可编辑配置平级摆放会让用户分不清哪些能改。
+		   收进 <details>：默认折叠（标题行直接写清「只读诊断」），
+		   有问题时自动展开提示。放在主栏是因为它体检的就是上面这些配置。 */
+		var diagBad = warnings.length > 0 || (SET.missingGroups || []).length > 0;
+		html += '<details class="mrf-panel mrf-diagbox"' + (diagBad ? ' open' : '') + '>';
+		html += '<summary class="mrf-diagbox-sum"><h2>配置体检'
+			+ (diagBad ? '<span class="mrf-scopetag is-warn">' + warnings.length + ' 项待处理</span>'
+				: '<span class="mrf-scopetag">通过</span>')
+			+ '</h2><span class="mrf-diagbox-note">只读诊断，不影响编辑</span></summary>';
 
-		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>配置体检</h2>'
-			+ (warnings.length ? '<span class="mrf-scopetag is-warn">' + warnings.length + ' 项</span>' : '<span class="mrf-scopetag">通过</span>')
-			+ '</div><div class="mrf-panel-body">';
+		html += '<div class="mrf-panel-body">';
 		if (warnings.length) {
 			html += '<ul class="mrf-warnlist">';
 			warnings.forEach(function (w) {
@@ -3018,7 +3085,7 @@
 		} else {
 			html += '<p class="mrf-hint">部门、组名都没问题。</p>';
 		}
-		html += '</div></section>';
+		html += '</div>';
 
 		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>当前影响</h2>'
 			+ '<a href="' + url('/team') + '">组织页</a></div><div class="mrf-panel-body">';
@@ -3038,6 +3105,11 @@
 		});
 		html += '</ul></details></div></section>';
 
+		html += '</details>';
+
+		html += '</div><aside class="mrf-set-side">';
+
+		/* 侧栏：只放独立动作 + 诊断速览，不再堆诊断正文 */
 		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>恢复默认</h2></div>'
 			+ '<div class="mrf-panel-body"><p class="mrf-hint">回到出厂配置（华中业务部 / 4 省 9 部 / 中文组名）。'
 			+ '项目数据不受影响，只是部门与岗位的识别口径变了。</p>'

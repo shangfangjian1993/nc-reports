@@ -2826,8 +2826,10 @@
    1.8 · 设置：组织与岗位可视化配置
    ============================================================ */
 
+/* 设置页改单栏：只读诊断已收进主栏末尾（紧贴它体检的配置），
+   侧栏只剩「恢复默认」一个动作，不值得单占一列 320px。 */
 .mrf-cols.is-settings {
-	grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+	grid-template-columns: minmax(0, 1fr);
 }
 
 .mrf-set-main,
@@ -5858,4 +5860,99 @@
 	.mrf-deptcard-foot {
 		margin-left: 0;
 	}
+}
+
+/* ============================================================
+   v1.31.6 内容逻辑重构：概览页按角色分化 + 提交进度合并
+   ============================================================ */
+
+/* 面板头右侧的补充说明（如「还差 N 人」） */
+.mrf-panel-sub {
+	font-size: 12px;
+	color: var(--mrf-muted);
+}
+
+/* 提交进度板块：进度条 + 一句结论 + 部门维度 + 人名清单 */
+.mrf-submitpanel .mrf-panel-body > .mrf-bar {
+	margin: 0 0 8px;
+}
+
+.mrf-sp-hint {
+	margin: 0 0 10px;
+}
+
+/* 部门维度：谁还没交。跟 dist-row 同节奏，但「差 N 人」用警示色 */
+.mrf-dist-gap .mrf-dist-row {
+	grid-template-columns: 1fr 64px 76px;
+}
+
+.mrf-dist-gap .mrf-dist-row em.is-warn {
+	color: var(--mrf-warn-text);
+}
+
+/* 人名清单前的间距，和上方部门行分开 */
+.mrf-submitpanel .mrf-chips {
+	margin-top: 12px;
+}
+
+/* 员工视角的「我的任务」提到最前：给一点强调边线，
+   让用户一进来就知道这是要动手的地方 */
+.mrf-taskpanel {
+	border-left: 2px solid var(--mrf-primary);
+	padding-left: 12px;
+	margin-left: -14px;
+}
+
+/* 设置页：只读诊断收进折叠区，与可编辑配置明确分开 */
+.mrf-diagbox {
+	margin-bottom: 12px;
+}
+
+.mrf-diagbox-sum {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 12px 0;
+	cursor: pointer;
+	list-style: none;
+	user-select: none;
+}
+
+.mrf-diagbox-sum::-webkit-details-marker {
+	display: none;
+}
+
+.mrf-diagbox-sum h2 {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 500;
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+/* 折叠时用一行说明替代箭头，说明这块是只读的 */
+.mrf-diagbox-note {
+	font-size: 12px;
+	color: var(--mrf-muted);
+	white-space: nowrap;
+}
+
+.mrf-diagbox[open] .mrf-diagbox-note::after {
+	content: ' · 收起';
+}
+
+/* 展开后给个上边距，让标题和内容之间有呼吸 */
+.mrf-diagbox[open] .mrf-diagbox-sum {
+	padding-bottom: 4px;
+}
+
+.mrf-diagbox .mrf-panel > .mrf-panel-head,
+.mrf-diagbox > .mrf-panel-body {
+	padding-top: 8px;
+}
+
+.mrf-diagbox .mrf-panel {
+	padding-bottom: 12px;
 }
