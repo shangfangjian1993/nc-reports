@@ -12,10 +12,14 @@
    这层 background 就是那块「白色蒙板」。
    同时 #content 是 overflow:clip，必须自带滚动容器，
    否则内容超出视口高度会被直接裁掉（手机尤其明显）。 */
+/* 高度千万别用 var(--body-height)：那个值是给 #content 算的
+   （calc(100% - 44px - 8px)，相对视口），套到 #content 的子元素上
+   会二次扣减 header 高度，底部露出一条背景色（实测少 52px）。
+   #content 是 display:flex，这里靠 flex stretch 自然撑满即可。 */
 .mrf-scroll {
 	flex: 1 1 auto;
 	min-width: 0;
-	height: var(--body-height, 100%);
+	min-height: 0;
 	background: var(--color-main-background, #fff);
 	overflow: hidden;
 }
