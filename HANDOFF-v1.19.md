@@ -718,6 +718,21 @@ bash preview/regress.sh gm              # 密集宽度回归
 - **chromium headless 最小视口宽度是 500px**，测窄屏必须走 `preview/mobile.html`（iframe 壳）
 - chromium 在沙箱里需要 `--disable-crash-reporter` + 自定义 `HOME` + `--user-data-dir`，`shot.sh` 里已经配好
 
+⚠️ **`preview/index.html` 的资源路径是 `../css/style.css` / `../js/app.js`**（相对 `preview/`）。
+v1.31.1 之前误写成 `../reports/css/style.css`，而 dev 目录根本没有 `reports/` 子目录，
+CSS 全部 404 —— 预览页是「裸页面」。用 CDP/`--dump-dom` 读计算样式会得到
+`padding: 0 / box-sizing: content-box / 坐标全 0`，全是假象，**千万别拿裸页面数据判断布局**。
+验证前先 `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8899/css/style.css` 确认是 200。
+
+⚠️ **改模板结构后，务必检查 CSS 里带 `>` 的子代选择器**。v1.31.0 把 `#mrf-view`
+从 `.mrf-main` 的直接子元素挪进了 `.mrf-scroller`（为了工具栏固定 + sticky 表头），
+但 CSS 里内容区内边距还写 `.mrf-main > .mrf-view` —— 选择器失配，`padding: 0 24px 24px`
+整条失效，内容贴左边、右侧顶到容器边缘被裁（用户反馈「内容区域排版乱、贴边」）。
+修法：选择器跟着结构改成 `.mrf-scroller > .mrf-view`，并加 `box-sizing: border-box`
+（否则补回 padding 会把 content-box 容器撑宽 48px，右侧反而溢出）。
+验证用 `dev/cdp_verify.js`（Edge CDP）：期望 `viewPadL/R=24px`、`boxSizing=border-box`、
+`tbStartLeft == contentFirstLeft == viewLeft + 24`、无 OVF。
+
 ### 5.9 测试
 
 ```bash
@@ -1297,6 +1312,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 | v1.29.0 | **布局按原生重构**：内容区 padding 归零 + 工具栏 + 独立滚动容器 + sticky 表头 + 行高 44px；修高度循环、重复定义、窄屏表头三个 bug |
 | v1.30.0 | **深度美化**：主数字 36px 分层、空值降级「暂无」、周报页指标改下划线式、章节号去色块；清掉残留的 650/700 字重 |
 | v1.31.0 | 项目页搜索与筛选收进工具栏（三段式），chip 改下拉；修窄屏工具栏溢出与列表文字重叠 |
+| v1.31.1 | **修内容贴边**：`.mrf-view` 移进 `.mrf-scroller` 后子代选择器失配、24px 内边距失效；改选择器 + 加 box-sizing；顺带修预览壳 CSS/JS 404 路径 |
 
 **原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
 
