@@ -36,9 +36,11 @@
 	--mrf-radius: var(--border-radius-large, 10px);
 	--mrf-r-pill: var(--border-radius-pill, 100px);
 
-	/* —— 布局尺寸 —— */
-	--mrf-side-w: 232px;
+	/* —— 布局尺寸：照 Nextcloud 的 --navigation-width: 300px —— */
+	--mrf-side-w: 300px;
 	--mrf-content-w: 1180px;
+	--mrf-row-h: 44px;          /* 跟 --default-clickable-area 一致 */
+	--mrf-nav-h: 34px;          /* 左栏导航项高度 */
 
 	/* —— 间距：原生节奏是 4px 的倍数 —— */
 	--mrf-gap: 24px;
@@ -112,40 +114,45 @@
 }
 
 /* —— 左栏：导航 —— */
-.mrf-side {
+/* 左栏：照 Nextcloud 的 app-navigation ——
+   底色比内容区暗一档（--color-background-dark = #fff 减 7%），
+   右侧 1px 分隔线，内边距 8px。 */
+.mrf-nav {
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
 	min-width: 0;
 	height: 100%;
-	padding: 16px 10px 12px;
+	padding: 8px;
 	overflow-y: auto;
 	overflow-x: hidden;
-	border-right: 1px solid var(--mrf-line);
-	background: var(--color-main-background, #fff);
+	border-right: 1px solid var(--color-border, #ededed);
+	background: var(--color-background-dark, #ededed);
 }
 
-.mrf-side-head {
-	padding: 2px 10px 14px;
-	margin-bottom: 8px;
-	border-bottom: 1px solid var(--mrf-line);
+.mrf-nav-head {
+	padding: 6px 8px 12px;
+	margin-bottom: 4px;
 }
 
-.mrf-side-title {
+.mrf-nav-title {
 	display: block;
 	font-size: var(--mrf-fs-3);
 	font-weight: 500;
 	line-height: 1.35;
 }
 
-.mrf-side-sub {
+.mrf-nav-sub {
 	display: block;
 	margin-top: 2px;
 	font-size: var(--mrf-fs-1);
 	color: var(--mrf-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
-.mrf-side-nav {
+.mrf-nav-nav {
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
@@ -154,60 +161,73 @@
 	list-style: none;
 }
 
-.mrf-side-link {
+.mrf-nav-link {
 	display: flex;
 	align-items: center;
-	min-height: 36px;
-	padding: 0 10px;
+	gap: 8px;
+	min-height: var(--mrf-nav-h);
+	padding: 0 8px;
 	border-radius: var(--mrf-r-1);
 	color: var(--mrf-muted);
-	font-size: var(--mrf-fs-3);
+	font-size: var(--mrf-fs-2);
+	line-height: 1.3;
 	text-decoration: none;
 	white-space: nowrap;
 	transition: background var(--mrf-dur-1) var(--mrf-ease), color var(--mrf-dur-1) var(--mrf-ease);
 }
 
-.mrf-side-link:hover {
+.mrf-nav-icon {
+	flex: 0 0 16px;
+	width: 16px;
+	height: 16px;
+	opacity: .8;
+}
+
+.mrf-nav-link:hover {
 	background: var(--mrf-soft);
 	color: var(--color-main-text);
 }
 
-.mrf-side-link.is-active {
-	background: color-mix(in srgb, var(--mrf-primary) 12%, transparent);
+.mrf-nav-link.is-active {
+	background: color-mix(in srgb, var(--mrf-primary) 14%, transparent);
 	color: var(--mrf-primary);
 	font-weight: 500;
 }
 
-.mrf-side-link:focus-visible {
+.mrf-nav-link.is-active .mrf-nav-icon {
+	opacity: 1;
+}
+
+.mrf-nav-link:focus-visible {
 	outline: 2px solid var(--mrf-primary);
 	outline-offset: -2px;
 }
 
-.mrf-side-foot {
+.mrf-nav-foot {
 	margin-top: auto;
-	padding-top: 12px;
-	border-top: 1px solid var(--mrf-line);
+	padding-top: 10px;
+	border-top: 1px solid color-mix(in srgb, var(--color-border, #ededed) 100%, transparent);
 }
 
-.mrf-side-role {
+.mrf-nav-role {
 	display: flex;
 	flex-direction: column;
 	gap: 1px;
 	padding: 4px 10px 2px;
 }
 
-.mrf-side-role b {
+.mrf-nav-role b {
 	font-size: var(--mrf-fs-2);
 	font-weight: 500;
 }
 
-.mrf-side-role em {
+.mrf-nav-role em {
 	font-size: var(--mrf-fs-1);
 	font-style: normal;
 	color: var(--mrf-muted);
 }
 
-.mrf-side-dept {
+.mrf-nav-dept {
 	display: block;
 	padding: 0 10px;
 	font-size: var(--mrf-fs-1);
@@ -288,8 +308,8 @@
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-/* 侧栏在 1024 变顶部条，内容区同步变单列，避免双栏被压塌 */
-@media (max-width: 1024px) {
+/* 左栏占 300px，双栏在 1200px 以下会被压塌，提前改单列 */
+@media (max-width: 1200px) {
 	.mrf-cols,
 	.mrf-cols.is-even {
 		grid-template-columns: minmax(0, 1fr);
@@ -724,10 +744,10 @@
 	grid-template-columns: minmax(0, 1fr) 72px 76px 80px 58px 54px;
 	align-items: center;
 	gap: 16px;
-	padding: 13px 8px;
+	padding: 10px 8px;
 	margin: 0;
 	border-top: 1px solid var(--mrf-line);
-	border-radius: var(--mrf-r-1);
+	border-radius: 0;
 	cursor: pointer;
 	transition: background .12s ease;
 }
@@ -1931,13 +1951,23 @@
 	padding: 4px 0 8px;
 }
 
+.mrf-deptboard > .mrf-deptcard:last-child {
+	border-right: 0;
+}
+
+.mrf-deptboard > .mrf-deptcard:last-child {
+	border-right: 0;
+}
+
 .mrf-deptboard {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(228px, 1fr));
-	gap: 1px;
-	background: var(--mrf-line);
-	border-radius: var(--mrf-r-2);
-	overflow: hidden;
+	gap: 0;
+	/* 原来靠 background + gap:1px 画分隔线，
+	   卡片背景改透明后整块会露灰，改成给单元格描边 */
+	background: transparent;
+	border-radius: 0;
+	overflow: visible;
 }
 
 .mrf-deptcard {
@@ -1945,7 +1975,8 @@
 	flex-direction: column;
 	gap: 6px;
 	padding: 13px 15px 12px;
-	background: var(--mrf-bg);
+	border-right: 1px solid var(--mrf-line);
+	background: transparent;
 	color: var(--color-main-text);
 	text-decoration: none;
 	transition: background .12s ease;
@@ -5336,17 +5367,6 @@
 	white-space: nowrap;
 }
 
-/* ---------- 中间宽度：内容区被侧栏挤窄，项目行要收列宽 ----------
-   注意范围必须从 861px 起：860px 以下是手机布局（两列），
-   这个断点写在文件末尾，不限定下限会把手机布局覆盖掉。 */
-
-@media (min-width: 861px) and (max-width: 1200px) {
-	.mrf-prow {
-		grid-template-columns: minmax(0, 1fr) 64px 66px 68px 70px 50px 46px;
-		gap: 10px;
-	}
-}
-
 /* ---------- 分栏响应式：窄屏回到上下结构 ---------- */
 
 @media (max-width: 1024px) {
@@ -5355,7 +5375,7 @@
 		grid-template-rows: auto minmax(0, 1fr);
 	}
 
-	.mrf-side {
+	.mrf-nav {
 		flex-direction: row;
 		align-items: center;
 		gap: 10px;
@@ -5367,7 +5387,7 @@
 		border-bottom: 1px solid var(--mrf-line);
 	}
 
-	.mrf-side-head {
+	.mrf-nav-head {
 		flex: 0 0 auto;
 		padding: 0 12px 0 0;
 		margin: 0;
@@ -5376,21 +5396,21 @@
 		white-space: nowrap;
 	}
 
-	.mrf-side-sub {
+	.mrf-nav-sub {
 		display: none;
 	}
 
-	.mrf-side-nav {
+	.mrf-nav-nav {
 		flex-direction: row;
 		gap: 2px;
 	}
 
-	.mrf-side-link {
+	.mrf-nav-link {
 		min-height: 32px;
 		padding: 0 12px;
 	}
 
-	.mrf-side-foot {
+	.mrf-nav-foot {
 		display: none;
 	}
 
@@ -5408,20 +5428,20 @@
 }
 
 @media (max-width: 520px) {
-	.mrf-side {
+	.mrf-nav {
 		gap: 8px;
 		padding: 6px 10px;
 	}
 
-	.mrf-side-head {
+	.mrf-nav-head {
 		padding-right: 8px;
 	}
 
-	.mrf-side-title {
+	.mrf-nav-title {
 		font-size: var(--mrf-fs-2);
 	}
 
-	.mrf-side-link {
+	.mrf-nav-link {
 		padding: 0 10px;
 		font-size: var(--mrf-fs-2);
 	}
