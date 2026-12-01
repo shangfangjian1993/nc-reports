@@ -1464,3 +1464,21 @@ v1.23.0 又按用户要求去掉了批量导入（用不上的功能留着只会
 | 设计规范 | 交接文档里 §4/§5 的字号、圆角、过渡、颜色 token 规则 |
 | 数据库结构 | `reports/lib/Migration/` |
 | 路由 | `reports/appinfo/routes.php` |
+
+## 13. Staging 测试台（1.31 线，2026-12-02 起）
+
+fnOS 本机 `127.0.0.1:18088` 有一个与生产同大版本的 Nextcloud staging，用来在**真实环境**里验证（§7.8 的教训：预览壳看不出来的问题）。
+详细说明在 `docs/STAGING.md`，这里只列入口：
+
+```bash
+WT=~/ncr-wt/<name>          # 你的 worktree；staging 多代理共用，up 与后续命令必须在同一个 flock 里
+flock ~/ncr-staging/.lock -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-seed.sh && $WT/scripts/permcheck.sh"
+flock ~/ncr-staging/.lock -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-v131.sh"
+```
+
+- `staging-up.sh <app目录>`：改挂到某个 worktree 的 `reports/`，自动处理迁移（同线升级 `occ upgrade`、同线降级回写 `installed_version`、
+  不同线则清 reports 的表与 appconfig 后重装）。不 down、不删 Nextcloud 用户。
+- `staging-seed.sh`：九种岗位的种子账号（组名按 §4 规则，含组合组、跨部门、未归部门、信审排除组）+ 项目 / 任务 / 周报，幂等。
+- `permcheck.sh`：按岗位逐接口核对权限，期望表镜像 `Role::CATALOG` + `Policy`——**改这两个文件时同步改脚本里的镜像**。
+- `staging-shots-v131.sh`：gm / am / director / supervisor × 概览 / 周报 / 项目 / 项目详情 / 组织 / 设置 × 1440 / 390。
+- 密码只在 `~/ncr-staging/.env`，脚本不打印、不进命令行参数。
