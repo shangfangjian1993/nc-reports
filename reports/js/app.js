@@ -305,6 +305,15 @@
 			+ esc(label) + '</button>';
 	}
 
+	function emptyState(title, desc, actionHtml) {
+		return '<div class="mrf-empty-state">'
+			+ '<div class="mrf-empty-mark" aria-hidden="true">∅</div>'
+			+ '<b>' + esc(title) + '</b>'
+			+ (desc ? '<p>' + esc(desc) + '</p>' : '')
+			+ (actionHtml ? '<div class="mrf-empty-act">' + actionHtml + '</div>' : '')
+			+ '</div>';
+	}
+
 	/**
 	 * 分页条。
 	 *
@@ -1185,7 +1194,10 @@
 			+ '<label>' + esc(label) + '<span class="mrf-tip">一行一条</span></label>'
 			+ '<div class="mrf-rows" data-rows="' + name + '" style="--n:' + cols.length + '">'
 			+ '<div class="mrf-row is-head">'
-			+ cols.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('')
+			+ cols.map(function (c) {
+				// 列定义可以是对象（{label, type}），直接 esc 会显示 [object Object]
+				return '<span>' + esc(typeof c === 'string' ? c : (c.label || '')) + '</span>';
+			}).join('')
 			+ '<span></span></div>'
 			+ '<div class="mrf-rows-body">'
 			+ rows.map(function (cells) { return rowHtml(cols, cells); }).join('')
@@ -1315,6 +1327,72 @@
 			return rowHtml(cols, cells);
 		}).join('');
 		updateRowFoot(box);
+	}
+
+	/**
+	 * 粘贴多行多列：从 Excel / 表格里复制过来，直接拆成多行。
+	 * 监听在行编辑器的输入框上，paste 时读剪贴板文本。
+	 */
+	function bindRowPaste(box) {
+		var cols = ROW_COLS[box.dataset.rows] || ['内容'];
+		box.addEventListener('paste', function (e) {
+			var target = e.target;
+			if (!target || !target.classList || !target.classList.contains('mrf-cell')) {
+				return;
+			}
+			var text = (e.clipboardData || window.clipboardData || {}).getData
+				? (e.clipboardData || window.clipboardData).getData('text/plain')
+				: '';
+			if (!text || text.indexOf('\n') < 0) {
+				return;
+			}
+			var lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+			while (lines.length && lines[lines.length - 1].trim() === '') {
+				lines.pop();
+			}
+			if (!lines.length) {
+				return;
+			}
+			e.preventDefault();
+			var row = target.closest('.mrf-row');
+			if (!row) {
+				return;
+			}
+			var body = box.querySelector('.mrf-rows-body');
+			// 从当前行开始覆盖：先清掉当前行后面的内容
+			var rows = Array.prototype.slice.call(body.querySelectorAll('.mrf-row'));
+			var at = rows.indexOf(row);
+			var cells = Array.prototype.slice.call(row.querySelectorAll('.mrf-cell'));
+			var colIdx = cells.indexOf(target);
+			if (colIdx < 0) {
+				colIdx = 0;
+			}
+			lines.forEach(function (line, li) {
+				var parts = line.split('\t');
+				var r = body.querySelectorAll('.mrf-row')[at + li];
+				if (!r) {
+					addRow(box, []);
+					r = body.querySelectorAll('.mrf-row')[at + li];
+				}
+				if (!r) {
+					return;
+				}
+				var inputs = r.querySelectorAll('.mrf-cell');
+				for (var ci = 0; ci < inputs.length; ci++) {
+					// 粘贴起点之前的列保持原值，之后的列按粘贴内容填
+					if (ci >= colIdx) {
+						inputs[ci].value = parts[ci - colIdx] || '';
+					}
+				}
+			});
+			// 多余的旧行删掉
+			var all = body.querySelectorAll('.mrf-row');
+			for (var k = at + lines.length; k < all.length; k++) {
+				all[k].remove();
+			}
+			updateRowFoot(box);
+			toast('已粘贴 ' + lines.length + ' 行');
+		});
 	}
 
 	function bindRows() {
