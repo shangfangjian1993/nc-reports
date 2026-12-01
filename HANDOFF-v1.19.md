@@ -1018,7 +1018,22 @@ grep -oE "border-radius: *[0-9]+px" css/style.css | sort | uniq -c   # 硬编码
 导致 480px 下项目行又变回 6 列挤爆。修法是限定范围
 `@media (min-width: 861px) and (max-width: 1200px)`。
 
-### 7.15 ⚠️ 删 app password 的正确命令（别再删错了）
+### 7.15 改成 flex 布局后，媒体查询里要跟着改回来
+
+v1.30.0 把 `.mrf-prow-main` 从 block 改成 flex，让项目名和描述在桌面版
+并成一行（省出 44px 行高给行距）。
+
+v1.31.0 截图窄屏时发现**三段文字完全叠在一起** —— 因为窄屏的媒体查询
+里没跟着改，flex 同行在 320px 宽度下直接压扁，读都读不了。
+
+**规矩**：改动某个元素的基础布局（block → flex、row → column）时，
+`grep` 一遍所有媒体查询里对它的覆盖，确认窄屏下也是对的。
+
+```bash
+grep -n "\.mrf-prow-main" css/style.css   # 看有几处、媒体查询里有没有
+```
+
+### 7.16 ⚠️ 删 app password 的正确命令（别再删错了）
 
 **没有 `occ user:delete-app-password` 这个命令。**
 用它会静默失败（只打印一行 "Command not defined"，很容易被 `tail -1` 吃掉）。
@@ -1049,7 +1064,7 @@ done
 **验证方式**：删完再 `list` 一次，应该是空表。
 不要只看删除命令的返回值 —— 它可能压根没执行。
 
-### 7.16 类名冲突比想象中容易踩
+### 7.17 类名冲突比想象中容易踩
 
 v1.26.0 加左栏时用了 `.mrf-side`，而 JS 里有 3 处
 `<aside class="mrf-side">`（右侧辅助栏）—— 右侧栏被套上了左栏的
@@ -1064,7 +1079,7 @@ grep -n "mrf-side" reports/js/app.js reports/templates/*.php reports/css/style.c
 命名建议：导航用 `.mrf-nav`、辅助栏用 `.mrf-aside`，
 不要让两个语义不同的东西共用一个类名。
 
-### 7.17 用像素测量代替目测
+### 7.18 用像素测量代替目测
 
 用户给了原生截图要「照着做」时，别靠眼睛估。截图存下来用纯标准库解码
 （没有 PIL 也能做，`zlib` + 手写反滤波），逐行扫描找色带边界：
@@ -1080,7 +1095,7 @@ grep -n "mrf-side" reports/js/app.js reports/templates/*.php reports/css/style.c
 另外注意**浏览器缩放**：截图 2550px 宽不一定是 2550 CSS px。
 先用已知值反推缩放比（header 55/44 = 1.25），再换算其余尺寸。
 
-### 7.18 改样式前先量 Nextcloud 的真实数值
+### 7.19 改样式前先量 Nextcloud 的真实数值
 
 不要凭印象写「Nextcloud 风格」。权威来源在容器里：
 
@@ -1092,7 +1107,7 @@ $D exec nextcloud base64 /var/www/html/core/css/variables.scss > /tmp/vars.b64
 拉回来解码就能看到圆角、字号、动效时长的官方默认值。
 `core/css/apps.css` 里有 `.section` 的完整定义，是「区块而非卡片」的范本。
 
-### 7.19 删代码时要用「函数清单比对」兜底
+### 7.20 删代码时要用「函数清单比对」兜底
 
 删一整段代码（比如整段 CSV 导入）时，很容易连带删掉**紧邻的、上面的**函数。
 
@@ -1113,7 +1128,7 @@ missing = funcs('before.js') - funcs('after.js')
 
 比对脚本可以放进 `scripts/` 里，以后删东西直接跑。
 
-### 7.20 改 CSS 的脚本要「失败即写盘」
+### 7.21 改 CSS 的脚本要「失败即写盘」
 
 Python 脚本里如果 `raise SystemExit` 在写文件之前，**前面所有改动都会丢**。
 这次就丢过一次（面板改区块的改动没了，界面还是老样子却看不出来）。
@@ -1121,7 +1136,7 @@ Python 脚本里如果 `raise SystemExit` 在写文件之前，**前面所有改
 要么每步都写盘，要么先收集所有改动、最后统一写。
 最简单：把所有 `sub()` 调用做完再写，中途失败就打印警告而不是退出。
 
-### 7.21 删 PHP 方法别用正则匹配跨边界
+### 7.22 删 PHP 方法别用正则匹配跨边界
 
 删 `importPayload()` 时用正则找方法边界，结果**跨过了方法结束**，
 把后面 `saveProject` / `deleteProject` / `restoreProject` /
@@ -1146,7 +1161,7 @@ for need in ['saveProject', 'deleteProject', 'restoreProject', ...]:
 文本匹配会对不上（`projImportUi` 的提示文案变了就匹配失败），
 硬改容易用旧副本覆盖掉新代码。
 
-### 7.22 分页器要重画 + 事件要用委托
+### 7.23 分页器要重画 + 事件要用委托
 
 人员表加分页时踩的坑：
 
@@ -1158,7 +1173,7 @@ for need in ['saveProject', 'deleteProject', 'restoreProject', ...]:
 还有一条通用规律：**内容重画的地方，事件就得用委托**；
 否则第二次交互必然失效。
 
-### 7.23 拼字符串时别写成 `x += '...' + x`
+### 7.24 拼字符串时别写成 `x += '...' + x`
 
 ```js
 // 错：右侧的 x 读到的是「已经拼过 chips 的 x」，提示条会自己套自己，渲染两遍
@@ -1172,7 +1187,7 @@ planBody = '<div class="mrf-pullbar">' + chips + '</div>' + planBody;
 现象是页面上同一段提示条出现两次。查的时候用 `out.count("提示条文案")` 数一下出现次数，
 比盯着代码看快。
 
-### 7.24 CSS 里「自我引用的变量」会让 color-mix 算出无效值
+### 7.25 CSS 里「自我引用的变量」会让 color-mix 算出无效值
 
 `reports/css/style.css` 开头（第 23~35 行）有一组兜底写法：
 
@@ -1210,7 +1225,7 @@ console.log(el.getBoundingClientRect().width, cs.backgroundColor, cs.display);
 
 不要靠猜 —— 同一个 DOM 可以宽度正常、颜色透明。
 
-### 7.25 测试加载的类曾经一直是线上那份（已修）
+### 7.26 测试加载的类曾经一直是线上那份（已修）
 
 **现象**：加了 `Membership::flush()`（只在仓库里有、还没部署），
 测试报 `Call to undefined method OCA\MsflReport\Service\Membership::flush()`。
