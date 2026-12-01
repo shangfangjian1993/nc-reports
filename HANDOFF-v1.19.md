@@ -596,9 +596,9 @@ v1.26.0 拿真实的 Nextcloud 文件应用截图逐像素量了一遍（截图 
 └─ .mrf           ← grid: 300px + 1fr，height 100%、min-height 0
    ├─ .mrf-nav    左栏：导航列表 + 底部角色，浅蓝底 + 右侧 1px 线
    └─ .mrf-main   右栏：flex 列，overflow hidden（自己不滚）
-      ├─ .mrf-toolbar   h34 / margin 8 24 / flex gap 4，不滚动
+      ├─ .mrf-toolbar   h34 / margin 8 / flex gap 4，不滚动
       └─ .mrf-scroller  ← 唯一滚动容器
-         └─ .mrf-view   padding 0 24 24
+         └─ .mrf-view   padding 0 8 24
             ├─ .mrf-pthead  表头，sticky top 0
             └─ .mrf-prow    h44
 ```
@@ -608,13 +608,28 @@ v1.26.0 拿真实的 Nextcloud 文件应用截图逐像素量了一遍（截图 
 | | 原生 | 我们的 |
 |---|---|---|
 | 内容容器 padding | `.app-content` 0 | `.mrf-main` 0 |
-| 工具栏 | `.files-list__header` h34, margin 8 8 8 50 | `.mrf-toolbar` h34, margin 8 24（三段式） |
+| 工具栏 | `.files-list__header` h34, margin 8 8 8 50 | `.mrf-toolbar` h34, margin 8（三段式） |
 | 表头 | `.files-list__thead` sticky, h44 | `.mrf-pthead` sticky, h44 |
 | 行高 | 44px | 44px |
 | 内容起点 | 94px（44+8+34+8） | 94px |
 
 **核心原则：容器 padding 归零，留白由元素自己管。**
 容器统一内缩会让所有内容一起往里挤，看着就不像原生。
+
+**左右留白按原生文件应用实测值（v1.31.2）**：
+用 CDP 量生产 `https://msfl.cn:10443/apps/files/`（1440 视口）：
+
+| 项 | 原生实测 | 我们的取值 |
+|---|---|---|
+| 文件列表容器左边界 | 309px（导航 300 + **9px**） | 308px（300 + **8px**） |
+| 工具栏 margin | 左 50px / 右 8px | 左右 8px |
+| 表头/行左边界 | 309px | 308px |
+| 文件名文字起点 | ~353px（容器 + 44px 复选框列） | —（无复选框列，不套这一层） |
+
+原生的 50px 工具栏缩进是给 44px 复选框列让位；我们没有复选框列，
+强行 50px 会让工具栏和内容错位，所以左右统一取原生节奏的 **8px**。
+v1.31.0~1 用的 24px 比原生宽两倍，用户反馈「两边留白太宽」后改回 8px。
+量原生的方法见 `dev/cdp_native_measure.js`（用完记得删临时 app password，见 §7.16）。
 
 **工具栏是三段式**（v1.31.0）：
 
@@ -730,8 +745,9 @@ CSS 全部 404 —— 预览页是「裸页面」。用 CDP/`--dump-dom` 读计�
 整条失效，内容贴左边、右侧顶到容器边缘被裁（用户反馈「内容区域排版乱、贴边」）。
 修法：选择器跟着结构改成 `.mrf-scroller > .mrf-view`，并加 `box-sizing: border-box`
 （否则补回 padding 会把 content-box 容器撑宽 48px，右侧反而溢出）。
-验证用 `dev/cdp_verify.js`（Edge CDP）：期望 `viewPadL/R=24px`、`boxSizing=border-box`、
-`tbStartLeft == contentFirstLeft == viewLeft + 24`、无 OVF。
+验证用 `dev/cdp_verify.js`（Edge CDP）：期望 `viewPadL/R=8px`（v1.31.2 起按原生收窄，
+v1.31.1 时是 24px）、`boxSizing=border-box`、
+`tbStartLeft == contentFirstLeft == viewLeft + 8`、无 OVF。
 
 ### 5.9 测试
 
@@ -1313,6 +1329,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 | v1.30.0 | **深度美化**：主数字 36px 分层、空值降级「暂无」、周报页指标改下划线式、章节号去色块；清掉残留的 650/700 字重 |
 | v1.31.0 | 项目页搜索与筛选收进工具栏（三段式），chip 改下拉；修窄屏工具栏溢出与列表文字重叠 |
 | v1.31.1 | **修内容贴边**：`.mrf-view` 移进 `.mrf-scroller` 后子代选择器失配、24px 内边距失效；改选择器 + 加 box-sizing；顺带修预览壳 CSS/JS 404 路径 |
+| v1.31.2 | **按原生收窄留白**：CDP 实测原生文件应用容器左右仅 8~9px，把 `.mrf-view` padding 与工具栏 margin 从 24px 收到 8px |
 
 **原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
 

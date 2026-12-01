@@ -286,7 +286,8 @@
 }
 
 /* 工具栏：原生 .files-list__header 是 h34 / margin 8 8 8 50 / flex gap 4。
-   那 50px 是给复选框列(44)让位的，我们没有复选框列，改成跟内容左对齐。 */
+   那 50px 是给复选框列(44)让位的。原生文件列表容器左右实测只有 8~9px，
+   右侧 margin 8px；我们没有复选框列，左右都按原生的 8px 节奏，跟内容对齐。 */
 .mrf-toolbar {
 	display: flex;
 	align-items: center;
@@ -294,7 +295,7 @@
 	gap: 8px;
 	flex: 0 0 auto;
 	height: 34px;
-	margin: 8px 24px;
+	margin: 8px;
 }
 
 /* 页面自带工具栏时（设置页）隐藏，避免两层 */
@@ -412,10 +413,12 @@
 /* 注意：#mrf-view 现在包在 .mrf-scroller 里（为了工具栏固定 + sticky 表头），
    不再是 .mrf-main 的直接子元素。选择器必须跟着结构走，否则这条规则失配，
    内容区左右 24px 内边距全部丢失 → 内容贴边、右侧顶到容器边缘被裁。 */
+/* 左右内边距按原生文件应用实测值：文件列表容器左 9px / 右 8px，
+   取 8px 的原生间距节奏。原来是 24px，比原生宽两倍，用户反馈「留白太宽」。 */
 .mrf-scroller > .mrf-view {
 	box-sizing: border-box;
 	max-width: var(--mrf-content-w);
-	padding: 0 24px 24px;
+	padding: 0 8px 24px;
 	margin: 0 auto;
 }
 
@@ -5683,9 +5686,9 @@
 		font-size: var(--mrf-fs-2);
 	}
 
-	/* 同上：左右不再加回 padding，超窄屏把 .mrf-view 的内边距略减到 16px */
+	/* 同上：左右不再加回 padding，跟桌面版一致保持原生 8px */
 	.mrf-scroller > .mrf-view {
-		padding: 0 16px 20px;
+		padding: 0 8px 20px;
 	}
 }
 
