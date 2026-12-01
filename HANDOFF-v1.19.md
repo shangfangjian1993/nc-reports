@@ -1,8 +1,8 @@
 # 接手文档 · Nextcloud「周报与项目」应用
 
 > 写给：下一个接手这个项目的 agent / 开发者
-> 文档时间：2026-12-01
-> 当前生产版本：**1.31.0**
+> 文档时间：2026-12-02
+> 仓库版本：**1.31.7**（生产仍是 1.31.6，1.31.7 尚未部署）
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -10,14 +10,14 @@
 ## 0. 三分钟上手
 
 ```bash
-# 1. 本地仓库（权威副本）
-cd /vol2/@appshare/fn-deepseek-harness/projects/reports
+# 1. 本地仓库（权威副本，fnOS）
+cd /vol2/1000/Projects/nc-reports
 git log --oneline | head -20
 
-# 2. 跑静态自检（部署前必过，见 §5.1）
+# 2. 跑静态自检（部署前必过，见 §5.1；类检查在 staging 容器里跑，不碰生产）
 bash scripts/sanity.sh
 
-# 3. 跑单元测试（33 个用例）
+# 3. 跑单元测试（119 个用例；fnOS 本机 docker 跑，不碰生产，见 §5.9）
 bash scripts/test.sh
 
 # 4. 本地 UI 预览 + 截图 + 溢出探针
@@ -25,16 +25,19 @@ python3 -m http.server 8899 --directory . &
 bash preview/shot.sh              # 截图 + 探针
 bash preview/regress.sh gm        # 密集宽度回归（26 个宽度 × 5 页）
 
-# 5. 部署
+# 5. 部署（先 --dry-run 看计划与「将删除的文件」，见 §8）
+bash scripts/deploy.sh --dry-run
 bash scripts/deploy.sh
 
 # 6. 部署后校验
 bash scripts/verify.sh
 ```
 
-> 以上命令都在**开发机**（10.0.0.7）上跑，仓库在那里。
-> 部署脚本自己会 ssh 到 NAS（10.0.0.8）执行 occ upgrade 与重启容器。
-> 远程操作 NAS 用：`ssh shangfangjian@10.0.0.8 '<命令>'`。
+> 以上命令都在 **fnOS**（开发机 10.0.0.7）上跑，仓库在那里。
+> 所有脚本经 **SSH 密钥**登录 NAS（10.0.0.8）：主机取环境变量 `NAS_SSH`，默认 `qnap`
+> （fnOS 上 `~/.ssh/config` 里的别名）。仓库与脚本里**不再有任何密码**，也不要再加回去；
+> 没有密钥时脚本直接失败（`BatchMode=yes`），不会卡在密码提示。
+> 远程操作 NAS 用：`ssh qnap '<命令>'`。
 
 **线上地址**：`http://10.0.0.8:8080/apps/reports/`（内网）
 
@@ -106,15 +109,15 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 │   ├── templates/main.php    单页外壳（85 行）
 │   ├── css/style.css         4740 行
 │   ├── js/app.js              4400 行
-│   └── tests/                 ★ 单元测试（在应用目录内，会一起部署）
+│   └── tests/                 ★ 单元测试（在应用目录内，但**不部署**：deploy.sh 打包时排除）
 │       ├── bootstrap.php
 │       ├── phpunit.xml
 │       └── Unit/{BaseTestCase,PolicyTest,RoleTest,OrgTest}.php
 ├── scripts/
-│   ├── deploy.sh             打包→上传→备份→解压→upgrade→重启→md5 校验
-│   ├── verify.sh             部署后校验（12 项）
-│   ├── test.sh               跑单元测试
-│   └── sanity.sh             ★ 静态自检（部署前必过）
+│   ├── deploy.sh             打包→上传→暂存→整目录替换→upgrade→重启→清单核对；--dry-run / --rollback
+│   ├── verify.sh             部署后校验（对生产只读）
+│   ├── test.sh               本机 docker 跑 php -l / node --check / phpunit
+│   └── sanity.sh             ★ 静态自检（部署前必过；类检查在 staging 容器里跑）
 ├── preview/                  本地 UI 预览壳（不入应用）
 │   ├── index.html  stub.js  probe.js  mobile.html
 │   └── shot.sh  regress.sh
@@ -130,8 +133,8 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 | 应用目录 | `/share/Container/nextcloud/nextcloud/html/custom_apps/reports` |
 | docker | `/share/ZFS1_DATA/.qpkg/container-station/bin/docker` |
 | 数据库 | MariaDB 10.11，容器 `nextcloud-db`，库 `nextcloud`，前缀 `oc_` |
-| phpunit.phar | `/share/Container/nextcloud/tools/phpunit.phar`（**在 web 根目录之外**，不会被公网访问到） |
-| 备份 | `/tmp/reports.bak.<时间戳>`（每次 deploy 自动留一份） |
+| phpunit.phar | `/share/Container/nextcloud/tools/phpunit.phar`（**已不再使用**：测试不在生产跑了，可删） |
+| 备份 | `/share/Container/nextcloud/backup/reports/reports.bak.<时间戳>`（每次 deploy 自动留一份，只保留最近 3 份；旧脚本留在 `/tmp/reports.bak.*` 的是 tmpfs，重启即丢） |
 
 ### 生产数据现状（2026-12-01）
 
@@ -405,6 +408,25 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 - `-` 前后可有空格，`-` 可用 `－`/`—` 全角变体
 - 不带部门的岗位组，部门取用户所在的其他部门组
 
+### 任务权限规则（v1.31.7）
+
+| 接口 | 谁能调 |
+|---|---|
+| `saveTask`（新建 / 改标题、描述、指派人、优先级、截止日） | 只有**项目编辑权**（`Policy::canEditProject`）。被指派人没有编辑权 → **403**，只能用 `moveTask` 改状态 |
+| `moveTask`（只改状态） | 项目编辑权，或本人就是被指派人；项目已删除 / 不存在 → 404 `project-not-found` |
+| `deleteTask` | 项目编辑权 |
+
+**指派人校验**（`saveTask` 的 `assigneeId` 非空时）：必须同时满足
+① 在成员池（`Settings::staffGroups()`）；② 不在信审排除组；③ 不是系统管理员（admin 账号）；
+④ `Policy::canViewProject` 对**被指派人**成立。否则 **400** `{"error":"bad-assignee","message":"…"}`。
+判定入口：`BaseApiController::assigneeContext()`（①②③，取被指派人的角色上下文）+
+`Policy::canBeAssigned()`（③④）。项目详情返回的可指派成员（`members`）按同一规则过滤。
+
+推论：客户经理（scope=self）只能被指派到**自己的**项目；渠道经理（全辖可见、只改自己的）
+可以被指派到别人的项目，但只能 `moveTask`。规则改动前生产里已有的「指派给看不到项目的人」
+的任务不会被清理，这些人仍能 `moveTask` 改状态，但别人再保存该任务时必须换成合规的指派人。
+单测：`TaskAccessTest`（控制器层）+ `PolicyTest::testCanBeAssigned*`。
+
 ### 三个排除/提权相关的历史决策
 
 1. **`managers` 组不再提权成总经理**（v1.12.0）—— 之前任何在 `managers` 组的人自动是总经理，是个隐形提权通道。现在无岗位组的 staff 成员一律按「客户经理 · 未分配」
@@ -419,17 +441,22 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 
 **背景**：v1.18 那次重构连续翻了 4 次车，每次都是「`php -l` 通过、线上 500/403」。`php -l` 只查语法，**不查类是否存在、特性有没有、路由对不对得上**。
 
-sanity.sh 现在查 5 项：
+sanity.sh 现在查 5 项（**全部在 fnOS 本机 / staging 跑，不碰生产**）：
 
 ```
 1.  控制器里的短类名是否都有来源
-1b. 在容器里用反射把每个控制器类都加载一遍 + 检查每个参数类型是否存在
+1b. 在 staging 容器里用反射把每个控制器类都加载一遍 + 检查每个参数类型是否存在
 2.  32 条路由 → 控制器 → 方法 是否对得上
 2b. 有没有跨控制器调用（该搬进 Base 的没搬）
 3.  20 个业务方法是否都带 #[NoAdminRequired]
 ```
 
 **已接进 `deploy.sh` 的部署前检查，不过就不部署。** 改完代码先跑它。
+
+1b 的做法：持 `~/ncr-staging/.lock`，锁内先跑 `staging-up.sh` 把 staging 的 app 挂到**本工作副本**的
+`reports/`，确认挂载源对了，再 `docker exec -i ncr-staging-app-1 php` 跑反射检查。
+`STAGING_UP` 指定 staging-up.sh（默认 `scripts/staging-up.sh`，由 staging 工具链提供），
+`SKIP_CLASS_CHECK=1` 跳过这一项。staging 多人共用：不 down、不重建、整段持锁。
 
 ### 5.2 改控制器构造器时的坑
 
@@ -765,10 +792,17 @@ v1.31.1 时是 24px）、`boxSizing=border-box`、
 bash scripts/test.sh
 ```
 
-- 测试在**应用目录内**（`reports/tests/`），会一起部署
-- 线上 appconfig 的组织配置在测试期间会被改掉再还原（`BaseTestCase`），**别在测试跑的时候让人改配置**
-- `bootstrap.php` 里加了**自检**：加载的类不是测试副本就直接退出并报错。
-  这不是多余的检查 —— 见 §7.8，原来测试一直在测线上部署的那份代码。
+- **测试不碰生产**（v1.31.7 起）：`test.sh` 在 fnOS 本机用 docker 跑 `php:8.5-cli` + phpunit 13 +
+  `nextcloud/ocp`，工作副本只读挂载；以前那套「打包送进生产容器、改线上 appconfig 再还原」已删除
+- 依赖 `vendor/`（已 gitignore）：依次找 `VENDOR_DIR` → 本仓库 `vendor/` → 主仓库 `vendor/`
+  （worktree 也能用）→ `~/ncr-staging/vendor/`；都没有时按仓库根的 `composer.json` 用 composer 镜像装一份
+- `tests/bootstrap.php` **独立模式**（默认）：不需要 Nextcloud 实例。`OCP\Server::get()` 实际调
+  `\OC::$server->get()`，由 `tests/Support/{OC,FakeServer}.php` 替身接住；`BaseTestCase` 注入内存版
+  `IConfig`，组织配置只存在于测试进程里。设 `NC_ROOT` 时走 Nextcloud 模式（引导真实 Nextcloud，
+  只在 staging 排查时用）
+- 控制器也能测：依赖（IUserSession / IGroupManager / 各 Mapper）用 `createStub` 替身，见 `TaskAccessTest`
+- `bootstrap.php` 里的**自检**保留：加载的类不是测试副本就直接退出并报错（见 §7.26）
+- `tests/` 在应用目录内但**不部署**（deploy.sh 打包时排除）
 
 ---
 
@@ -1289,23 +1323,56 @@ classmap 直接 `require` 线上部署的那份 `/var/www/html/custom_apps/repor
 **教训**：这个坑很隐蔽 —— 现象是「新方法未定义」，容易误判成代码写错或没部署。
 `bootstrap.php` 里的自检就是为这个留的，别删。
 
+> v1.31.7 起默认走独立模式（不引导 Nextcloud，见 §5.9），classmap 问题不再出现；
+> 自检仍然保留，在 `NC_ROOT` 指定的 Nextcloud 模式下同样生效。
+
 ---
 
 ## 8. 部署流程与回滚
 
+在 fnOS 上跑，SSH 密钥登录 `qnap`（`NAS_SSH` 可改）。**先 dry-run**：
+
 ```bash
-bash scripts/deploy.sh
+bash scripts/deploy.sh --dry-run   # 只打包 + 只读查询：打印每一步要在 QNAP 上执行的命令，
+                                   # 以及与生产对比的「将删除 / 新增 / 修改的文件」
+bash scripts/deploy.sh             # 真实部署
 ```
 
-依次做：静态自检 → 打包 → 上传 → 备份旧版到 `/tmp/reports.bak.<时间戳>` → 解压覆盖 → `occ upgrade` → `docker restart nextcloud` → md5 校验 → `app:list` 确认版本。
+依次做：
+
+1. 版本检查：`info.xml` 的版本必须**高于**生产，否则拒绝（dry-run 只警告，退出码 3）
+2. 门禁：`sanity.sh` + `test.sh`（都不碰生产；紧急时 `SKIP_GATES=1`）
+3. 打包：**排除 `tests/`**，生成 `MANIFEST.md5`（包内全部文件的 md5，随包部署），解包自检包内容 = 清单
+4. 上传到 `/share/Container/nextcloud/backup/reports/`，解压到暂存目录 `.stage-<ts>/reports`，
+   按生产现有目录对齐**属主 / 权限位 / ACL**（以现有 `reports/` 与 `appinfo/info.xml` 为参照；
+   QNAP 的 ZFS ACL 与权限位相互独立，两样都对齐），再按清单核对一遍
+5. **整目录替换**：生产 `custom_apps/reports` 整体 `mv` 成 `backup/reports/reports.bak.<ts>`，暂存目录 `mv` 成
+   `reports`（同一文件系统内 rename）。换完检查容器里 www-data 能读全部文件，读不了立即换回。
+   旧版本残留的文件（比如 1.31.6 生产里的 `lib/Controller/ApiController.php` 和 `tests/`）随之消失
+6. `occ upgrade` → `docker restart nextcloud`（opcache 不校验时间戳）→ 等 `occ status` 恢复且 `needsDbUpgrade=false`
+7. 按 `MANIFEST.md5` 逐文件核对 md5，并确认生产**没有清单外的文件**
+8. `occ app:list`；`reports.bak.*` 只保留最近 **3** 份
+
+**备份为什么放 `/share/Container/nextcloud/backup/reports`**：不在任何 `apps_paths`（`apps`、`custom_apps`）里，
+Nextcloud 不会把备份当成 app 扫到；不在 web 根目录 `html/` 下，备份里的 PHP 不会被直接访问；
+与 `custom_apps` 同一文件系统，`mv` 是原子 rename。`/tmp` 是 128M tmpfs，重启即丢，不再使用。
 
 **回滚**：
 
 ```bash
-bash scripts/deploy.sh --rollback /tmp/reports.bak.20261201-001722
+bash scripts/deploy.sh --rollback                         # 列出备份（时间戳 / 版本 / 位置）
+bash scripts/deploy.sh --rollback <ts> --dry-run          # 只读检查 + 打印计划
+bash scripts/deploy.sh --rollback <ts>                    # 回滚到 reports.bak.<ts>（也认旧的 /tmp/reports.bak.<ts>）
 ```
 
-回滚只恢复代码 + 重启。**数据库列是 `ADD COLUMN` 加的，回滚代码不会破坏数据**（多余列无视即可）。
+- 当前生产目录 `mv` 成 `reports.bak.<now>`（需要时可再 `--rollback <now>` 换回来），备份 `mv` 回 `reports`；
+  旧的 `/tmp` 备份不在同一文件系统，先复制进 backup 目录并对齐属主 / 权限 / ACL 再换
+- **降级**（备份版本低于数据库 `installed_version`）时执行
+  `occ config:app:set reports installed_version --value=<备份版本>`：NC35 判定「代码版本 ≠ installed_version」
+  即需要升级，降级也算，不改的话整站进入「需要更新」页；备份版本更高时执行 `occ upgrade`
+- 重启后确认 `needsDbUpgrade=false`、www-data 可读、按备份里的 `MANIFEST.md5`（有的话）核对
+- **数据库列是 `ADD COLUMN` 加的，回滚代码不会破坏数据**（多余列无视即可；`oc_migrations` 里新版本的迁移记录保留，
+  再部署高版本时不会重复执行）
 
 ---
 
@@ -1344,6 +1411,8 @@ bash scripts/deploy.sh --rollback /tmp/reports.bak.20261201-001722
 | v1.31.4 | **修组织页加载失败**：`renderTeam()` 里 `setToolbar('组织', people.length + ' 人')` 用了未定义变量 `people` → ReferenceError → 整页显示「加载失败」。真机 CDP 抓到具体报错 `people is not defined`；后端 `/api/org` 返回的人数字段是 `total`，改成 `num(data.total)` |
 | v1.31.5 | **修宽屏左空白**：`.mrf-view` 的 `max-width:1180px + margin:0 auto` 在宽屏下把内容居中，左侧凭空多出 ~204px 空白，且工具栏不居中、内容居中，两者左边界差 205px 完全错位。真机实测原生 `#content-vue` 是 `maxWidth:none / marginLeft:0`、表格铺满靠左（309→1912），照此去掉居中，改 `width:100%` |
 | v1.31.6 | **内容板块逻辑重构**（用户指定）：①概览页按角色分化 —— 管理视角出「提交进度」板块，员工视角把「我的任务」提到最前，管理员只留配置引导；②「谁没交周报」原本散在 KPI 第4格 / 部门看板行内「汇报 x/y」 / 底部「本周未提交」三处，合并成单一「提交进度」板块；③KPI 只留业务指标、空值不占位、金额先于个数；④设置页只读诊断（配置体检/当前影响/建议建的组）收进 `<details>` 折叠区并移到主栏末尾（紧贴它体检的配置），设置页改单栏 |
+
+| v1.31.7 | **安全与运维**：①删除仓库里的明文 SSH 密码，脚本统一走密钥登录（`NAS_SSH`，默认 `qnap`）；②部署脚本重写：排除 `tests/`、`MANIFEST.md5`、暂存后整目录替换、持久备份（backup 目录，留 3 份）、`--dry-run` 列出将删除的文件、`--rollback` 处理降级的 `installed_version`；③测试与自检不再碰生产：本机 docker 跑 phpunit（独立模式），类检查改到 staging；④修任务越权：没有编辑权的被指派人 `saveTask` 403（只能 `moveTask`），指派人必须在成员池、非信审、非系统管理员且看得到项目，否则 400 `bad-assignee`（119 用例） |
 
 **原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
 
