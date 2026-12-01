@@ -419,9 +419,14 @@
    这里按文字起点统一缩进 48px，工具栏同值，二者在一条线上。 */
 .mrf-scroller > .mrf-view {
 	box-sizing: border-box;
-	max-width: var(--mrf-content-w);
+	/* 不做 max-width + margin:auto 居中。
+	   原生文件应用实测（1920 视口）：#content-vue 的 maxWidth=none、marginLeft=0，
+	   表格铺满靠左（309→1912），右侧不留白。
+	   居中会在导航栏右侧凭空造出 ~200px 空白，且工具栏不居中、内容居中，
+	   两者左边界差 205px 完全错位。 */
+	width: 100%;
 	padding: 0 48px 24px;
-	margin: 0 auto;
+	margin: 0;
 }
 
 /* ---------- 页头 ---------- */

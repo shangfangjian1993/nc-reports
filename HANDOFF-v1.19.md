@@ -1342,6 +1342,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 | v1.31.2 | **按原生收窄留白**：CDP 实测原生文件应用容器左右仅 8~9px，把 `.mrf-view` padding 与工具栏 margin 从 24px 收到 8px |
 | v1.31.3 | **原生列表化**：用户仍觉「不像原生」——真机对比发现原生**文字起点**约 45px、工具栏 51px（44px 复选框列 + 单元格间距），不是容器 padding。缩进改 48px，并把概览的 hero/KPI/部门看板/双栏改成一张连续列表 |
 | v1.31.4 | **修组织页加载失败**：`renderTeam()` 里 `setToolbar('组织', people.length + ' 人')` 用了未定义变量 `people` → ReferenceError → 整页显示「加载失败」。真机 CDP 抓到具体报错 `people is not defined`；后端 `/api/org` 返回的人数字段是 `total`，改成 `num(data.total)` |
+| v1.31.5 | **修宽屏左空白**：`.mrf-view` 的 `max-width:1180px + margin:0 auto` 在宽屏下把内容居中，左侧凭空多出 ~204px 空白，且工具栏不居中、内容居中，两者左边界差 205px 完全错位。真机实测原生 `#content-vue` 是 `maxWidth:none / marginLeft:0`、表格铺满靠左（309→1912），照此去掉居中，改 `width:100%` |
 
 **原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
 
