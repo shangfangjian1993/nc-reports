@@ -2,7 +2,7 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-01
-> 当前生产版本：**1.27.1**
+> 当前生产版本：**1.28.0**
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -586,10 +586,24 @@ v1.26.0 拿真实的 Nextcloud 文件应用截图逐像素量了一遍（截图 
 
 ```
 .mrf-scroll   ← 白色蒙板，overflow: hidden
-└─ .mrf       ← grid: 232px + 1fr
-   ├─ .mrf-side   左栏：标题 / 周次 / 导航 / 底部角色，白底 + 右侧 1px 线
-   └─ .mrf-main   右栏：内容区，自己滚动，padding 24px 30px
+└─ .mrf       ← grid: 300px + 1fr
+   ├─ .mrf-nav   左栏：导航列表 + 底部角色，浅蓝底 + 右侧 1px 线
+   └─ .mrf-main  右栏：内容区，自己滚动，padding 24px 30px
 ```
+
+**左栏没有标题区**（v1.28.0 去掉的）。原生 `#app-navigation`
+顶部只有搜索框、没有标题 —— 应用名已经在 header 和浏览器标题栏里，
+左栏再放一遍是多余的。
+
+原生导航实测值（照这个来）：
+
+| 项 | 值 |
+|---|---|
+| 容器宽 | 300px，`padding: 0` |
+| 导航项 | 高 34px，`padding: 0 9px 0 0` |
+| 图标容器 | 34×34（跟项同高，图形约 20px） |
+| 项间距 | 38px（34 + 4px gap） |
+| 图标色 | 跟文字同色，不减淡 |
 
 **⚠️ 白色蒙板是必需品，不是装饰**
 
@@ -880,7 +894,20 @@ button:not(.button-vue, [class^="vs__"]), .button, input[type="button"] {
 **通用教训**：改完样式要在真机读 `getComputedStyle`，别只信自己写的值。
 `scripts/shoot.js` 改一改就能打印任意元素的 computed 字体。
 
-### 7.12 同一个选择器可能有多份定义，改完要复查
+### 7.12 SVG 图标要用原生网格尺寸，别缩放
+
+图标 SVG 的 `viewBox` 决定 `stroke-width` 的实际粗细。
+
+我原来用 `viewBox="0 0 16 16"` 画图，再在 CSS 里显示成 18px：
+stroke 1.5 被放大约 12%，线条比原生粗一圈，看着"笨重"。
+
+Nextcloud 的图标是 **20×20 viewBox + stroke 1.5**，直接按 20px 显示。
+换成 20 网格后，同样的 `stroke-width="1.5"` 显示出来就跟原生一样细。
+
+**规矩**：图标 viewBox 用 20，显示尺寸 20（或整数倍），不要缩放。
+图标容器可以大（原生是 34×34，跟导航项等高），但图形本身保持 20px。
+
+### 7.13 同一个选择器可能有多份定义，改完要复查
 
 `.mrf` 的变量块在文件里有**两份**（第 20 行和第 3599 行）。
 第二份把圆角改回 `6/10/14/999px`，把 v1.24.0 做的「圆角收敛到 3px」**全部覆盖**了 ——
@@ -902,7 +929,7 @@ grep -oE "border-radius: *[0-9]+px" css/style.css | sort | uniq -c   # 硬编码
 导致 480px 下项目行又变回 6 列挤爆。修法是限定范围
 `@media (min-width: 861px) and (max-width: 1200px)`。
 
-### 7.13 ⚠️ 删 app password 的正确命令（别再删错了）
+### 7.14 ⚠️ 删 app password 的正确命令（别再删错了）
 
 **没有 `occ user:delete-app-password` 这个命令。**
 用它会静默失败（只打印一行 "Command not defined"，很容易被 `tail -1` 吃掉）。
@@ -933,7 +960,7 @@ done
 **验证方式**：删完再 `list` 一次，应该是空表。
 不要只看删除命令的返回值 —— 它可能压根没执行。
 
-### 7.14 类名冲突比想象中容易踩
+### 7.15 类名冲突比想象中容易踩
 
 v1.26.0 加左栏时用了 `.mrf-side`，而 JS 里有 3 处
 `<aside class="mrf-side">`（右侧辅助栏）—— 右侧栏被套上了左栏的
@@ -948,7 +975,7 @@ grep -n "mrf-side" reports/js/app.js reports/templates/*.php reports/css/style.c
 命名建议：导航用 `.mrf-nav`、辅助栏用 `.mrf-aside`，
 不要让两个语义不同的东西共用一个类名。
 
-### 7.15 用像素测量代替目测
+### 7.16 用像素测量代替目测
 
 用户给了原生截图要「照着做」时，别靠眼睛估。截图存下来用纯标准库解码
 （没有 PIL 也能做，`zlib` + 手写反滤波），逐行扫描找色带边界：
@@ -964,7 +991,7 @@ grep -n "mrf-side" reports/js/app.js reports/templates/*.php reports/css/style.c
 另外注意**浏览器缩放**：截图 2550px 宽不一定是 2550 CSS px。
 先用已知值反推缩放比（header 55/44 = 1.25），再换算其余尺寸。
 
-### 7.16 改样式前先量 Nextcloud 的真实数值
+### 7.17 改样式前先量 Nextcloud 的真实数值
 
 不要凭印象写「Nextcloud 风格」。权威来源在容器里：
 
@@ -976,7 +1003,7 @@ $D exec nextcloud base64 /var/www/html/core/css/variables.scss > /tmp/vars.b64
 拉回来解码就能看到圆角、字号、动效时长的官方默认值。
 `core/css/apps.css` 里有 `.section` 的完整定义，是「区块而非卡片」的范本。
 
-### 7.17 删代码时要用「函数清单比对」兜底
+### 7.18 删代码时要用「函数清单比对」兜底
 
 删一整段代码（比如整段 CSV 导入）时，很容易连带删掉**紧邻的、上面的**函数。
 
@@ -997,7 +1024,7 @@ missing = funcs('before.js') - funcs('after.js')
 
 比对脚本可以放进 `scripts/` 里，以后删东西直接跑。
 
-### 7.18 改 CSS 的脚本要「失败即写盘」
+### 7.19 改 CSS 的脚本要「失败即写盘」
 
 Python 脚本里如果 `raise SystemExit` 在写文件之前，**前面所有改动都会丢**。
 这次就丢过一次（面板改区块的改动没了，界面还是老样子却看不出来）。
@@ -1005,7 +1032,7 @@ Python 脚本里如果 `raise SystemExit` 在写文件之前，**前面所有改
 要么每步都写盘，要么先收集所有改动、最后统一写。
 最简单：把所有 `sub()` 调用做完再写，中途失败就打印警告而不是退出。
 
-### 7.19 删 PHP 方法别用正则匹配跨边界
+### 7.20 删 PHP 方法别用正则匹配跨边界
 
 删 `importPayload()` 时用正则找方法边界，结果**跨过了方法结束**，
 把后面 `saveProject` / `deleteProject` / `restoreProject` /
@@ -1030,7 +1057,7 @@ for need in ['saveProject', 'deleteProject', 'restoreProject', ...]:
 文本匹配会对不上（`projImportUi` 的提示文案变了就匹配失败），
 硬改容易用旧副本覆盖掉新代码。
 
-### 7.20 分页器要重画 + 事件要用委托
+### 7.21 分页器要重画 + 事件要用委托
 
 人员表加分页时踩的坑：
 
@@ -1042,7 +1069,7 @@ for need in ['saveProject', 'deleteProject', 'restoreProject', ...]:
 还有一条通用规律：**内容重画的地方，事件就得用委托**；
 否则第二次交互必然失效。
 
-### 7.21 拼字符串时别写成 `x += '...' + x`
+### 7.22 拼字符串时别写成 `x += '...' + x`
 
 ```js
 // 错：右侧的 x 读到的是「已经拼过 chips 的 x」，提示条会自己套自己，渲染两遍
@@ -1056,7 +1083,7 @@ planBody = '<div class="mrf-pullbar">' + chips + '</div>' + planBody;
 现象是页面上同一段提示条出现两次。查的时候用 `out.count("提示条文案")` 数一下出现次数，
 比盯着代码看快。
 
-### 7.22 CSS 里「自我引用的变量」会让 color-mix 算出无效值
+### 7.23 CSS 里「自我引用的变量」会让 color-mix 算出无效值
 
 `reports/css/style.css` 开头（第 23~35 行）有一组兜底写法：
 
@@ -1094,7 +1121,7 @@ console.log(el.getBoundingClientRect().width, cs.backgroundColor, cs.display);
 
 不要靠猜 —— 同一个 DOM 可以宽度正常、颜色透明。
 
-### 7.23 测试加载的类曾经一直是线上那份（已修）
+### 7.24 测试加载的类曾经一直是线上那份（已修）
 
 **现象**：加了 `Membership::flush()`（只在仓库里有、还没部署），
 测试报 `Call to undefined method OCA\MsflReport\Service\Membership::flush()`。
@@ -1161,6 +1188,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 | v1.26.2 | 左栏底色改原生的淡蓝 `#d5e3f2`（80% 白 + 20% `--color-background-plain`） |
 | v1.27.0 | 字体全面对齐：15px 基准、字重收敛到 400/500（600 清零）、字号收敛到 6 档、去等宽字体 |
 | v1.27.1 | 字体观感修正：删掉 22 处负字距、导航项改深色、内容类文字 500→400（32 处） |
+| v1.28.0 | 左栏去掉标题区，导航对齐原生 app-navigation：项高 34、图标容器 34×34、20 网格图标、项间距 4 |
 
 **原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
 
