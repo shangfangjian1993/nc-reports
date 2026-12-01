@@ -74,6 +74,10 @@ class Target {
 				continue;
 			}
 
+			// 防御：配置里若混进负数（老数据或手改过 appconfig），不当成有效目标
+			if ((int)$amount < 0) {
+				continue;
+			}
 			$target += (int)$amount;
 			$actual += (int)($row['weekInvest'] ?? 0);
 			$count++;

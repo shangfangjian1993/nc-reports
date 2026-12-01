@@ -148,12 +148,17 @@ class Settings {
 	}
 
 	/**
-	 * 目标值清洗：只留整数、丢掉不认识的键。
+	 * 目标值清洗：只留整数、丢掉空 id。
+	 *
+	 * $dropNegative：
+	 *   true  负数直接丢掉（读已存配置时用，防御脏数据）
+	 *   false 负数保留（保存时用）—— 这样 validate 能给出「不能是负数」的报错，
+	 *         而不是让负数悄悄变成「没设目标」，用户以为填进去了其实没生效。
 	 *
 	 * @param array<mixed> $in
 	 * @return array<string, int>
 	 */
-	private static function cleanTargets(array $in): array {
+	private static function cleanTargets(array $in, bool $dropNegative = true): array {
 		$out = [];
 		foreach ($in as $id => $amount) {
 			$id = trim((string)$id);
@@ -161,7 +166,7 @@ class Settings {
 				continue;
 			}
 			$amount = (int)$amount;
-			if ($amount < 0) {
+			if ($dropNegative && $amount < 0) {
 				continue;
 			}
 			$out[$id] = $amount;
@@ -279,7 +284,7 @@ class Settings {
 			'creditDept' => array_key_exists('creditDept', $in) ? trim((string)$in['creditDept']) : $defaults['creditDept'],
 			'staffGroups' => self::cleanList($in['staffGroups'] ?? $defaults['staffGroups']),
 			'tree' => self::normalizeTree(is_array($in['tree'] ?? null) ? $in['tree'] : $defaults['tree']),
-			'targets' => self::cleanTargets(is_array($in['targets'] ?? null) ? $in['targets'] : []),
+			'targets' => self::cleanTargets(is_array($in['targets'] ?? null) ? $in['targets'] : [], false),
 			'roleGroups' => [],
 		];
 
