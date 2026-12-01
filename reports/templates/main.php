@@ -97,6 +97,12 @@ $icons = [
 
 	<?php /* 右侧内容区：自带滚动，白底 */ ?>
 	<div class="mrf-main">
+	<?php /* 工具栏：照原生 .files-list__header —— 34px 高、上下留 8px、
+	          左边跟内容区对齐。左半放当前上下文，右半放页面主操作。 */ ?>
+	<div class="mrf-toolbar" id="mrf-toolbar">
+		<div class="mrf-toolbar-start" id="mrf-tb-start"></div>
+		<div class="mrf-toolbar-end" id="mrf-tb-end"></div>
+	</div>
 	<?php if ($excluded): ?>
 	<div class="mrf-empty">
 		<p>这个应用只给业务人员使用，你所在的 <strong><?php p($_['creditDept'] ?? '信审'); ?></strong> 组不参与周报与项目流程。</p>
@@ -108,9 +114,13 @@ $icons = [
 			<p class="mrf-hint">如需使用，请联系管理员把你加进上面这些组（管理员可在「设置 → 成员池」里调整）。</p>
 		</div>
 	<?php else: ?>
-		<main id="mrf-view" class="mrf-view">
-			<div class="mrf-loading">正在加载…</div>
-		</main>
+		<?php /* 滚动容器：工具栏固定在它上面，只有这块滚，
+		          列表里的 sticky 表头才能相对它定位 */ ?>
+		<div class="mrf-scroller">
+			<main id="mrf-view" class="mrf-view">
+				<div class="mrf-loading">正在加载…</div>
+			</main>
+		</div>
 	<?php endif; ?>
 	</div>
 </div>

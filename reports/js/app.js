@@ -385,6 +385,31 @@
 			.replace(/'/g, '&#39;');
 	}
 
+	/**
+	 * 填充右上角的工具栏（照原生 .files-list__header）。
+	 * 左边放当前页面的上下文，右边放页面级主操作。
+	 * 页面切换时必须重置，否则上一页的按钮会残留。
+	 */
+	function setToolbar(title, meta, actions, metaHtml) {
+		var start = document.getElementById('mrf-tb-start');
+		var end = document.getElementById('mrf-tb-end');
+		var bar = document.getElementById('mrf-toolbar');
+		if (!start || !end) {
+			return;
+		}
+		// 页面自带工具栏时（如设置页的 .mrf-sethead）传空，
+		// 整个工具栏隐藏，避免叠两层。
+		if (bar) {
+			bar.classList.toggle('is-empty', !title && !meta && !actions && !metaHtml);
+		}
+		start.innerHTML = (title
+			? '<span class="mrf-toolbar-title">' + esc(title) + '</span>'
+			: '')
+			+ (meta ? '<span class="mrf-toolbar-meta">' + esc(meta) + '</span>' : '')
+			+ (metaHtml || '');
+		end.innerHTML = actions || '';
+	}
+
 	function api(path, method, body) {
 		var opts = {
 			method: method || 'GET',
@@ -662,6 +687,7 @@
 
 			html += '</aside></div>';
 
+			setToolbar('概览', data.week ? data.week.label : '');
 			view.innerHTML = html;
 			bindProjectRows();
 		}).catch(function (err) {
@@ -784,7 +810,13 @@
 	}
 
 	function projectList(projects) {
-		var html = '<ul class="mrf-projlist">';
+		// 表头：照原生 .files-list__thead —— sticky 固定在滚动区顶部，
+		// 列宽跟 .mrf-prow 的 grid 完全一致
+		var html = '<div class="mrf-pthead" aria-hidden="true">'
+			+ '<span>名称</span><span>类型</span><span>部门</span>'
+			+ '<span>金额</span><span>阶段</span><span>负责人</span>'
+			+ '</div>';
+		html += '<ul class="mrf-projlist">';
 		projects.forEach(function (p) {
 			html += '<li class="mrf-prow" data-project="' + p.id + '">';
 			html += '<div class="mrf-prow-main">'
@@ -1094,6 +1126,7 @@
 
 			html += '</aside></div>';
 
+			setToolbar('每周汇报', week ? week.label : '');
 			view.innerHTML = html;
 			bindMoods();
 			bindRows();
@@ -1893,14 +1926,17 @@
 			// ?new=1：概览页的空状态点「新建项目」跳过来时，直接把新建表单打开
 			state.projectFormOpen = new URLSearchParams(window.location.search).get('new') === '1';
 
-			var html = '<section class="mrf-panel">';
-			html += '<div class="mrf-panel-head"><h2>' + (SCOPE === 'self' ? '我的租赁项目' : '租赁项目')
-				+ '<span class="mrf-count" id="mrf-proj-count">' + projects.length + '</span></h2>'
-				+ (CAN.create
+			// 标题 / 数量 / 新建按钮 上移到工具栏（原生 .files-list__header 的位置）
+			setToolbar(
+				SCOPE === 'self' ? '我的租赁项目' : '租赁项目',
+				'',
+				(CAN.create
 					? '<button type="button" class="mrf-btn sm" id="mrf-new-project">新建项目</button>'
-					: '<span class="mrf-scopetag">' + esc(ME.scopeLabel || '') + '</span>')
-				+ '</div>';
+					: '<span class="mrf-scopetag">' + esc(ME.scopeLabel || '') + '</span>'),
+				'<span class="mrf-toolbar-meta" id="mrf-proj-count">' + projects.length + '</span>'
+			);
 
+			var html = '<section class="mrf-panel">';
 			html += '<div class="mrf-sumbar">';
 			html += '<div class="mrf-sum"><span>储备</span><b>' + num(port.reserveCount) + ' 个</b><em>' + num(port.reserveAmount) + ' 万元</em></div>';
 			html += '<div class="mrf-sum"><span>推进中</span><b>' + num(port.pipelineCount) + ' 个</b><em>' + num(port.pipelineAmount) + ' 万元</em></div>';
@@ -2356,6 +2392,7 @@
 			html += '<div class="mrf-panel-body" id="mrf-tasks"></div>';
 			html += '</section>';
 
+			setToolbar(p.name, p.customerName || '');
 			view.innerHTML = html;
 			renderTaskList(tasks);
 			bindProjectActions(p, data);
@@ -2758,6 +2795,7 @@
 			html += '</ul></details></div></section>';
 
 			html += '</aside></div>';
+			setToolbar('组织', people.length + ' 人');
 			view.innerHTML = html;
 		}).catch(function (err) {
 			view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
@@ -3005,6 +3043,8 @@
 			+ '<button type="button" class="mrf-btn ghost sm" id="set-cancel">放弃修改</button>'
 			+ '<button type="button" class="mrf-btn sm" id="set-save">保存配置</button></div>';
 
+		// 设置页自己有 .mrf-sethead，通用工具栏让位
+		setToolbar('', '', '');
 		view.innerHTML = '<div class="mrf-sethead">' + nav + actions + '</div>'
 			+ wizardHtml()
 			+ '<div class="mrf-setpane" data-pane="structure"' + (MEM.tab === 'structure' ? '' : ' hidden') + '>'

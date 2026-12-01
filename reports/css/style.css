@@ -20,6 +20,10 @@
 	flex: 1 1 auto;
 	min-width: 0;
 	min-height: 0;
+	/* 必须给确定高度：height:100% 相对 #content（它是 fixed + 有具体高度）。
+	   只靠 flex stretch 时，子元素的 height:100% 会形成「百分比我 auto」的
+	   循环，结果被内容撑高（实测撑到 3739px），内部滚动全部失效。 */
+	height: 100%;
 	background: var(--color-main-background, #fff);
 	overflow: hidden;
 }
@@ -131,6 +135,7 @@
 	display: grid;
 	grid-template-columns: var(--mrf-side-w) minmax(0, 1fr);
 	height: 100%;
+	min-height: 0;
 	color: var(--color-main-text, #16181d);
 	font-size: var(--mrf-fs-2);
 	line-height: 1.5;
@@ -257,17 +262,79 @@
 	color: var(--mrf-muted);
 }
 
-/* —— 右栏：内容，自己滚动 —— */
+/* —— 右栏：内容，自己滚动 ——
+   照原生 .app-content：padding 0，留白下放到工具栏 margin 和内容区 padding。
+   这样内容起点 = 44(header) + 8(toolbar margin) + 34(工具栏) + 8 + 0
+   = 94px，跟原生 .files-list 的起点一致。 */
 .mrf-main {
+	display: flex;
+	flex-direction: column;
 	height: 100%;
-	padding: 24px 30px 40px;
+	padding: 0;
+	/* 自己不滚：工具栏固定，滚动交给 .mrf-scroller。
+	   这样列表里的 sticky 表头才是相对滚动区定位，而不是被工具栏顶掉。 */
+	overflow: hidden;
+}
+
+/* 真正的滚动容器 */
+.mrf-scroller {
+	flex: 1 1 auto;
+	min-height: 0;
 	overflow-y: auto;
 	overflow-x: hidden;
 	-webkit-overflow-scrolling: touch;
 }
 
+/* 工具栏：原生 .files-list__header 是 h34 / margin 8 8 8 50 / flex gap 4。
+   那 50px 是给复选框列(44)让位的，我们没有复选框列，改成跟内容左对齐。 */
+.mrf-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex: 0 0 auto;
+	height: 34px;
+	margin: 8px 24px;
+}
+
+/* 页面自带工具栏时（设置页）隐藏，避免两层 */
+.mrf-toolbar.is-empty {
+	display: none;
+}
+
+.mrf-toolbar-start,
+.mrf-toolbar-end {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+
+.mrf-toolbar-start {
+	flex: 1 1 auto;
+	overflow: hidden;
+}
+
+.mrf-toolbar-title {
+	font-size: var(--mrf-fs-2);
+	font-weight: 500;
+	color: var(--color-main-text, #222);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.mrf-toolbar-meta {
+	font-size: 13px;
+	font-weight: 400;
+	color: var(--mrf-muted);
+	white-space: nowrap;
+	margin-left: 8px;
+}
+
 .mrf-main > .mrf-view {
 	max-width: var(--mrf-content-w);
+	padding: 0 24px 24px;
 	margin: 0 auto;
 }
 
@@ -343,7 +410,9 @@
    无边框、无背景、无圆角、无阴影 —— 层次靠留白与分隔线。 */
 
 .mrf-panel {
-	padding: 0 30px 24px;
+	/* 左右内边距交给 .mrf-view 统管（24px），这里只管上下，
+	   否则两处叠加会到 54px，内容缩得太进 */
+	padding: 0 0 24px;
 	border: 0;
 	border-bottom: 1px solid var(--mrf-line);
 	border-radius: 0;
@@ -395,7 +464,7 @@
 
 /* 只有一个 body 的面板（表单页/详情头） */
 .mrf-panel.mrf-panel-form {
-	padding: 0 30px 28px;
+	padding: 0 0 22px;
 }
 
 .mrf-side {
@@ -765,12 +834,32 @@
 	list-style: none;
 }
 
+/* 表头：sticky 固定在滚动区顶部（原生 .files-list__thead 同款做法），
+   grid 跟下面的行完全一致，滚动时列才对得上 */
+.mrf-pthead {
+	position: sticky;
+	top: 0;
+	z-index: 10;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 72px 76px 80px 58px 54px;
+	align-items: center;
+	gap: 16px;
+	height: 44px;
+	padding: 0 8px;
+	background: var(--color-main-background, #fff);
+	border-bottom: 1px solid var(--mrf-line);
+	font-size: 13px;
+	font-weight: 400;
+	color: var(--mrf-muted);
+}
+
 .mrf-prow {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 72px 76px 80px 58px 54px;
 	align-items: center;
 	gap: 16px;
-	padding: 10px 8px;
+	height: var(--mrf-row-h);
+	padding: 0 8px;
 	margin: 0;
 	border-top: 1px solid var(--mrf-line);
 	border-radius: 0;
@@ -794,12 +883,17 @@
 	background: var(--mrf-soft);
 }
 
+/* 描述从第二行挪到名称右边同行显示，腾出高度给 44px 行高 */
 .mrf-prow-main {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
 	min-width: 0;
+	overflow: hidden;
 }
 
 .mrf-prow-name {
-	display: block;
+	flex: 0 1 auto;
 	font-size: 15px;
 	font-weight: 400;
 	color: var(--color-main-text);
@@ -809,9 +903,8 @@
 }
 
 .mrf-prow-desc {
-	display: block;
+	flex: 1 1 auto;
 	min-width: 0;
-	margin-top: 2px;
 	font-size: 13px;
 	color: var(--mrf-muted);
 	white-space: nowrap;
@@ -852,6 +945,12 @@
 }
 
 @media (max-width: 860px) {
+	/* 窄屏时行改成堆叠布局（类型/部门/金额并到说明行），
+	   表头的固定列宽就放不下了，直接隐藏 */
+	.mrf-pthead {
+		display: none;
+	}
+
 	.mrf-prow {
 		grid-template-columns: minmax(0, 1fr) auto;
 		gap: 12px;
@@ -3941,10 +4040,6 @@
 
 /* ---------- 5. 卡片只有一层：面板内一律用分隔线，不再套边框 ---------- */
 
-.mrf-panel {
-	padding: 0 30px 24px;
-	border-radius: 0;
-}
 
 .mrf-panel > .mrf-panel-head {
 	padding: 18px 0 10px;
@@ -4020,11 +4115,14 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 10px;
-	margin: 0 0 14px;
-	padding: 8px;
-	border: 1px solid var(--mrf-line);
-	border-radius: var(--mrf-r-3);
-	background: color-mix(in srgb, var(--mrf-bg) 86%, transparent);
+	/* 跟其他页面的 .mrf-toolbar 同一视觉：无边框卡片感，只用一条底线；
+	   上 8px 留白对齐工具栏的 margin-top */
+	margin: 8px 0 14px;
+	padding: 0 0 8px;
+	border: 0;
+	border-bottom: 1px solid var(--mrf-line);
+	border-radius: 0;
+	background: var(--color-main-background, #fff);
 	backdrop-filter: blur(10px);
 }
 
