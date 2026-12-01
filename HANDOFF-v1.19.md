@@ -2,7 +2,7 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-01
-> 当前生产版本：**1.22.0**
+> 当前生产版本：**1.23.0**
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -505,7 +505,34 @@ curl -s -u "$U:$T" -H 'OCS-APIRequest: true' "$B/api/settings" > /tmp/cfg.json
 
 或者干脆别用 curl 改配置 —— 走设置页的「保存配置」按钮，它本来就是全量提交。
 
-### 5.6 预览壳
+### 5.6 ⚠️ 批量导入已移除（v1.23.0）
+
+用户决定：人数就几十个人，批量导入不值得留。**两处导入都删了**：
+
+- 人员归属 CSV 导入（设置页「下载模板 / 选择 CSV 文件」）
+- 项目批量导入（项目页「批量导入项目」）
+
+净删 1001 行。涉及：
+
+- `reports/js/app.js`：`PROJ_IMPORT` / `projImportUi` / `bindProjImport` /
+  `bindProjImportPreview` / `projImportTemplate` / `projImportParse` /
+  `projImportPreviewHtml` / `PROJ_IMPORT_COLS` / `PROJ_STAGE_BY_LABEL`，
+  以及整段「CSV 批量导入人员归属」（`IMPORT` / `IMPORT_COLS` / `csvParse` /
+  `csvDownload` / `importTemplate` / `importNorm` / `importFindLeaf` /
+  `importFindDept2` / `importFindRole` / `importParse` / `importPreviewHtml` /
+  `importApply` / `bindImportPreview` / `bindImport`）
+- `reports/lib/Controller/ProjectApiController.php`：`importProjects()` / `importPayload()`
+- `reports/appinfo/routes.php`：`/api/project/import` 路由
+- `reports/css/style.css`：`.mrf-importbar` / `.mrf-filelabel` / `.mrf-impbox` /
+  `.mrf-imptable` 等 50 行，以及打印样式里的 `.mrf-importbar`
+- `preview/stub.js`：`/api/project/import` 分支
+
+**保留**：`/api/member/assign` 接口 —— 逐条调整人员归属还要用，不属于导入功能。
+
+设置页向导第三步的说明也改了：「前两步在这里改，第三步可以批量导入」
+→「前两步在这里改，第三步逐条归位人员」。
+
+### 5.7 预览壳
 
 ```bash
 python3 -m http.server 8899 --directory . &
@@ -517,7 +544,7 @@ bash preview/regress.sh gm              # 密集宽度回归
 - **chromium headless 最小视口宽度是 500px**，测窄屏必须走 `preview/mobile.html`（iframe 壳）
 - chromium 在沙箱里需要 `--disable-crash-reporter` + 自定义 `HOME` + `--user-data-dir`，`shot.sh` 里已经配好
 
-### 5.7 测试
+### 5.8 测试
 
 ```bash
 NAS_PASS='Sfj921215.' bash scripts/test.sh
@@ -635,7 +662,32 @@ $gm->method('isAdmin')->willReturnCallback(
 测试里的用户是先在成员表（`makeUser()`）里建好的，组对象本身不知道他。
 `inGroup()` 若查组自己的 `addUser` 记录，会误判「不在组」。
 
-### 7.10 分页器要重画 + 事件要用委托
+### 7.14 删 PHP 方法别用正则匹配跨边界
+
+删 `importPayload()` 时用正则找方法边界，结果**跨过了方法结束**，
+把后面 `saveProject` / `deleteProject` / `restoreProject` /
+`deletedProjects` / `projectMentions` / `dateOrNull` 等 6 个方法一起吃了
+（460 行 → 184 行）。
+
+**正确做法**：按行号区间删除 ——
+
+1. 找到方法定义行，**往上**吃紧邻的注释块与 `#[...]` 特性
+2. 从方法签名开始**逐字符数括号**，到配平为止
+3. 删之前把待删内容的首行末行打印出来确认
+4. 删完**校验方法数量**与关键方法是否还在
+
+```python
+# 删完必须校验
+assert 'importProjects' not in t and 'importPayload' not in t
+for need in ['saveProject', 'deleteProject', 'restoreProject', ...]:
+    assert re.search(r'function ' + need + r'\(', t), '少了方法 ' + need
+```
+
+另外：**动手前先把远端最新版本拉下来**。本地副本落后于远端时，
+文本匹配会对不上（`projImportUi` 的提示文案变了就匹配失败），
+硬改容易用旧副本覆盖掉新代码。
+
+### 7.15 分页器要重画 + 事件要用委托
 
 人员表加分页时踩的坑：
 
@@ -647,7 +699,7 @@ $gm->method('isAdmin')->willReturnCallback(
 还有一条通用规律：**内容重画的地方，事件就得用委托**；
 否则第二次交互必然失效。
 
-### 7.11 拼字符串时别写成 `x += '...' + x`
+### 7.16 拼字符串时别写成 `x += '...' + x`
 
 ```js
 // 错：右侧的 x 读到的是「已经拼过 chips 的 x」，提示条会自己套自己，渲染两遍
@@ -661,7 +713,7 @@ planBody = '<div class="mrf-pullbar">' + chips + '</div>' + planBody;
 现象是页面上同一段提示条出现两次。查的时候用 `out.count("提示条文案")` 数一下出现次数，
 比盯着代码看快。
 
-### 7.12 CSS 里「自我引用的变量」会让 color-mix 算出无效值
+### 7.17 CSS 里「自我引用的变量」会让 color-mix 算出无效值
 
 `reports/css/style.css` 开头（第 23~35 行）有一组兜底写法：
 
@@ -699,7 +751,7 @@ console.log(el.getBoundingClientRect().width, cs.backgroundColor, cs.display);
 
 不要靠猜 —— 同一个 DOM 可以宽度正常、颜色透明。
 
-### 7.13 测试加载的类曾经一直是线上那份（已修）
+### 7.18 测试加载的类曾经一直是线上那份（已修）
 
 **现象**：加了 `Membership::flush()`（只在仓库里有、还没部署），
 测试报 `Call to undefined method OCA\MsflReport\Service\Membership::flush()`。
@@ -758,6 +810,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 | v1.20.0 | 周目标与达成率（org_config.targets / Service\_Target / 设置页周目标区块 / 概览进度条）+ TargetTest 11 例（73 用例） |
 | v1.21.0 | 下周动作带入周报（周报页「下周计划」提示条 + 带入按钮）+ SettingsTest 27 例（101 用例）+ 修负数周目标被静默丢弃 |
 | v1.22.0 | 表格排序分页补全（人员归属表 / 回收站，共用 pagerHtml + sortBarHtml）+ 三处空状态 CTA |
+| v1.23.0 | **去掉批量导入**（人员归属 CSV 导入 + 项目批量导入，净删 1001 行） |
 
 **原始 34 条建议已完成 28 条**，其中 1 条作废（信审流转通知），6 条部分完成 —— 就是 §3 的这 6 项。
 
@@ -766,6 +819,7 @@ NAS_PASS='Sfj921215.' bash scripts/deploy.sh --rollback /tmp/reports.bak.2026120
 ## 10. 建议的推进顺序
 
 §3 里列的 6 项全部完成了。技术债从 28/34 降到 **0/34**（按文档口径）。
+v1.23.0 又按用户要求去掉了批量导入（用不上的功能留着只会增加维护成本）。
 
 接下来该做什么，取决于用起来没有：
 
