@@ -69,15 +69,38 @@
 		}
 	};
 
+	// 相对日期：n 天后（n 可以是负数）。预览数据用它生成「下周」的动作日期，
+	// 这样不管哪天打开预览，下周动作都还落在下周。
+	function dayOffset(n) {
+		var d = new Date();
+		d.setDate(d.getDate() + n);
+		var m = String(d.getMonth() + 1);
+		var day = String(d.getDate());
+		if (m.length < 2) {
+			m = '0' + m;
+		}
+		if (day.length < 2) {
+			day = '0' + day;
+		}
+		return d.getFullYear() + '-' + m + '-' + day;
+	}
+
+	// 下周的下标（周一=0），用来造「落在下周」的日期
+	function nextWeekOffset(i) {
+		var now = new Date();
+		var dow = (now.getDay() + 6) % 7;
+		return 7 - dow + i;
+	}
+
 	var PROJECTS = [
 		{id: 1, name: '数控加工中心直租（示例）', description: '', ownerId: 'liujun', ownerName: '刘军', status: 'active',
 			clientName: '华中精密制造', bizType: 'direct', assetDesc: '五轴数控加工中心 3 台', amount: 5000, termMonths: 36,
-			rate: 4.85, stage: 'dd', nextAction: '等待补充近三年审计报告', nextDate: '2026-12-05', deptId: 'hb3',
+			rate: 4.85, stage: 'dd', nextAction: '等待补充近三年审计报告', nextDate: dayOffset(nextWeekOffset(1)), deptId: 'hb3',
 			reviewStatus: '', reviewNote: '', reviewerId: '', reviewedAt: 0, taskTotal: 4, taskDone: 1, progress: 25,
 			updatedAt: 1796020000},
 		{id: 2, name: '医疗器械供应链回租', description: '', ownerId: 'liukang', ownerName: '刘康', status: 'active',
 			clientName: '康泰医疗', bizType: 'saleback', assetDesc: '医用影像设备', amount: 3200, termMonths: 24,
-			rate: 5.2, stage: 'approve', nextAction: '等待风审结论', nextDate: '2026-12-02', deptId: 'hb3',
+			rate: 5.2, stage: 'approve', nextAction: '等待风审结论', nextDate: dayOffset(nextWeekOffset(3)), deptId: 'hb3',
 			reviewStatus: '', reviewNote: '', reviewerId: '', reviewedAt: 0, taskTotal: 3, taskDone: 2, progress: 67,
 			updatedAt: 1796021000},
 		{id: 3, name: '食品冷链仓储经营租赁', description: '', ownerId: 'liuzhuo', ownerName: '刘卓', status: 'active',
@@ -87,7 +110,7 @@
 			updatedAt: 1796022000},
 		{id: 4, name: '产业园标准厂房转租赁', description: '', ownerId: 'zhaoxin', ownerName: '赵鑫', status: 'active',
 			clientName: '光谷产业园', bizType: 'sublease', assetDesc: '标准厂房 12000 平米', amount: 7600, termMonths: 48,
-			rate: 5.6, stage: 'fund', nextAction: '等待放款', nextDate: '2026-11-28', deptId: 'hb3',
+			rate: 5.6, stage: 'fund', nextAction: '等待放款', nextDate: dayOffset(1), deptId: 'hb3',
 			reviewStatus: '', reviewNote: '', reviewerId: '', reviewedAt: 0, taskTotal: 5, taskDone: 4, progress: 80,
 			updatedAt: 1796023000}
 	];

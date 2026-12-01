@@ -1017,8 +1017,26 @@
 			html += block('02', '本周起租', '已落地的合同与投放', false, leaseBody);
 
 			// 03 下周计划
-			html += block('03', '下周计划', '拟上会、拟签约、拟投放', false,
-				rowsField('planText', '计划事项', report.planText));
+			// 台账里「下一步动作」落在下周的，给一条提示 + 带入按钮。
+			// 做成「建议」而不是自动填 —— 用户能改能删，不会把人填错的内容直接提交上去。
+			var planBody = rowsField('planText', '计划事项', report.planText);
+			var nextActs = nextWeekActions(data.projects || [], data.week);
+			if (nextActs.length) {
+				// 提示条单独拼，最后再放到编辑器上面。
+				// 别写成 planBody += '...' + planBody —— 那样右侧读到的是已拼过 chips 的
+				// planBody，提示条会被自己套自己，渲染两遍。
+				var chips = '';
+				nextActs.forEach(function (a, i) {
+					chips += '<button type="button" class="mrf-chip as-btn" data-plan-pull="' + i + '">'
+						+ esc(a.nextAction) + '</button>';
+				});
+				planBody = '<div class="mrf-pullbar">'
+					+ '<span>台账里有 <b>' + nextActs.length + '</b> 个项目的下一步动作落在下周</span>'
+					+ '<button type="button" class="mrf-btn ghost sm" id="mrf-plan-pull-all">带入</button>'
+					+ '<div class="mrf-chips">' + chips + '</div></div>'
+					+ planBody;
+			}
+			html += block('03', '下周计划', '拟上会、拟签约、拟投放', false, planBody);
 
 			// 04 下周起租
 			html += block('04', '下周起租', '预计下周落地的合同', false,
@@ -1073,6 +1091,7 @@
 			bindRows();
 			bindReportForm(week.key, data.myLock);
 			bindDoneTasks(done);
+			bindPlanActions(nextActs);
 			loadHistory();
 			if (CAN.team) {
 				loadTeam();
@@ -1417,6 +1436,94 @@
 		}
 		addRow(box, [task.projectName || '', task.title || '']);
 		updateRowFoot(box);
+	}
+
+	/**
+	 * 下周动作 → 「下周计划」的一行：动作 / 项目名 / 日期。
+	 */
+	function planLine(a) {
+		var box = document.querySelector('.mrf-rows[data-rows="planText"]');
+		if (!box) {
+			return;
+		}
+		addRow(box, [a.nextAction || '', a.name || '', a.nextDate ? fmtDate(a.nextDate) : '']);
+		updateRowFoot(box);
+	}
+
+	/**
+	 * 挑出「下一步动作落在下周」的项目。
+	 *
+	 * 下周 = 本周之后的那个自然周（周一起算），与后端 Week::range() 一致。
+	 * 没有 nextDate 的不算 —— 不知道什么时候做，就不是「下周计划」。
+	 */
+	function nextWeekActions(projects, week) {
+		var range = nextWeekRange();
+		var out = [];
+		projects.forEach(function (p) {
+			if (!p.nextAction) {
+				return;
+			}
+			if ((p.status || '') === 'done') {
+				return;
+			}
+			if (!p.nextDate) {
+				return;
+			}
+			var d = String(p.nextDate).slice(0, 10);
+			if (d < range.from || d > range.to) {
+				return;
+			}
+			out.push(p);
+		});
+		return out;
+	}
+
+	/**
+	 * 下周的起止日期（YYYY-MM-DD）。
+	 *
+	 * 不用时区换算：项目里的 nextDate 是纯日期字符串，按字符串比较即可，
+	 * 容器与浏览器时区不同也不会算错边界。
+	 */
+	function nextWeekRange() {
+		var now = new Date();
+		// getDay() 里 0 是周日，ISO 周以周一开头
+		var dow = (now.getDay() + 6) % 7;
+		var monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - dow));
+		var sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+		return {from: ymd(monday), to: ymd(sunday)};
+	}
+
+	function ymd(d) {
+		var m = String(d.getMonth() + 1);
+		var day = String(d.getDate());
+		if (m.length < 2) {
+			m = '0' + m;
+		}
+		if (day.length < 2) {
+			day = '0' + day;
+		}
+		return d.getFullYear() + '-' + m + '-' + day;
+	}
+
+	function bindPlanActions(actions) {
+		var all = document.getElementById('mrf-plan-pull-all');
+		if (all) {
+			all.addEventListener('click', function () {
+				actions.forEach(function (a) {
+					planLine(a);
+				});
+				toast('已带入 ' + actions.length + ' 条，记得保存');
+			});
+		}
+		view.querySelectorAll('[data-plan-pull]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var a = actions[parseInt(btn.dataset.planPull, 10)];
+				if (a) {
+					planLine(a);
+					toast('已带入一条');
+				}
+			});
+		});
 	}
 
 	function bindDoneTasks(tasks) {
