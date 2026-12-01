@@ -305,6 +305,46 @@
 			+ esc(label) + '</button>';
 	}
 
+	/**
+	 * 分页条。
+	 *
+	 * 项目列表、人员归属表、回收站共用一套，别再各写一遍。
+	 *
+	 * @param {number} page 当前页（从 1 开始）
+	 * @param {number} pages 总页数
+	 * @param {number} total 总条数
+	 * @param {string} unit 条数单位（「个项目」「人」…）
+	 * @param {string} attr 分页按钮的属性名，各处自己绑事件
+	 */
+	function pagerHtml(page, pages, total, unit, attr) {
+		if (pages <= 1) {
+			return '';
+		}
+		return '<div class="mrf-pager">'
+			+ '<button type="button" class="mrf-btn ghost sm" data-' + attr + '="1"'
+			+ (page <= 1 ? ' disabled' : '') + '>上一页</button>'
+			+ '<span>第 ' + page + ' / ' + pages + ' 页 · 共 ' + total + ' ' + unit + '</span>'
+			+ '<button type="button" class="mrf-btn ghost sm" data-' + attr + '="' + (page + 1) + '"'
+			+ (page >= pages ? ' disabled' : '') + '>下一页</button>'
+			+ '</div>';
+	}
+
+	/**
+	 * 排序按钮组（复用项目列表那套 mrf-fbtn 样式）。
+	 *
+	 * @param {Array<{key: string, label: string}>} defs
+	 * @param {string} current 当前排序 key
+	 * @param {string} attr 按钮属性名
+	 */
+	function sortBarHtml(defs, current, attr) {
+		var html = '<div class="mrf-sortbar">';
+		defs.forEach(function (d) {
+			html += '<button type="button" class="mrf-fbtn' + (current === d.key ? ' is-on' : '') + '"'
+				+ ' data-' + attr + '="' + d.key + '">' + esc(d.label) + '</button>';
+		});
+		return html + '</div>';
+	}
+
 	/* ---------- 明细行关联项目 ---------- */
 
 	/** 可关联的项目（当前用户可见的那些） */
@@ -650,7 +690,18 @@
 			html += '<div class="mrf-panel-head"><h2>' + (mine ? '我的租赁项目' : '租赁项目') + '<span class="mrf-count">' + projects.length + '</span></h2>'
 				+ '<a href="' + url('/projects') + '">全部项目</a></div>';
 			html += '<div class="mrf-panel-body">';
-			html += projects.length ? projectList(projects) : '<p class="mrf-muted">还没有项目。</p>';
+			html += projects.length ? projectList(projects) : emptyState(
+				'还没有项目',
+				'项目台账是这里的核心，先建一个试试。',
+				CAN.create ? '<button type="button" class="mrf-btn" id="mrf-dash-new-project">新建项目</button>' : ''
+			);
+			// 概览页的「新建项目」：跳到项目页并自动打开新建表单
+			var dashNew = document.getElementById('mrf-dash-new-project');
+			if (dashNew) {
+				dashNew.addEventListener('click', function () {
+					window.location.href = url('/projects') + '?new=1';
+				});
+			}
 			html += '</div></section>';
 
 			html += '<aside class="mrf-side">';
@@ -911,6 +962,13 @@
 
 	/* ---------- 回收站 ---------- */
 
+	/** 回收站的排序口径 */
+	var RECYCLE_SORT = {
+		newest: {label: '删除时间（新→旧）', cmp: function (a, b) { return (b.deletedAt || 0) - (a.deletedAt || 0); }},
+		oldest: {label: '删除时间（旧→新）', cmp: function (a, b) { return (a.deletedAt || 0) - (b.deletedAt || 0); }},
+		name: {label: '名称', cmp: function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN'); }}
+	};
+
 	function renderRecycle() {
 		var box = document.getElementById('mrf-recycle');
 		if (!box) {
@@ -919,13 +977,28 @@
 		api('/api/projects/deleted').then(function (data) {
 			var list = data.projects || [];
 			if (!list.length) {
-				box.innerHTML = '<p class="mrf-hint">回收站是空的。</p>';
+				box.innerHTML = emptyState('回收站是空的', '删掉的项目会放到这里，随时可以恢复。');
 				return;
 			}
-			var html = '<div class="mrf-mtable-wrap"><table class="mrf-mtable"><thead><tr>'
+			var sort = RECYCLE_SORT[RECYCLE.sort] || RECYCLE_SORT.newest;
+			list = list.slice().sort(sort.cmp);
+			var total = list.length;
+			var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+			if (RECYCLE.page > pages) {
+				RECYCLE.page = pages;
+			}
+			var from = (RECYCLE.page - 1) * PAGE_SIZE;
+			var pageItems = list.slice(from, from + PAGE_SIZE);
+
+			var html = sortBarHtml([
+				{key: 'newest', label: '删除时间（新→旧）'},
+				{key: 'oldest', label: '删除时间（旧→新）'},
+				{key: 'name', label: '名称'}
+			], RECYCLE.sort, 'recsort');
+			html += '<div class="mrf-mtable-wrap"><table class="mrf-mtable"><thead><tr>'
 				+ '<th>项目</th><th>客户</th><th>金额</th><th>删除人</th><th>删除时间</th><th class="mrf-rowact"><span class="mrf-sronly">操作</span></th>'
 				+ '</tr></thead><tbody>';
-			list.forEach(function (p) {
+			pageItems.forEach(function (p) {
 				html += '<tr data-uid="' + esc(p.id) + '">';
 				html += '<td data-label="项目">' + esc(p.name) + '</td>';
 				html += '<td data-label="客户">' + esc(p.clientName || '—') + '</td>';
@@ -936,7 +1009,25 @@
 				html += '</tr>';
 			});
 			html += '</tbody></table></div>';
+			html += pagerHtml(RECYCLE.page, pages, total, '个项目', 'recpage');
 			box.innerHTML = html;
+
+			// 排序
+			box.querySelectorAll('[data-recsort]').forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					RECYCLE.sort = btn.dataset.recsort || 'newest';
+					RECYCLE.page = 1;
+					renderRecycle();
+				});
+			});
+			// 分页
+			box.querySelectorAll('[data-recpage]').forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					RECYCLE.page = parseInt(btn.dataset.recpage, 10) || 1;
+					renderRecycle();
+				});
+			});
+
 			box.querySelectorAll('[data-restore]').forEach(function (btn) {
 				btn.addEventListener('click', function () {
 					btn.disabled = true;
@@ -1813,6 +1904,8 @@
 			var fromUrl = new URLSearchParams(window.location.search).get('dept');
 			state.deptFilter = fromUrl === null || fromUrl === '' ? 'all' : fromUrl;
 			state.dept3Filter = '';
+			// ?new=1：概览页的空状态点「新建项目」跳过来时，直接把新建表单打开
+			state.projectFormOpen = new URLSearchParams(window.location.search).get('new') === '1';
 
 			var html = '<section class="mrf-panel">';
 			html += '<div class="mrf-panel-head"><h2>' + (SCOPE === 'self' ? '我的租赁项目' : '租赁项目')
@@ -1850,6 +1943,15 @@
 			html += '</section>';
 
 			view.innerHTML = html;
+
+			// 概览页的空状态点「新建项目」跳过来时（?new=1），直接把新建表单打开
+			if (state.projectFormOpen && CAN.create) {
+				state.projectFormOpen = false;
+				var newSlot = document.getElementById('mrf-project-form');
+				if (newSlot) {
+					renderProjectForm(newSlot, null);
+				}
+			}
 
 			function paintList() {
 				var q = state.projQuery.trim();
@@ -2372,7 +2474,13 @@
 			return;
 		}
 		if (!tasks.length) {
-			box.innerHTML = '<p class="mrf-muted">还没有任务，点右上角「添加任务」。</p>';
+			// 这里只渲染，事件在 bindProjectActions 里绑 ——
+			// renderTaskList 跑在它之前，那时拿不到 project 和成员列表。
+			box.innerHTML = emptyState(
+				'还没有任务',
+				'把要跟的事拆成任务，汇报时能直接带进去。',
+				'<button type="button" class="mrf-btn" id="mrf-empty-new-task">添加任务</button>'
+			);
 			return;
 		}
 
@@ -2512,6 +2620,19 @@
 				renderTaskForm(slot, project.id, data.members || []);
 			});
 		}
+
+		// 空状态里的「添加任务」：复用同一个表单，行为跟右上角那个按钮一致
+		var emptyTaskBtn = document.getElementById('mrf-empty-new-task');
+		if (emptyTaskBtn) {
+			emptyTaskBtn.addEventListener('click', function () {
+				if (newTaskBtn) {
+					newTaskBtn.click();
+					return;
+				}
+				state.taskFormOpen = true;
+				renderTaskForm(document.getElementById('mrf-task-form'), project.id, data.members || []);
+			});
+		}
 	}
 
 	function renderTaskForm(container, projectId, members) {
@@ -2600,7 +2721,11 @@
 			html += '<div class="mrf-orglv">一级 · 本部<em>' + data.hq.length + ' 人</em></div>';
 			html += '<div class="mrf-orgrow">' + (data.hq.length
 				? data.hq.map(personCard).join('')
-				: '<span class="mrf-muted">还没有配置总经理、助理、渠道经理、运营经理</span>') + '</div>';
+				: emptyState(
+					'本部还没有人',
+					'总经理、总经理助理、渠道经理、运营经理属于本部，在设置里归位。',
+					CAN_CONFIGURE ? '<a class="mrf-btn" href="' + url('/settings') + '?tab=members">去设置</a>' : ''
+				)) + '</div>';
 
 			(data.depts || []).forEach(function (d) {
 				var count = (d.directors || []).length + (d.members || []).length;
@@ -3437,7 +3562,17 @@
 
 	var SET = null;
 	var ROSTER = {members: [], stats: {}};
-	var MEM = {tab: 'structure', q: '', filter: 'all', sel: {}, editing: '', msg: ''};
+	var MEM = {tab: 'structure', q: '', filter: 'all', sel: {}, editing: '', msg: '', sort: 'name', page: 1};
+
+	/** 回收站的排序与页码 */
+	var RECYCLE = {sort: 'newest', page: 1};
+
+	/** 人员归属表的排序口径 */
+	var MEM_SORT = {
+		name: {label: '姓名', cmp: function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN'); }},
+		role: {label: '岗位', cmp: function (a, b) { return String(a.roleName || '').localeCompare(String(b.roleName || ''), 'zh-CN'); }},
+		dept: {label: '部门', cmp: function (a, b) { return String(a.deptLabel || '').localeCompare(String(b.deptLabel || ''), 'zh-CN'); }}
+	};
 
 	var CAN_CONFIGURE = root.dataset.canConfigure === '1';
 
@@ -3606,6 +3741,8 @@
 		bindSettings();
 		bindMembers();
 		bindImport();
+		// 人员表初次渲染后画一次分页器（人数多才有分页器，人数少就留空）
+		refreshMem();
 	}
 
 	if (window.addEventListener) {
@@ -3693,7 +3830,13 @@
 			+ memChip('nodept', '未归部门')
 			+ memChip('norole', '未分岗位')
 			+ memChip('nopool', '不在成员池')
-			+ '</div></div>';
+			+ '</div>'
+			+ sortBarHtml([
+				{key: 'name', label: '姓名'},
+				{key: 'role', label: '岗位'},
+				{key: 'dept', label: '部门'}
+			], MEM.sort, 'memsort')
+			+ '</div>';
 
 		html += bulkBar();
 
@@ -3702,6 +3845,8 @@
 			+ '<th>姓名</th><th>部门</th><th>岗位</th><th>数据范围</th>'
 			+ '<th class="mrf-rowact"><span class="mrf-sronly">操作</span></th>'
 			+ '</tr></thead><tbody id="mem-body">' + memberRows() + '</tbody></table></div>';
+		// 分页器放在独立容器里，由 refreshMem 统一重画
+		html += '<div id="mem-pager"></div>';
 
 		html += '<p class="mrf-hint" id="mem-msg">' + (MEM.msg ? esc(MEM.msg) : '') + '</p>';
 		html += '</div></section>';
@@ -3736,13 +3881,31 @@
 		return true;
 	}
 
+	/** 筛选后的总人数（不分页） */
+	function memFilteredCount() {
+		return ((ROSTER && ROSTER.members) || []).filter(memMatch).length;
+	}
+
+	/** 总页数 */
+	function memPageCount() {
+		return Math.max(1, Math.ceil(memFilteredCount() / PAGE_SIZE));
+	}
+
 	function memberRows() {
 		var rows = (ROSTER && ROSTER.members) || [];
 		var list = rows.filter(memMatch);
 		if (!list.length) {
 			return '<tr><td colspan="6" class="mrf-mtable-empty">没有符合条件的人</td></tr>';
 		}
-		return list.map(memberRow).join('');
+		var sort = MEM_SORT[MEM.sort] || MEM_SORT.name;
+		list = list.slice().sort(sort.cmp);
+		// 页码越界时（比如筛选后人数变少）拉回来
+		var pages = memPageCount();
+		if (MEM.page > pages) {
+			MEM.page = pages;
+		}
+		var from = (MEM.page - 1) * PAGE_SIZE;
+		return list.slice(from, from + PAGE_SIZE).map(memberRow).join('');
 	}
 
 	function memberRow(m) {
@@ -3843,6 +4006,14 @@
 			return;
 		}
 		body.innerHTML = memberRows();
+		// 分页器跟 tbody 一起重建：人数变了、排序变了都要重画
+		var pager = document.getElementById('mem-pager');
+		if (pager) {
+			pager.innerHTML = pagerHtml(MEM.page, memPageCount(), memFilteredCount(), '人', 'mempage');
+		}
+		view.querySelectorAll('[data-memsort]').forEach(function (b) {
+			b.classList.toggle('is-on', b.dataset.memsort === MEM.sort);
+		});
 		var stats = document.getElementById('mem-stats');
 		if (stats) {
 			stats.innerHTML = memStatsHtml();
@@ -3921,6 +4092,7 @@
 		if (q) {
 			q.addEventListener('input', function () {
 				MEM.q = q.value.trim();
+				MEM.page = 1;
 				refreshMem();
 			});
 		}
@@ -3928,12 +4100,40 @@
 		view.querySelectorAll('.mrf-memchip').forEach(function (btn) {
 			btn.addEventListener('click', function () {
 				MEM.filter = btn.dataset.f || 'all';
+				// 筛选变了要回到第一页，否则会停在一个空页上
+				MEM.page = 1;
 				view.querySelectorAll('.mrf-memchip').forEach(function (b) {
 					b.classList.toggle('is-active', b === btn);
 				});
 				refreshMem();
 			});
 		});
+
+		// 排序与分页用事件委托：分页器每次 refreshMem 都会重建，
+		// 直接给按钮绑事件的话，第二页就点不动了。
+		var memBar = document.querySelector('.mrf-membar');
+		if (memBar) {
+			memBar.addEventListener('click', function (e) {
+				var btn = e.target.closest('[data-memsort]');
+				if (!btn) {
+					return;
+				}
+				MEM.sort = btn.dataset.memsort || 'name';
+				MEM.page = 1;
+				refreshMem();
+			});
+		}
+		var memPager = document.getElementById('mem-pager');
+		if (memPager) {
+			memPager.addEventListener('click', function (e) {
+				var btn = e.target.closest('[data-mempage]');
+				if (!btn) {
+					return;
+				}
+				MEM.page = parseInt(btn.dataset.mempage, 10) || 1;
+				refreshMem();
+			});
+		}
 
 		var all = document.getElementById('mem-all');
 		if (all) {

@@ -92,6 +92,9 @@
 		return 7 - dow + i;
 	}
 
+	// 空数据模式：?empty=1，用来验证空状态 CTA
+	var EMPTY_MODE = new URLSearchParams(location.search).get('empty') === '1';
+
 	var PROJECTS = [
 		{id: 1, name: '数控加工中心直租（示例）', description: '', ownerId: 'liujun', ownerName: '刘军', status: 'active',
 			clientName: '华中精密制造', bizType: 'direct', assetDesc: '五轴数控加工中心 3 台', amount: 5000, termMonths: 36,
@@ -153,6 +156,31 @@
 		roleId: 'sysadmin', roleName: '系统管理员', roleLabel: '华中业务部 · 系统管理员', scope: 'root',
 		scopeLabel: '全辖', inPool: true, groups: ['admin'], isAdmin: true
 	}]);
+
+	// 演示数据：凑够 30 人，用来验证人员归属表的分页（每页 20 条）
+	var DEMO_DEPTS = [
+		{dept3: 'hb1', dept2: 'hb', deptLabel: '湖北业务部 · 湖北一部'},
+		{dept3: 'hb2', dept2: 'hb', deptLabel: '湖北业务部 · 湖北二部'},
+		{dept3: 'jx1', dept2: 'jx', deptLabel: '江西业务部 · 江西一部'},
+		{dept3: '', dept2: '', deptLabel: '未分配'}
+	];
+	var DEMO_ROLES = [
+		{roleId: 'am', roleName: '客户经理', scope: 'self', scopeLabel: '本人'},
+		{roleId: 'supervisor', roleName: '业务主管', scope: 'dept3', scopeLabel: '本部门'},
+		{roleId: 'director', roleName: '区域总监', scope: 'dept2', scopeLabel: '本省'},
+		{roleId: 'none', roleName: '未分岗位', scope: 'none', scopeLabel: '无'}
+	];
+	for (var di = 1; di <= 25; di++) {
+		var d = DEMO_DEPTS[di % DEMO_DEPTS.length];
+		var r = DEMO_ROLES[di % DEMO_ROLES.length];
+		ROSTER.push({
+			uid: 'demo' + di, name: '演示人员 ' + (100 + di),
+			dept3: d.dept3, dept2: d.dept2, deptLabel: d.deptLabel,
+			roleId: r.roleId, roleName: r.roleName, roleLabel: d.deptLabel + ' · ' + r.roleName,
+			scope: r.scope, scopeLabel: r.scopeLabel,
+			inPool: di % 7 !== 0, groups: [r.roleName], isAdmin: false
+		});
+	}
 
 	// 周投放目标（万元）：按三级部门 id
 	var TARGETS = {hb3: 800, hb1: 400};
@@ -329,7 +357,7 @@
 				{id: 2, projectId: 2, title: '整理抵押物清单', status: 'todo', priority: 0, dueDate: '2026-12-03', projectName: '医疗器械供应链回租'}
 			],
 			doneThisWeek: [{id: 3, projectId: 1, title: '客户回访', status: 'done', dueDate: '', projectName: '数控加工中心直租'}],
-			projects: PROJECTS,
+			projects: EMPTY_MODE ? [] : PROJECTS,
 			isManager: !!me.can.team,
 			myDept: {dept3: me.dept3, dept2: me.dept2, label: me.deptLabel},
 			me: me,
@@ -354,7 +382,7 @@
 	function orgApi() {
 		return {
 			root: '华中业务部',
-			hq: [{uid: 'chenfei', name: '陈飞', roleName: '总经理', roleLabel: '华中业务部 · 总经理', deptName: '华中业务部'}],
+			hq: EMPTY_MODE ? [] : [{uid: 'chenfei', name: '陈飞', roleName: '总经理', roleLabel: '华中业务部 · 总经理', deptName: '华中业务部'}],
 			depts: ORG_TREE.map(function (l2) {
 				return {
 					id: l2.id, name: l2.name,
@@ -389,7 +417,7 @@
 		p = p || PROJECTS[0];
 		return {
 			project: p,
-			tasks: [
+			tasks: EMPTY_MODE ? [] : [
 				{id: 1, projectId: p.id, title: '补充近三年审计报告', description: '', assigneeId: 'liujun', assigneeName: '刘军', status: 'doing', priority: 1, dueDate: '2026-12-05'},
 				{id: 2, projectId: p.id, title: '客户回访', description: '', assigneeId: 'liukang', assigneeName: '刘康', status: 'done', priority: 0, dueDate: ''}
 			],
@@ -468,8 +496,12 @@
 				return {ok: true, done: 2, failed: 0, results: [{index: 1, ok: true}, {index: 2, ok: true}]};
 			}
 			if (path.indexOf('/api/projects/deleted') === 0) {
+				// 几条不同删除时间的，验证排序
 				return {projects: [
-					{id: 9, name: '已删除的测试项目', clientName: '某某公司', amount: 1200, deletedAt: 1796020000, deletedByName: '陈飞'}
+					{id: 9, name: '已删除的测试项目', clientName: '某某公司', amount: 1200, deletedAt: 1796020000, deletedByName: '陈飞'},
+					{id: 11, name: '甲字项目', clientName: '甲公司', amount: 800, deletedAt: 1796010000, deletedByName: '刘军'},
+					{id: 12, name: '乙字项目', clientName: '乙公司', amount: 600, deletedAt: 1796030000, deletedByName: '刘康'},
+					{id: 13, name: '丙字项目', clientName: '丙公司', amount: 400, deletedAt: 1796000000, deletedByName: '赵鑫'}
 				]};
 			}
 			if (path.indexOf('/api/settings') === 0) {
