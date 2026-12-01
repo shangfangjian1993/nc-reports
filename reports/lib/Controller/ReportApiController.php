@@ -520,8 +520,10 @@ class ReportApiController extends BaseApiController {
 		}
 		$weekKey = $weekKey !== '' && Week::isValid($weekKey) ? $weekKey : Week::current();
 		$byUser = [];
+		$entities = [];
 		foreach ($this->reportMapper->findByWeek($weekKey) as $r) {
 			$byUser[$r->getUserId()] = $r->toApi();
+			$entities[$r->getUserId()] = $r;
 		}
 		$members = array_values(array_filter($this->staffMembers(), fn (array $m): bool => $this->canSeeMember($me, $m)));
 		$rows = [];
@@ -542,7 +544,7 @@ class ReportApiController extends BaseApiController {
 				'roleLevel' => $m['roleLevel'],
 				'submitted' => $has,
 				'report' => $byUser[$m['uid']] ?? null,
-				'lock' => ReportLock::describe($byUser[$m['uid']] ?? null, $me),
+				'lock' => ReportLock::describe($entities[$m['uid']] ?? null, $me),
 			];
 		}
 		return new JSONResponse([

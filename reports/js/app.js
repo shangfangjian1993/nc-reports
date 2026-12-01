@@ -2409,6 +2409,10 @@
 				var box = document.getElementById('mrf-mentions');
 				if (box) {
 					box.innerHTML = mentionsHtml(data.mentions);
+					var cnt = document.getElementById('mrf-mentions-count');
+					if (cnt) {
+						cnt.textContent = String(data.mentions.length);
+					}
 				}
 			}).catch(function () {
 				/* 拉不到就当没有 */
@@ -2458,7 +2462,7 @@
 			html += '</section>';
 
 			html += '<section class="mrf-panel">';
-			html += '<div class="mrf-panel-head"><h2>被写进周报<span class="mrf-count">'
+			html += '<div class="mrf-panel-head"><h2>被写进周报<span class="mrf-count" id="mrf-mentions-count">'
 				+ (data.mentions || []).length + '</span></h2></div>';
 			html += '<div class="mrf-panel-body" id="mrf-mentions">'
 				+ mentionsHtml(data.mentions || []) + '</div>';
