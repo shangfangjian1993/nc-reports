@@ -146,6 +146,8 @@
 	gap: 2px;
 	min-width: 0;
 	height: 100%;
+	/* 原生 #app-navigation 是 padding:0，导航项自己留 16px 左边距，
+	   这里用 8px 容器内边距 + 项内 8px，效果等价且更好控制 */
 	padding: 8px;
 	overflow-y: auto;
 	overflow-x: hidden;
@@ -157,32 +159,14 @@
 	background: var(--mrf-nav-bg);
 }
 
-.mrf-nav-head {
-	padding: 6px 8px 12px;
-	margin-bottom: 4px;
-}
 
-.mrf-nav-title {
-	display: block;
-	font-size: var(--mrf-fs-3);
-	font-weight: 500;
-	line-height: 1.35;
-}
 
-.mrf-nav-sub {
-	display: block;
-	margin-top: 2px;
-	font-size: var(--mrf-fs-1);
-	color: var(--mrf-muted);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
 
 .mrf-nav-nav {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	/* 原生相邻两项 y 差 38px（项高 34 + 间距 4） */
+	gap: 4px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -191,9 +175,10 @@
 .mrf-nav-link {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 0;
 	min-height: var(--mrf-nav-h);
-	padding: 0 8px;
+	/* 原生 padding: 0 9px 0 0 —— 左边不留白，靠图标容器吃掉 */
+	padding: 0 9px 0 0;
 	border-radius: var(--mrf-r-1);
 	/* 原生导航项是 rgb(34,34,34) 深色，不是灰色 —— 灰的会让整排发淡 */
 	color: var(--color-main-text, #222);
@@ -205,11 +190,16 @@
 	transition: background var(--mrf-dur-1) var(--mrf-ease), color var(--mrf-dur-1) var(--mrf-ease);
 }
 
+/* 原生导航图标容器是 34x34（跟项同高），实际图形居中约 18-20px。
+   容器跟项等高后，图标才能和文字基线对齐，视觉上和原生一致。 */
 .mrf-nav-icon {
-	flex: 0 0 16px;
-	width: 16px;
-	height: 16px;
-	opacity: .8;
+	flex: 0 0 34px;
+	width: 34px;
+	height: 34px;
+	padding: 7px;   /* 34 - 7*2 = 20px 图形，跟原生图标视觉尺寸一致 */
+	box-sizing: border-box;
+	/* 原生图标跟文字同色，不做明显减淡 —— 灰图标会让整排导航发虚 */
+	opacity: .92;
 }
 
 .mrf-nav-link:hover {
@@ -5405,18 +5395,7 @@
 		border-bottom: 1px solid var(--mrf-line);
 	}
 
-	.mrf-nav-head {
-		flex: 0 0 auto;
-		padding: 0 12px 0 0;
-		margin: 0;
-		border-bottom: 0;
-		border-right: 1px solid var(--mrf-line);
-		white-space: nowrap;
-	}
 
-	.mrf-nav-sub {
-		display: none;
-	}
 
 	.mrf-nav-nav {
 		flex-direction: row;
@@ -5424,8 +5403,9 @@
 	}
 
 	.mrf-nav-link {
-		min-height: 32px;
-		padding: 0 12px;
+		/* 图标容器 34x34，项高必须跟上，否则图标会撑破 */
+		min-height: 34px;
+		padding: 0 12px 0 0;
 	}
 
 	.mrf-nav-foot {
@@ -5451,13 +5431,7 @@
 		padding: 6px 10px;
 	}
 
-	.mrf-nav-head {
-		padding-right: 8px;
-	}
 
-	.mrf-nav-title {
-		font-size: var(--mrf-fs-2);
-	}
 
 	.mrf-nav-link {
 		padding: 0 10px;
