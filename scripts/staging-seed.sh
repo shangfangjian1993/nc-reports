@@ -295,11 +295,24 @@ REPORTS = {
     "chn":       [(LAST, "正常", 0, 0, 0, 1, [["株洲某轨交公司", "渠道方", "合作框架", P["株洲轨交设备渠道合作"]]], [], 0, 0, [], "渠道框架", "尽调对接")],
     "gm":        [(LAST, "正常", 0, 0, 0, 0, [], [], 0, 0, [], "全辖周会", "季度目标拆解")],
 }
+# 需要写周报的人（客户经理、业务主管，含兼岗与无岗位记录的成员池成员），与 Role::mustReport 一致
+MUST_REPORT = {u for u, rs in ROLES.items() if any(r in ("am", "supervisor") for r, _ in rs)} | {"am_nodept"}
 print(f"==> 周报（上周 {LAST} / 本周 {THIS}；只补缺）")
 for uid, items in REPORTS.items():
     for wkey, mood, inv, lc, ac, vc, visit, lease, nlc, nla, nlease, done, plan in items:
         if sql(f"SELECT id FROM oc_msflreport_reports WHERE user_id='{esc(uid)}' AND week_key='{wkey}'"):
             print(f"   {uid:10s} {wkey} 已存在")
+            continue
+        if uid not in MUST_REPORT:
+            # 1.32.1 起只有客户经理、业务主管能写周报：总监 / 渠道 / 总经理的周报当作「历史数据」直接入库，
+            # 用来验证不需要汇报的人以前交过的周报照常显示、但不计入应交 / 已交
+            sql("INSERT INTO oc_msflreport_reports (user_id, week_key, done_text, plan_text, risk_text, need_text, mood, "
+                "invest_amount, lease_count, approve_count, visit_count, visit_text, lease_text, next_lease_count, "
+                "next_lease_amount, next_lease_text, created_at, updated_at, submitted_at, lock_state) VALUES ("
+                f"'{esc(uid)}','{wkey}','{esc(done)}','{esc(plan)}','','','{esc(mood)}',{int(inv)},{int(lc)},{int(ac)},{int(vc)},"
+                f"'{esc(rows(visit))}','{esc(rows(lease))}',{int(nlc)},{int(nla)},'{esc(rows(nlease))}',"
+                "UNIX_TIMESTAMP(),UNIX_TIMESTAMP(),UNIX_TIMESTAMP(),0)")
+            print(f"   {uid:10s} {wkey} 历史周报直接入库（该岗位不需要写周报）")
             continue
         cli(uid).must("POST", "/api/report", dict(
             weekKey=wkey, doneText=done, planText=plan, riskText="", needText="", mood=mood,

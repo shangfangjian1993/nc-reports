@@ -8,17 +8,16 @@ use DateTime;
 use DateTimeZone;
 use OCA\MsflReport\AppInfo\Application;
 use OCA\MsflReport\Db\ReportMapper;
-use OCA\MsflReport\Service\Role;
-use OCA\MsflReport\Service\Settings;
+use OCA\MsflReport\Service\ReportDuty;
 use OCA\MsflReport\Service\Week;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
 use OCP\IConfig;
-use OCP\IGroupManager;
 use OCP\Notification\IManager as INotificationManager;
 
 /**
- * 每周五 15:30 之后，给当周还没提交汇报的 staff 成员发一条通知
+ * 每周五 15:30 之后，给当周还没提交汇报、且需要写周报的人发一条通知
+ * （1.32.1 起只有客户经理、业务主管需要写，口径见 Role::mustReport / ReportDuty::dueUsers）。
  * 每 30 分钟检查一次，同一周只发一次
  */
 class WeeklyReminder extends TimedJob {
@@ -28,7 +27,7 @@ class WeeklyReminder extends TimedJob {
 	public function __construct(
 		ITimeFactory $time,
 		private ReportMapper $reportMapper,
-		private IGroupManager $groupManager,
+		private ReportDuty $duty,
 		private INotificationManager $notificationManager,
 		private IConfig $config,
 	) {
@@ -54,29 +53,28 @@ class WeeklyReminder extends TimedJob {
 			return;
 		}
 
-		$members = [];
-		foreach (Settings::staffGroups() as $groupName) {
-			$group = $this->groupManager->get($groupName);
-			if ($group === null) {
-				continue;
-			}
-			foreach ($group->getUsers() as $user) {
-				$uid = $user->getUID();
-				// 信审组不参与汇报；系统管理员不需要填周报
-				if (Role::isExcluded($this->groupManager->getUserGroupIds($user)) || $this->groupManager->isAdmin($uid)) {
-					continue;
-				}
-				$members[$uid] = $user;
-			}
-		}
-		if ($members === []) {
+		$sent = $this->remind($week);
+		if ($sent < 0) {
 			return;
 		}
 
-		$submitted = $this->reportMapper->userIdsByWeek($week);
+		$this->config->setAppValue(Application::APP_ID, 'last_reminder_week', $week);
+		$this->config->setAppValue(Application::APP_ID, 'last_reminder_count', (string)$sent);
+	}
+
+	/**
+	 * 给 $week 还没交周报、且需要写周报的人各发一条通知。返回发出的条数；
+	 * 没有任何需要汇报的人时返回 -1（不记「本周已提醒」，下次再看）。
+	 */
+	public function remind(string $week): int {
+		$members = $this->duty->dueUsers();
+		if ($members === []) {
+			return -1;
+		}
+		$submitted = array_fill_keys($this->reportMapper->userIdsByWeek($week), true);
 		$sent = 0;
 		foreach ($members as $uid => $user) {
-			if (in_array($uid, $submitted, true)) {
+			if (isset($submitted[$uid])) {
 				continue;
 			}
 			$notification = $this->notificationManager->createNotification();
@@ -84,12 +82,10 @@ class WeeklyReminder extends TimedJob {
 				->setDateTime(new DateTime('now', new DateTimeZone(self::TZ)))
 				->setObject('report', $week)
 				->setSubject('weekly_reminder', ['week' => Week::label($week)])
-				->setUser($uid);
+				->setUser((string)$uid);
 			$this->notificationManager->notify($notification);
 			$sent++;
 		}
-
-		$this->config->setAppValue(Application::APP_ID, 'last_reminder_week', $week);
-		$this->config->setAppValue(Application::APP_ID, 'last_reminder_count', (string)$sent);
+		return $sent;
 	}
 }

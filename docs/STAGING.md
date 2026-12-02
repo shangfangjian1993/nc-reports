@@ -96,6 +96,8 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
 新建时逐阶段推进，留下阶段时间线）、13 个任务（含「指派给 am、但 am 改不了该项目」的样本）、上周与本周 16 份周报
 （明细行第 4 列带项目 id，项目详情能看到「被写进周报」）、一份封存 / 一份退回。周次按运行当天（Asia/Shanghai）计算；
 周报只补缺不覆盖（过了周五 17:00 本人改不了）。
+1.32.1 起只有客户经理、业务主管能写周报：总监 / 渠道 / 总经理（`dir_hb` `dir_hn` `chn` `gm`）的种子周报改为 SQL 直接入库，
+当作「历史数据」，用来验证它们照常显示、但不计入应交 / 已交（团队周报页列在「无需汇报但本周有周报」）。
 
 ## 权限巡检 `permcheck.sh`
 
@@ -111,6 +113,8 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
   `/api/settings` 保存与 reset 前后快照并写回 `org_config`）。
 - `KNOWN` 里的已知问题按「应该怎样」写期望，main 上显示为「已知不符」，不影响退出码；新发现的不符退出码 1。
 - 「期望 403、实际 400 dept-required」（总监 / 主管编辑辖外项目先撞上部门校验）记为符合，单独列出。
+- 1.32.1 应交口径：写周报四个用例按 `mustReport`（只有客户经理 / 业务主管，含兼岗与无记录成员）期望，其余岗位 403 `no-report-duty`；
+  另核对 `me.mustReport`、dashboard `team.total/pending` 只算应交、`/api/team` 的 `rows`（应交 + 本周交过的）与 `due` / `total` / `submitted`。
 - 明细 JSON：`~/ncr-staging/permcheck-last.json`。
 
 ## 截图 `staging-shots-v131.sh`
@@ -140,6 +144,10 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
 ## 导入命令与 verify（1.32）
 
 ```bash
+# 1.32.1 升级时自动导入（岗位表为空才导入）的验证：清空 → 回设版本 → upgrade，`Repair info:` 行就是导入明细
+docker exec ncr-staging-db-1 … "DELETE FROM oc_msfl_roles"            # 用 staging_lib.sql，密码只走环境变量
+docker exec ncr-staging-app-1 php occ config:app:set reports installed_version --value=1.32.0
+docker exec ncr-staging-app-1 php occ upgrade -v                       # 表被自动填上；之后跑 staging-seed.sh 恢复种子岗位
 docker exec ncr-staging-app-1 php occ reports:roles:import --dry-run   # uid → 岗位(范围) 对照，不写表
 docker exec ncr-staging-app-1 php occ reports:roles:import             # 写表；种子下只会新增 imp_sup 一条，其余「已有」
 # verify.sh 默认连生产（只读）；对本机 staging 核对用：

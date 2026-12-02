@@ -4,12 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\MsflReport\Command;
 
-use OCA\MsflReport\Service\LegacyRoleGroups;
-use OCA\MsflReport\Service\Membership;
-use OCA\MsflReport\Service\Role;
-use OCA\MsflReport\Service\RoleStore;
-use OCP\IGroupManager;
-use OCP\IUserManager;
+use OCA\MsflReport\Service\RoleImporter;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -26,14 +21,12 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Nextcloud 管理员（系统管理员，不进表）与信审排除组成员不导。
  * 旧岗位组本身不删：回滚到 1.31.7 还要用，用户确认后再在 Nextcloud 里删。
  * 每条写入的记录都记审计（entity=role，操作人 occ）。
+ * 导入逻辑在 Service\RoleImporter，升级时岗位表为空会自动跑一次（Migration\AutoImportRoles）。
  */
 class ImportRoles extends Command {
 
 	public function __construct(
-		private IGroupManager $groupManager,
-		private IUserManager $userManager,
-		private RoleStore $roleStore,
-		private Membership $membership,
+		private RoleImporter $importer,
 	) {
 		parent::__construct();
 	}
@@ -47,74 +40,13 @@ class ImportRoles extends Command {
 	protected function execute(InputInterface $input, OutputInterface $output): int {
 		$dry = (bool)$input->getOption('dry-run');
 
-		// 旧岗位组里的人
-		$users = [];
-		$legacyGroups = [];
-		foreach ($this->groupManager->search('') as $group) {
-			$gid = $group->getGID();
-			if (!LegacyRoleGroups::isRoleGroup($gid)) {
-				continue;
-			}
-			$legacyGroups[] = $gid;
-			foreach ($group->getUsers() as $user) {
-				$users[$user->getUID()] = $user;
-			}
-		}
-		ksort($users, SORT_STRING);
-
-		$output->writeln(($dry ? '[dry-run] ' : '') . '旧岗位组 ' . count($legacyGroups) . ' 个，涉及 ' . count($users) . ' 人');
-
-		$added = 0;
-		$existed = 0;
-		$skipped = 0;
-		$failed = 0;
-		foreach ($users as $uid => $user) {
-			$uid = (string)$uid;
-			$groups = $this->groupManager->getUserGroupIds($user);
-			$who = $uid . '（' . $user->getDisplayName() . '）';
-			if ($this->groupManager->isAdmin($uid)) {
-				$output->writeln('  ' . $who . ' → 跳过：Nextcloud 管理员固定为系统管理员，不进岗位表');
-				$skipped++;
-				continue;
-			}
-			if (Role::isExcluded($groups)) {
-				$output->writeln('  ' . $who . ' → 跳过：在信审排除组');
-				$skipped++;
-				continue;
-			}
-			$plan = LegacyRoleGroups::rowsFor($groups);
-			$have = [];
-			foreach ($this->roleStore->forUser($uid) as $row) {
-				$have[$row['roleId'] . '|' . $row['dept']] = true;
-			}
-			$parts = [];
-			foreach ($plan['rows'] as $row) {
-				$label = Role::roleName($row['roleId']) . '(' . ($row['dept'] !== '' ? $row['dept'] . ' ' : '') . explode(' · ', Role::entryLabel($row['roleId'], $row['dept']), 2)[1] . ')';
-				if (isset($have[$row['roleId'] . '|' . $row['dept']])) {
-					$parts[] = $label . ' 已有';
-					$existed++;
-					continue;
-				}
-				if ($dry) {
-					$parts[] = $label . ' 将新增';
-					$added++;
-					continue;
-				}
-				$res = $this->membership->addRole($uid, $row['roleId'], $row['dept'], 'occ');
-				if ($res['ok']) {
-					$parts[] = $label . ' 新增';
-					$added++;
-				} else {
-					$parts[] = $label . ' 失败：' . $res['error'];
-					$failed++;
-				}
-			}
-			foreach ($plan['skipped'] as $s) {
-				$parts[] = '「' . $s['group'] . '」跳过：' . $s['reason'];
-				$skipped++;
-			}
-			$output->writeln('  ' . $who . ' → ' . ($parts === [] ? '（无可导入的岗位）' : implode('；', $parts)));
-		}
+		$r = $this->importer->run($dry, static function (string $line) use ($output): void {
+			$output->writeln($line);
+		}, 'occ');
+		$added = $r['added'];
+		$existed = $r['existed'];
+		$skipped = $r['skipped'];
+		$failed = $r['failed'];
 
 		$output->writeln(($dry ? '[dry-run] 将新增 ' : '新增 ') . $added . ' 条，已有 ' . $existed . ' 条，跳过 ' . $skipped
 			. ' 项' . ($failed ? '，失败 ' . $failed . ' 条' : ''));

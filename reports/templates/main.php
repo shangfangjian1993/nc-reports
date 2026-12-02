@@ -20,6 +20,10 @@ $tabs = [
 	'projects' => '项目',
 	'team' => '组织',
 ];
+// 1.32.1：只有客户经理、业务主管写周报；其他岗位这一页只看团队提交
+if (empty($role['mustReport']) && !empty($_['canTeam'])) {
+	$tabs['reports'] = '团队周报';
+}
 if (!empty($_['canConfigure'])) {
 	$tabs['settings'] = '设置';
 }

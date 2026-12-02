@@ -52,15 +52,15 @@ FUTURE_WEEK = week_key(today() + datetime.timedelta(days=14))
 # 1. 期望模型：Role::CATALOG + Policy 的镜像
 # ======================================================================
 CATALOG = {  # reports/lib/Service/Role.php CATALOG（can 字段）
-    "sysadmin":   dict(scope="root",  team=True,  create=False, edit="none",  delete=False, configure=True,  manage=True),
-    "gm":         dict(scope="root",  team=True,  create=True,  edit="all",   delete=True,  configure=True,  manage=True),
-    "gm_assist":  dict(scope="root",  team=True,  create=True,  edit="all",   delete=True,  configure=True,  manage=True),
-    "ops":        dict(scope="root",  team=True,  create=True,  edit="all",   delete=False, configure=False, manage=False),
-    "channel":    dict(scope="root",  team=True,  create=True,  edit="own",   delete=False, configure=False, manage=False),
-    "director":   dict(scope="dept2", team=True,  create=True,  edit="dept2", delete=True,  configure=False, manage=False),
-    "supervisor": dict(scope="dept3", team=True,  create=True,  edit="dept3", delete=True,  configure=False, manage=False),
-    "am":         dict(scope="self",  team=False, create=True,  edit="own",   delete=True,  configure=False, manage=False),
-    "none":       dict(scope="none",  team=False, create=False, edit="none",  delete=False, configure=False, manage=False),
+    "sysadmin":   dict(scope="root",  team=True,  create=False, edit="none",  delete=False, configure=True,  manage=True, reports=False),
+    "gm":         dict(scope="root",  team=True,  create=True,  edit="all",   delete=True,  configure=True,  manage=True, reports=False),
+    "gm_assist":  dict(scope="root",  team=True,  create=True,  edit="all",   delete=True,  configure=True,  manage=True, reports=False),
+    "ops":        dict(scope="root",  team=True,  create=True,  edit="all",   delete=False, configure=False, manage=False, reports=False),
+    "channel":    dict(scope="root",  team=True,  create=True,  edit="own",   delete=False, configure=False, manage=False, reports=False),
+    "director":   dict(scope="dept2", team=True,  create=True,  edit="dept2", delete=True,  configure=False, manage=False, reports=False),
+    "supervisor": dict(scope="dept3", team=True,  create=True,  edit="dept3", delete=True,  configure=False, manage=False, reports=True),
+    "am":         dict(scope="self",  team=False, create=True,  edit="own",   delete=True,  configure=False, manage=False, reports=True),
+    "none":       dict(scope="none",  team=False, create=False, edit="none",  delete=False, configure=False, manage=False, reports=False),
 }
 L2 = {"hb1": "hb", "hb2": "hb", "hb3": "hb", "he1": "he", "he2": "he", "hu1": "hu", "hu2": "hu", "jx1": "jx", "jx2": "jx"}
 
@@ -96,6 +96,8 @@ for col, uid, rows, staff in ACCOUNTS:
     for flag in ("team", "create", "delete", "configure", "manage"):
         me[flag] = any(r[flag] for r in roles)
     me["edit"] = max((r["edit"] for r in roles), key=lambda e: EDIT_RANK[e])
+    # 1.32.1 Role::mustReport：任一岗位是客户经理 / 业务主管就要写周报；系统管理员不写
+    me["must"] = me["id"] != "sysadmin" and any(r["reports"] for r in roles)
     ME[col] = me
 
 # 业务人员名单（成员池 staff 里、非信审、非管理员）：uid → 所在部门 [(dept3, dept2)]（各岗位范围 + 部门组）
@@ -108,6 +110,8 @@ MEMBERS = {
     "am": [("hb1", "hb")], "am_hb2": [("hb2", "hb")], "am_hn1": [("he1", "he")], "am_hun1": [("hu1", "hu")],
     "am_cross": [("he2", "he"), ("hb2", "hb")], "am_nodept": [], "pc_am": [("hb1", "hb")],
 }
+# 1.32.1：要写周报的人（客户经理、业务主管，含兼岗与无岗位记录的成员池成员），与 staging-seed.sh 的岗位表一致
+DUE = {"sup_hb1", "sup_hb3", "sup_jx1", "sup_dual", "dual_sa", "am", "am_hb2", "am_hn1", "am_hun1", "am_cross", "am_nodept", "pc_am"}
 
 # ---- Policy 镜像（1.32：任一岗位允许即允许）-------------------------
 def _in_scope1(r, dept):
@@ -339,6 +343,17 @@ try:
             exp_roles = sorted((r["id"], r["dept3"], r["dept2"]) for r in me["roles"])
             record("身份解析 me.roles（兼岗全集）", ("GET", "/api/dashboard"), me["col"],
                    "ok" if got_roles == exp_roles else "差", "ok", note="实际 %s 期望 %s" % (got_roles, exp_roles))
+            got_must = (bool(m.get("mustReport")), bool(js.get("mustReport")))
+            record("应交口径 me.mustReport（仅客户经理/业务主管）", ("GET", "/api/dashboard"), me["col"],
+                   "ok" if got_must == (me["must"], me["must"]) else "%s/%s" % got_must, "ok", note="期望 %s" % me["must"])
+            # 提交进度：应交 = 可见成员里要写周报的人；名单里不出现不需要汇报的人
+            t = js.get("team", {})
+            vis_due = {u for u, depts in MEMBERS.items() if u in DUE and can_see_member(me, u, depts)}
+            pend = {p.get("uid") for p in t.get("pending", [])}
+            bad_pend = sorted(pend & (set(MEMBERS) - DUE))
+            ok_total = (t.get("total", 0) >= len(vis_due)) and not bad_pend
+            record("提交进度 team.total/pending 只算应交", ("GET", "/api/dashboard"), me["col"],
+                   "ok" if ok_total else "total=%s 应≥%d 名单含%s" % (t.get("total"), len(vis_due), ",".join(bad_pend)), "ok")
         return code, js
     run("GET /api/dashboard", ("GET", "/api/dashboard"), lambda me: gate(me, True), dash)
     for col, (ok, diff) in vis_ok.items():
@@ -348,14 +363,26 @@ try:
     run("GET /api/reports", ("GET", "/api/reports"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/reports"))
 
     team_scope = {}
+    THIS_WEEK = week_key(today())
     def team(me, c, q=""):
         code, js = c.api("GET", "/api/team" + q)
         if code == 200:
-            got = {r["uid"] for r in js.get("rows", [])}
-            want = {u for u, depts in MEMBERS.items() if can_see_member(me, u, depts)}
+            wk = q.split("=", 1)[1] if "=" in q else THIS_WEEK
+            has = {r[0] for r in sql(f"SELECT user_id FROM oc_msflreport_reports WHERE week_key='{wk}'")}
+            rows = js.get("rows", [])
+            got = {r["uid"] for r in rows}
+            # 1.32.1：名单 = 可见成员里要写周报的人 + 不需要写但这周交过的人（due=false，不计入统计）
+            want = {u for u, depts in MEMBERS.items() if can_see_member(me, u, depts) and (u in DUE or u in has)}
             known = got & set(MEMBERS)
-            team_scope[me["col"]] = "ok" if known == want else \
+            msg = "ok" if known == want else \
                 "多:" + ",".join(sorted(known - want)) + " 少:" + ",".join(sorted(want - known))
+            bad_due = sorted(r["uid"] for r in rows if r["uid"] in MEMBERS and bool(r.get("due")) != (r["uid"] in DUE))
+            if bad_due:
+                msg = (msg + " " if msg != "ok" else "") + "due错:" + ",".join(bad_due)
+            due_rows = [r for r in rows if r.get("due")]
+            if js.get("total") != len(due_rows) or js.get("submitted") != sum(1 for r in due_rows if r.get("submitted")):
+                msg = (msg + " " if msg != "ok" else "") + "统计≠应交行"
+            team_scope[me["col"]] = msg
         return code, js
     run("GET /api/team", ("GET", "/api/team"), lambda me: gate(me, me["team"]), team)
     for col, v in team_scope.items():
@@ -392,19 +419,27 @@ try:
     # ==================================================================
     # 6. 周报
     # ==================================================================
-    not_sys = lambda me: me["id"] != "sysadmin"
+    # 1.32.1：只有客户经理、业务主管能写自己的周报，其余岗位（含系统管理员）403 no-report-duty
+    must = lambda me: me["must"]
     rep = {"weekKey": OLD_WEEK, "doneText": "permcheck", "mood": "正常"}
-    run(f"POST /api/report 新建历史周 {OLD_WEEK}", ("POST", "/api/report"), lambda me: gate(me, not_sys(me)),
+    run(f"POST /api/report 新建历史周 {OLD_WEEK}", ("POST", "/api/report"), lambda me: gate(me, must(me)),
         lambda me, c: c.api("POST", "/api/report", rep))
     run(f"POST /api/report 改已截止的 {OLD_WEEK}（仅 manage 可改）", ("POST", "/api/report"),
-        lambda me: gate(me, not_sys(me) and me["manage"]),
+        lambda me: gate(me, must(me) and me["manage"]),
         lambda me, c: c.api("POST", "/api/report", dict(rep, doneText="permcheck-2")))
     run(f"POST /api/report 未来周 {FUTURE_WEEK}", ("POST", "/api/report"),
-        lambda me: 400 if me["staff"] and not_sys(me) else 403,
+        lambda me: 400 if me["staff"] and must(me) else 403,
         lambda me, c: c.api("POST", "/api/report", dict(rep, weekKey=FUTURE_WEEK)))
     run("POST /api/report weekKey 非法", ("POST", "/api/report"),
-        lambda me: 400 if me["staff"] and not_sys(me) else 403,
+        lambda me: 400 if me["staff"] and must(me) else 403,
         lambda me, c: c.api("POST", "/api/report", dict(rep, weekKey="2026W1")))
+    def no_duty_code(me, c):
+        code, js = c.api("POST", "/api/report", dict(rep, weekKey=FUTURE_WEEK))
+        if code == 403 and me["staff"] and not must(me):
+            return (403 if isinstance(js, dict) and js.get("error") == "no-report-duty" else 499), js
+        return code, js
+    run("POST /api/report 不需要汇报的岗位 → error=no-report-duty", ("POST", "/api/report"),
+        lambda me: (403 if not must(me) else 400) if me["staff"] else 403, no_duty_code)
     # pc_am 的历史周报作为退回 / 封存的对象
     C_pc = Client("pc_am")
     C_pc.must("POST", "/api/report", dict(rep, weekKey=OLD_WEEK))

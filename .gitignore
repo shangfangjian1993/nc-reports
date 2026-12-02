@@ -19,3 +19,7 @@ tok.txt
 # 测试依赖与 phpunit 缓存（本机 docker 跑测试时生成，不进仓库）
 vendor/
 .phpunit.cache/
+
+# python 字节码（staging 脚本 import staging_lib 时可能生成）
+__pycache__/
+*.pyc

@@ -6049,3 +6049,22 @@
 .mrf-pendingfold .mrf-dist {
 	margin-top: 6px;
 }
+
+/* 1.32.1：不需要写周报的岗位，「每周汇报」页左栏 = 提示 + 团队提交 */
+.mrf-teamrep {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mrf-gap);
+	min-width: 0;
+}
+
+#mrf-history-view h3 {
+	margin: 12px 0 4px;
+	font-size: 14px;
+}
+
+#mrf-history-view p {
+	margin: 6px 0;
+	white-space: normal;
+	word-break: break-word;
+}

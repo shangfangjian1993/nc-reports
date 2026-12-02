@@ -40,46 +40,49 @@ class Role {
 	 * 角色目录。rank 用于兼岗时挑「主岗」（兼容字段 id/name/scope… 取主岗）；权限本身取并集。
 	 *
 	 * can 字段：team / create / edit / delete / configure
+	 *
+	 * reports：这个岗位要不要每周写周报（1.32.1 起只有客户经理、业务主管要写）。
+	 * 「谁该写周报」的唯一口径是 mustReport()，催报、团队应交/已交/未交、写周报接口都走它。
 	 */
 	private const CATALOG = [
 		'sysadmin' => [
-			'name' => '系统管理员', 'level' => 1, 'scope' => 'root', 'rank' => 200,
+			'name' => '系统管理员', 'level' => 1, 'scope' => 'root', 'rank' => 200, 'reports' => false,
 			'duty' => '维护组织、岗位与人员配置，不参与业务',
 'can' => ['team' => true, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => true, 'manage' => true],
 			'fixed' => true,
 		],
 		'gm' => [
-			'name' => '总经理', 'level' => 1, 'scope' => 'root', 'rank' => 100,
+			'name' => '总经理', 'level' => 1, 'scope' => 'root', 'rank' => 100, 'reports' => false,
 			'duty' => '全辖经营、审批与人事',
 'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => true, 'configure' => true, 'manage' => true],
 		],
 		'gm_assist' => [
-			'name' => '总经理助理', 'level' => 1, 'scope' => 'root', 'rank' => 90,
+			'name' => '总经理助理', 'level' => 1, 'scope' => 'root', 'rank' => 90, 'reports' => false,
 			'duty' => '协助总经理督办全辖事项',
 'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => true, 'configure' => true, 'manage' => true],
 		],
 		'ops' => [
-			'name' => '运营经理', 'level' => 1, 'scope' => 'root', 'rank' => 70,
+			'name' => '运营经理', 'level' => 1, 'scope' => 'root', 'rank' => 70, 'reports' => false,
 			'duty' => '中后台运营，维护在管项目与投放台账',
 'can' => ['team' => true, 'create' => true, 'edit' => 'all', 'delete' => false, 'configure' => false, 'manage' => false],
 		],
 		'channel' => [
-			'name' => '渠道经理', 'level' => 1, 'scope' => 'root', 'rank' => 65,
+			'name' => '渠道经理', 'level' => 1, 'scope' => 'root', 'rank' => 65, 'reports' => false,
 			'duty' => '渠道与同业合作，全辖项目可见',
 'can' => ['team' => true, 'create' => true, 'edit' => 'own', 'delete' => false, 'configure' => false, 'manage' => false],
 		],
 		'director' => [
-			'name' => '区域总监', 'level' => 2, 'scope' => 'dept2', 'rank' => 60,
+			'name' => '区域总监', 'level' => 2, 'scope' => 'dept2', 'rank' => 60, 'reports' => false,
 			'duty' => '本省经营指标与团队管理',
 'can' => ['team' => true, 'create' => true, 'edit' => 'dept2', 'delete' => true, 'configure' => false, 'manage' => false],
 		],
 		'supervisor' => [
-			'name' => '业务主管', 'level' => 3, 'scope' => 'dept3', 'rank' => 45,
+			'name' => '业务主管', 'level' => 3, 'scope' => 'dept3', 'rank' => 45, 'reports' => true,
 			'duty' => '本部门项目推进与周报把关',
 'can' => ['team' => true, 'create' => true, 'edit' => 'dept3', 'delete' => true, 'configure' => false, 'manage' => false],
 		],
 		'am' => [
-			'name' => '客户经理', 'level' => 3, 'scope' => 'self', 'rank' => 20,
+			'name' => '客户经理', 'level' => 3, 'scope' => 'self', 'rank' => 20, 'reports' => true,
 			'duty' => '自营客户拓展、项目推进与周报',
 'can' => ['team' => false, 'create' => true, 'edit' => 'own', 'delete' => true, 'configure' => false, 'manage' => false],
 		],
@@ -104,6 +107,7 @@ class Role {
 				'groups' => $groups[$id] ?? [],
 				'group' => (($groups[$id] ?? [])[0]) ?? '',
 				'fixed' => !empty($role['fixed']),
+				'reports' => !empty($role['reports']),
 			];
 		}
 		// 先按 rank 降序（同一 level 内保持权限从高到低），再稳定排序
@@ -263,6 +267,7 @@ class Role {
 		unset($out['rowId'], $out['dept'], $out['implicit']);
 		$out['can'] = $can;
 		$out['roles'] = array_values($entries);
+		$out['mustReport'] = self::mustReport($out);
 		if (count($entries) > 1) {
 			$out['label'] = implode('；', array_map(static fn (array $e): string => $e['label'], $entries));
 		}
@@ -356,6 +361,7 @@ class Role {
 			'scopeLabel' => $scopeLabel,
 			'label' => $deptLabel . ' · ' . $role['name'],
 'can' => $role['can'] + ['configure' => false, 'manage' => false],
+			'reports' => !empty($role['reports']),
 		];
 	}
 
@@ -373,7 +379,37 @@ class Role {
 			'label' => '未分配角色',
 'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => false, 'manage' => false],
 			'roles' => [],
+			'mustReport' => false,
 		];
+	}
+
+	/**
+	 * 这个岗位本身要不要写周报（目录里的 reports 字段）。
+	 */
+	public static function reportsFor(string $id): bool {
+		return !empty(self::CATALOG[$id]['reports']);
+	}
+
+	/**
+	 * 「谁该写周报」的唯一口径（1.32.1）：只有客户经理、业务主管要写周报。
+	 *
+	 *   - 兼岗：任一岗位是客户经理或业务主管就要写（总监 + 客户经理 → 要写；总监 + 渠道经理 → 不用）；
+	 *   - 没有岗位记录、按客户经理算的成员池用户（context 里的 implicit am）→ 要写；
+	 *   - 系统管理员、未分配角色的人 → 不用。
+	 *
+	 * $me 是 context() 的结果（或带 roles / id 的同形数组，如 staffMembers 的一行）。
+	 */
+	public static function mustReport(array $me): bool {
+		if (($me['id'] ?? '') === self::SYSADMIN || ($me['id'] ?? '') === self::NONE) {
+			return false;
+		}
+		$roles = is_array($me['roles'] ?? null) && $me['roles'] !== [] ? $me['roles'] : [['id' => (string)($me['id'] ?? '')]];
+		foreach ($roles as $r) {
+			if (self::reportsFor((string)($r['id'] ?? ''))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static function roleName(string $id): string {

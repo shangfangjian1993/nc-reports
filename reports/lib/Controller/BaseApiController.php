@@ -230,6 +230,7 @@ abstract class BaseApiController extends Controller {
 					'roleLabel' => $role['label'],
 					'scope' => $role['scope'],
 					'roles' => $role['roles'],
+					'mustReport' => Role::mustReport($role),
 					'depts' => $this->memberDepts($role, $groups),
 				];
 			}
