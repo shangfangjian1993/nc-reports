@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace OCA\MsflReport\Tests\Unit;
 
+use OCA\MsflReport\Db\AuditMapper;
 use OCA\MsflReport\Service\Membership;
+use OCA\MsflReport\Service\RoleStore;
 use OCP\IConfig;
 use OCP\IGroup;
 use OCP\IGroupManager;
@@ -13,9 +15,10 @@ use OCP\IUserManager;
 use PHPUnit\Framework\TestCase;
 
 /**
- * 人员归属（Membership::assign）的单元测试。
+ * 人员归属（Membership）的单元测试：部门归属（assignDept，写部门组）、
+ * 岗位增删（addRole / removeRole，写岗位表 + 审计，不碰任何组）、体检（health）。
  *
- * 这是「一改就是几十个人组归属」的核心写操作，校验分支又多，
+ * 这是「一改就是几十个人归属」的核心写操作，校验分支又多，
  * 光靠手工点很容易漏掉一条，所以这里把每条拒绝路径都锁住。
  *
  * 用 PHPUnit 的 createMock 造一个内存版的 Nextcloud：
@@ -33,6 +36,13 @@ final class MembershipTest extends BaseTestCase {
 	private ?IUserManager $userManager = null;
 	private ?IConfig $config = null;
 	private ?Membership $membership = null;
+	private ?RoleStore $store = null;
+
+	/** @var string[] Nextcloud 里不存在的组（get 返回 null） */
+	private array $absent = [];
+
+	/** @var array<int, array> 审计记录 */
+	private array $audits = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -40,15 +50,21 @@ final class MembershipTest extends BaseTestCase {
 		Membership::flush();
 		$this->groups = [];
 		$this->members = [];
+		$this->absent = [];
+		$this->audits = [];
 
-		$groups = $this->groups;
+		$groups = &$this->groups;
 		$members = &$this->members;
+		$absent = &$this->absent;
 
 		// 组管理器
 		$gm = $this->createMock(IGroupManager::class);
 		// get 时自动建组：真实 Nextcloud 里旧部门组本来就存在，
 		// mock 若返回 null，assign 就找不到旧组，「退掉旧组」的逻辑看着像没生效。
-		$gm->method('get')->willReturnCallback(function ($gid) use (&$groups, &$members) {
+		$gm->method('get')->willReturnCallback(function ($gid) use (&$groups, &$members, &$absent) {
+			if (in_array((string)$gid, $absent, true)) {
+				return null;
+			}
 			if (!isset($groups[$gid])) {
 				$groups[$gid] = $this->makeFakeGroup((string)$gid, $members);
 			}
@@ -68,6 +84,9 @@ final class MembershipTest extends BaseTestCase {
 				return $members[$user->getUID()]['groups'] ?? [];
 			}
 		);
+		$gm->method('search')->willReturnCallback(static function () use (&$groups): array {
+			return array_values($groups);
+		});
 		$gm->method('isAdmin')->willReturnCallback(
 			static function ($uid) use (&$members): bool {
 				return (bool)($members[(string)$uid]['admin'] ?? false);
@@ -100,7 +119,14 @@ final class MembershipTest extends BaseTestCase {
 		);
 		$this->config = $cfg;
 
-		$this->membership = new Membership($this->groupManager, $this->userManager, $this->config);
+		$audits = &$this->audits;
+		$am = $this->createStub(AuditMapper::class);
+		$am->method('log')->willReturnCallback(static function (...$args) use (&$audits): void {
+			$audits[] = $args;
+		});
+
+		$this->store = $this->memoryRoleStore();
+		$this->membership = new Membership($this->groupManager, $this->userManager, $this->config, $this->store, $am);
 	}
 
 	/**
@@ -143,7 +169,22 @@ final class MembershipTest extends BaseTestCase {
 				));
 			}
 		});
-		$g->method('getUsers')->willReturnCallback(static fn (): array => []);
+		$g->method('getUsers')->willReturnCallback(function () use (&$registry, $gid): array {
+			$out = [];
+			foreach ($registry as $uid => $info) {
+				if (in_array($gid, $info['groups'], true)) {
+					$out[] = $this->makeFakeUser((string)$uid);
+				}
+			}
+			return $out;
+		});
+		$g->method('count')->willReturnCallback(static function () use (&$registry, $gid): int {
+			$n = 0;
+			foreach ($registry as $info) {
+				$n += in_array($gid, $info['groups'], true) ? 1 : 0;
+			}
+			return $n;
+		});
 		return $g;
 	}
 
@@ -162,6 +203,10 @@ final class MembershipTest extends BaseTestCase {
 	 */
 	private function makeUser(string $uid, array $groups = [], bool $isAdmin = false): string {
 		$this->members[$uid] = ['groups' => array_values($groups), 'admin' => $isAdmin];
+		// 组在 Nextcloud 里本来就存在：建出组对象，体检的 search() 才能列出它
+		foreach ($groups as $g) {
+			$this->groupManager->get($g);
+		}
 		return $uid;
 	}
 
@@ -174,182 +219,221 @@ final class MembershipTest extends BaseTestCase {
 		return in_array($gid, $this->members[$uid]['groups'] ?? [], true);
 	}
 
+	// ---------------------------------------------------------------- 部门归属（部门组）
+
 	public function testUserNotFoundIsRejected(): void {
-		$out = $this->membership->assign('nobody', 'am', 'hb1');
+		$out = $this->membership->assignDept('nobody', 'hb1');
 		$this->assertFalse($out['ok']);
 		$this->assertStringContainsString('用户不存在', $out['error']);
 	}
 
-	public function testUnknownRoleIsRejected(): void {
-		$this->makeUser('liujun', ['staff']);
-		$out = $this->membership->assign('liujun', 'not_a_role', 'hb1');
-		$this->assertFalse($out['ok']);
-		$this->assertStringContainsString('没有这个岗位', $out['error']);
-	}
-
 	public function testUnknownDepartmentIsRejected(): void {
 		$this->makeUser('liujun', ['staff']);
-		$out = $this->membership->assign('liujun', 'am', 'zz9');
+		$out = $this->membership->assignDept('liujun', 'zz9');
 		$this->assertFalse($out['ok']);
 		$this->assertStringContainsString('部门不存在', $out['error']);
 	}
 
 	public function testAdminAccountCannotBeReassigned(): void {
-		// admin 固定是系统管理员，不参与人员归属调整
 		$this->makeUser('admin', ['admin'], true);
-		$out = $this->membership->assign('admin', 'am', 'hb1');
+		$out = $this->membership->assignDept('admin', 'hb1');
 		$this->assertFalse($out['ok']);
 		$this->assertStringContainsString('管理员', $out['error']);
 	}
 
-	public function testCannotChangeOwnRole(): void {
-		$this->makeUser('chenfei', ['staff', '总经理']);
-		$out = $this->membership->assign('chenfei', 'am', 'hb1', 'chenfei');
-		$this->assertFalse($out['ok']);
-		$this->assertStringContainsString('自己的岗位', $out['error']);
-	}
-
 	public function testExcludedGroupMemberIsRejected(): void {
-		// 信审组成员不参与本应用
 		$this->makeUser('chenyanfang', ['staff', '信审经理']);
-		$out = $this->membership->assign('chenyanfang', 'am', 'hb1');
+		$out = $this->membership->assignDept('chenyanfang', 'hb1');
 		$this->assertFalse($out['ok']);
 		$this->assertStringContainsString('信审组', $out['error']);
 	}
 
-	public function testSupervisorRequiresThirdLevelDepartment(): void {
-		// 业务主管必须落到三级部门，只给省不行
+	public function testAssignLeafAddsDeptGroupOnly(): void {
+		// 1.32：只进部门组，不再建 / 加任何「岗位-部门」组
 		$this->makeUser('zhouchenglin', ['staff']);
-		$out = $this->membership->assign('zhouchenglin', 'supervisor', 'hb');
-		$this->assertFalse($out['ok']);
-		$this->assertStringContainsString('三级部门', $out['error']);
-	}
-
-	public function testDirectorRequiresProvince(): void {
-		// 区域总监要指定到省
-		$this->makeUser('yanqiliang', ['staff']);
-		$out = $this->membership->assign('yanqiliang', 'director', '');
-		$this->assertFalse($out['ok']);
-		$this->assertStringContainsString('省', $out['error']);
-	}
-
-	public function testBothNullIsRejected(): void {
-		// 部门和岗位都没选，没法调
-		$this->makeUser('liujun', ['staff']);
-		$out = $this->membership->assign('liujun', null, null);
-		$this->assertFalse($out['ok']);
-		// 没有岗位组时 Role::context 兜底成「客户经理」，
-		// 而客户经理必须落到三级部门，所以先撞上这条校验
-		$this->assertStringContainsString('三级部门', $out['error']);
-	}
-
-	public function testAssignRoleAndDepartmentAddsCombinedGroup(): void {
-		// 业务主管 + 湖北一部 → 进「业务主管-湖北一部」组合组与「湖北一部」部门组
-		// （组合组只对 dept2/dept3 岗位生成；客户经理是 self scope，只进纯组）
-		$this->makeUser('zhouchenglin', ['staff']);
-		$out = $this->membership->assign('zhouchenglin', 'supervisor', 'hb1');
-		$this->assertTrue($out['ok'], '分配应当成功：' . $out['error']);
+		$out = $this->membership->assignDept('zhouchenglin', 'hb1');
+		$this->assertTrue($out['ok'], $out['error']);
+		$this->assertSame(['湖北一部'], $out['added']);
 		$this->assertSame('hb1', $out['dept3']);
 		$this->assertSame('hb', $out['dept2']);
-		$this->assertContains('湖北一部', $out['added']);
-		$this->assertContains('业务主管-湖北一部', $out['added']);
-		$this->assertTrue($this->isMemberOf('zhouchenglin', '业务主管-湖北一部'));
-		$this->assertTrue($this->isMemberOf('zhouchenglin', '湖北一部'));
+		$this->assertSame(['staff', '湖北一部'], $this->members['zhouchenglin']['groups']);
+		$this->assertArrayNotHasKey('业务主管-湖北一部', $this->groups);
 	}
 
-	public function testSelfScopeRoleDoesNotCreateCombinedGroup(): void {
-		// 客户经理是 self scope：只进纯岗位组「客户经理」，不生成「客户经理-湖北一部」
-		$this->makeUser('liujun', ['staff']);
-		$out = $this->membership->assign('liujun', 'am', 'hb1');
-		$this->assertTrue($out['ok'], '分配应当成功：' . $out['error']);
-		$this->assertContains('客户经理', $out['added']);
-		$this->assertNotContains('客户经理-湖北一部', $out['added']);
-	}
-
-	public function testAssignRoleWithEmptyDepartmentIsRejected(): void {
-		// 客户经理（self scope）也必须落到三级部门，部门传空串会被拒。
-		// 想真的去掉部门，只有跨部门岗位（总经理）才行。
-		$this->makeUser('liujun', ['staff']);
-		$out = $this->membership->assign('liujun', 'am', '');
-		$this->assertFalse($out['ok']);
-		$this->assertStringContainsString('三级部门', $out['error']);
-	}
-
-	public function testCrossDepartmentRoleCanHaveNoDepartment(): void {
-		// 总经理是 root scope，部门可以不给
-		$this->makeUser('chenfei', ['staff']);
-		$out = $this->membership->assign('chenfei', 'gm', '');
-		$this->assertTrue($out['ok'], '分配应当成功：' . $out['error']);
+	public function testAssignProvinceUsesProvinceGroup(): void {
+		$this->makeUser('yanqiliang', ['staff', '湖北一部']);
+		$out = $this->membership->assignDept('yanqiliang', 'hb');
+		$this->assertTrue($out['ok'], $out['error']);
+		$this->assertSame(['湖北业务部'], $out['added']);
+		$this->assertSame(['湖北一部'], $out['removed']);
 		$this->assertSame('', $out['dept3']);
-		$this->assertSame('', $out['dept2']);
-		$this->assertContains('总经理', $out['added']);
 	}
 
-	public function testAssignDepartmentOnlyKeepsRole(): void {
-		// roleId 传 null = 岗位不动，只换部门
-		$this->makeUser('liujun', ['staff', '客户经理']);
-		$out = $this->membership->assign('liujun', null, 'hb2');
-		$this->assertTrue($out['ok'], '分配应当成功：' . $out['error']);
-		$this->assertSame('hb2', $out['dept3']);
-		$this->assertSame('am', $out['roleId'], '岗位应当保持不变');
-	}
-
-	public function testCrossDepartmentRoleClearsDepartment(): void {
-		// 总经理是跨部门岗位，指定部门会被清空
-		$this->makeUser('chenfei', ['staff']);
-		$out = $this->membership->assign('chenfei', 'gm', 'hb1');
-		$this->assertTrue($out['ok'], '分配应当成功：' . $out['error']);
-		$this->assertSame('', $out['dept3']);
-		$this->assertSame('', $out['dept2']);
-		$this->assertNotEmpty($out['notes'], '应当有「已清空部门归属」的提示');
+	public function testEmptyDeptLeavesAllDeptGroups(): void {
+		$this->makeUser('chenfei', ['staff', '湖北一部', '江西业务部']);
+		$out = $this->membership->assignDept('chenfei', '');
+		$this->assertTrue($out['ok'], $out['error']);
+		$this->assertSame([], $out['added']);
+		$this->assertEqualsCanonicalizing(['湖北一部', '江西业务部'], $out['removed']);
+		$this->assertSame(['staff'], $this->members['chenfei']['groups']);
 	}
 
 	public function testSwitchingDepartmentRemovesOldGroup(): void {
-		// 从湖北二部调到湖北三部，旧的部门组要退掉
-		$this->makeUser('liujun', ['staff', '湖北二部', '客户经理']);
-		$out = $this->membership->assign('liujun', 'am', 'hb3');
-		$this->assertTrue($out['ok'], '分配应当成功：' . $out['error']);
+		$this->makeUser('liujun', ['staff', '湖北二部']);
+		$out = $this->membership->assignDept('liujun', 'hb3');
+		$this->assertTrue($out['ok'], $out['error']);
 		$this->assertContains('湖北二部', $out['removed']);
 		$this->assertFalse($this->isMemberOf('liujun', '湖北二部'));
 		$this->assertTrue($this->isMemberOf('liujun', '湖北三部'));
 	}
 
+	public function testOldRoleGroupsAreNeverTouched(): void {
+		// 旧岗位组留着（回滚 1.31.7 要用），调部门不退它们
+		$this->makeUser('liujun', ['staff', '业务主管-湖北二部', '客户经理', '湖北二部']);
+		$out = $this->membership->assignDept('liujun', 'hb3');
+		$this->assertTrue($out['ok'], $out['error']);
+		$this->assertSame(['湖北二部'], $out['removed']);
+		$this->assertTrue($this->isMemberOf('liujun', '业务主管-湖北二部'));
+		$this->assertTrue($this->isMemberOf('liujun', '客户经理'));
+	}
+
 	public function testPoolAndAdminGroupsAreNeverTouched(): void {
-		// 成员池组必须留着，不能被当成「旧部门组」退掉
 		$this->makeUser('liujun', ['staff', 'admin', '湖北二部']);
-		$out = $this->membership->assign('liujun', 'am', 'hb3');
-		$this->assertTrue($out['ok'], '分配应当成功：' . $out['error']);
+		$out = $this->membership->assignDept('liujun', 'hb3');
+		$this->assertTrue($out['ok'], $out['error']);
 		$this->assertNotContains('staff', $out['removed']);
 		$this->assertNotContains('admin', $out['removed']);
 		$this->assertTrue($this->isMemberOf('liujun', 'staff'));
 	}
 
 	public function testNonPoolUserIsAddedToPool(): void {
-		// 不在成员池的人调完要能进应用
-		$this->makeUser('liujun', ['客户经理']);
-		$out = $this->membership->assign('liujun', 'am', 'hb1');
-		$this->assertTrue($out['ok'], '分配应当成功：' . $out['error']);
+		$this->makeUser('liujun', []);
+		$out = $this->membership->assignDept('liujun', 'hb1');
+		$this->assertTrue($out['ok'], $out['error']);
 		$this->assertTrue($this->isMemberOf('liujun', 'staff'));
 		$this->assertNotEmpty($out['notes'], '应当提示顺手加进了成员池');
 	}
 
-	public function testMissingRoleGroupNameIsRejected(): void {
-		// 岗位没配组名时不能分配
-		// 注意 useConfig 用的是数组的 + 运算符（左侧优先），
-		// 所以 roleGroups 要写全，只给 'am' => [] 的话其余岗位会沿用默认值
-		$this->useConfig(['roleGroups' => [
-			'gm' => ['总经理'], 'gm_assist' => ['总经理助理'], 'channel' => ['渠道经理'],
-			'ops' => ['运营经理'], 'director' => ['区域总监'], 'supervisor' => ['业务主管'],
-			'am' => [],
-		]]);
-		// 空组名会被 Settings 回退到默认值（岗位不能真的没有组名，
-		// 否则前台没法把人归位），所以这条测的是回退行为本身
-		$this->assertSame('客户经理', \OCA\MsflReport\Service\Settings::groupOf('am'),
-			'空组名应当回退到出厂默认值');
+	public function testAssignDeptDoesNotChangeRoles(): void {
+		$this->makeUser('liujun', ['staff', '湖北一部']);
+		$this->membership->addRole('liujun', 'supervisor', 'hb1', 'admin');
+		$this->membership->assignDept('liujun', 'hb2');
+		$this->assertSame([['supervisor', 'hb1']], array_map(
+			static fn (array $r): array => [$r['roleId'], $r['dept']],
+			$this->store->forUser('liujun')
+		), '部门变了，岗位记录不动（体检里会提示范围不一致）');
+	}
 
+	// ---------------------------------------------------------------- 岗位（岗位表 + 审计）
+
+	public function testAddRoleWritesTableAndAuditButNoGroups(): void {
+		$this->makeUser('zhouchenglin', ['staff', '湖北一部']);
+		$before = array_keys($this->groups);
+		$out = $this->membership->addRole('zhouchenglin', 'supervisor', 'hb1', 'admin');
+		$this->assertTrue($out['ok'], $out['error']);
+		$this->assertSame('业务主管 · 湖北一部', $out['label']);
+		$this->assertCount(1, $this->roleRows);
+		$this->assertSame($before, array_keys($this->groups), '加岗位不建组');
+		$this->assertSame(['staff', '湖北一部'], $this->members['zhouchenglin']['groups'], '加岗位不改组');
+		$this->assertCount(1, $this->audits);
+		[$entity, $entityId, $action, $actor] = $this->audits[0];
+		$this->assertSame('role', $entity);
+		$this->assertSame($out['row']['id'], $entityId);
+		$this->assertSame('create', $action);
+		$this->assertSame('admin', $actor);
+	}
+
+	public function testAddSecondRoleMakesDualRole(): void {
+		$this->makeUser('u5', ['staff', '湖北一部']);
+		$this->assertTrue($this->membership->addRole('u5', 'supervisor', 'hb1', 'admin')['ok']);
+		$this->assertTrue($this->membership->addRole('u5', 'am', 'hb2', 'admin')['ok']);
+		$state = $this->membership->stateOf($this->makeFakeUser('u5'));
+		$this->assertSame(['supervisor', 'am'], array_column($state['roles'], 'id'));
+		$this->assertSame('supervisor', $state['roleId'], '主岗');
+		$this->assertSame('hb1', $state['dept3'], '部门归属来自部门组');
+		$this->assertSame('多岗并集', $state['scopeLabel']);
+	}
+
+	public function testAddRoleRejections(): void {
+		$this->makeUser('admin', ['admin'], true);
+		$this->makeUser('cm', ['staff', '信审经理']);
 		$this->makeUser('liujun', ['staff']);
-		$out = $this->membership->assign('liujun', 'am', 'hb1');
-		$this->assertTrue($out['ok'], '有兜底组名时应当能分配：' . $out['error']);
-		$this->assertContains('客户经理', $out['added']);
+		$this->assertStringContainsString('管理员', $this->membership->addRole('admin', 'gm', '', 'x')['error']);
+		$this->assertStringContainsString('信审组', $this->membership->addRole('cm', 'am', 'hb1', 'x')['error']);
+		$this->assertStringContainsString('用户不存在', $this->membership->addRole('nobody', 'am', 'hb1', 'x')['error']);
+		$this->assertStringContainsString('自己', $this->membership->addRole('liujun', 'am', 'hb1', 'liujun')['error']);
+		$this->assertStringContainsString('三级部门', $this->membership->addRole('liujun', 'supervisor', 'hb', 'x')['error']);
+		$this->assertStringContainsString('省', $this->membership->addRole('liujun', 'director', 'hb1', 'x')['error']);
+		$this->assertStringContainsString('没有这个岗位', $this->membership->addRole('liujun', 'boss', '', 'x')['error']);
+		$this->assertTrue($this->membership->addRole('liujun', 'am', 'hb1', 'x')['ok']);
+		$this->assertStringContainsString('已经有', $this->membership->addRole('liujun', 'am', 'hb1', 'x')['error']);
+		$this->assertCount(1, $this->roleRows);
+		$this->assertCount(1, $this->audits, '失败的不记审计');
+	}
+
+	public function testRemoveRoleAudits(): void {
+		$this->makeUser('liujun', ['staff']);
+		$id = $this->membership->addRole('liujun', 'gm', '', 'admin')['row']['id'];
+		$out = $this->membership->removeRole($id, 'admin');
+		$this->assertTrue($out['ok'], $out['error']);
+		$this->assertSame([], $this->roleRows);
+		$this->assertSame('delete', $this->audits[1][2]);
+		$this->assertSame($id, $this->audits[1][1]);
+		$this->assertFalse($this->membership->removeRole($id, 'admin')['ok'], '删过的再删报不存在');
+	}
+
+	public function testCannotRemoveOwnRole(): void {
+		$this->makeUser('liujun', ['staff']);
+		$id = $this->membership->addRole('liujun', 'gm', '', 'admin')['row']['id'];
+		$out = $this->membership->removeRole($id, 'liujun');
+		$this->assertFalse($out['ok']);
+		$this->assertCount(1, $this->roleRows);
+	}
+
+	public function testRosterListsTableOnlyUsersAndRoles(): void {
+		$this->makeUser('outpool', ['其他']);
+		$this->makeUser('am1', ['staff', '湖北一部']);
+		$this->membership->addRole('outpool', 'channel', '', 'admin');
+		$rows = [];
+		foreach ($this->membership->roster() as $m) {
+			$rows[$m['uid']] = $m;
+		}
+		$this->assertArrayHasKey('outpool', $rows, '岗位表里有记录的人也列出来');
+		$this->assertFalse($rows['outpool']['inPool']);
+		$this->assertSame('channel', $rows['outpool']['roles'][0]['id']);
+		$this->assertTrue($rows['am1']['roles'][0]['implicit'], '无记录的成员池成员 = 默认客户经理');
+	}
+
+	// ---------------------------------------------------------------- 体检
+
+	public function testHealthReport(): void {
+		// 配置组：staff 存在，信审组不存在
+		$this->absent = ['信审经理', '江西一部'];
+		$this->makeUser('sup', ['staff', '湖北一部']);
+		$this->makeUser('am1', ['staff', '湖北一部']);
+		$this->makeUser('am2', ['staff', '湖北二部']);          // 湖北二部有人没主管
+		$this->makeUser('nodept', ['staff']);                    // 没部门组
+		$this->makeUser('boss', ['staff']);                      // 只有全辖岗位：不算没部门
+		$this->makeUser('dual', ['staff', '湖北三部']);          // 兼岗：主管·湖北一部 → 与部门组不一致
+		$this->makeUser('legacy', ['staff', '业务主管-湖北三部', '湖北三部']);   // 残留旧岗位组
+		$this->membership->addRole('sup', 'supervisor', 'hb1', 'admin');
+		$this->membership->addRole('boss', 'gm', '', 'admin');
+		$this->membership->addRole('dual', 'supervisor', 'hb1', 'admin');
+		$this->membership->addRole('dual', 'am', 'hb3', 'admin');
+		$this->membership->addRole('legacy', 'supervisor', 'hb3', 'admin');
+		$this->roleRows[99] = ['id' => 99, 'uid' => 'ghost', 'roleId' => 'am', 'dept' => 'hb1'];   // 账号已不存在
+		$this->store->flush();
+
+		$h = $this->membership->health();
+		$this->assertContains('信审经理', array_column($h['missingGroups'], 'group'));
+		$this->assertContains('江西一部', array_column($h['missingGroups'], 'group'));
+		$this->assertNotContains('staff', array_column($h['missingGroups'], 'group'));
+		$this->assertSame(['nodept'], array_column($h['noDept'], 'uid'));
+		$this->assertSame(['hb2'], array_column($h['noSupervisor'], 'id'));
+		$this->assertSame(['dual'], array_column($h['scopeMismatch'], 'uid'));
+		$this->assertSame(['ghost'], array_column($h['badRoles'], 'uid'));
+		$this->assertSame(['业务主管-湖北三部'], array_column($h['legacyGroups'], 'group'));
+		$this->assertSame(1, $h['legacyGroups'][0]['members']);
+		$this->assertGreaterThan(0, $h['total']);
 	}
 }
