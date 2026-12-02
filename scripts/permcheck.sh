@@ -197,6 +197,27 @@ def can_see_member(me, uid, depts):
 def is_sys(me):
     return me["id"] == "sysadmin"
 
+# ---- 1.32.3 显示层并集（Role::areaOf / Target::rateFor 的镜像）-------------
+SCOPE_RANK = {"none": 0, "self": 1, "dept3": 2, "dept2": 3, "root": 4}
+TARGETS = {"hb1": 3000, "hb2": 2000, "he1": 2500}   # staging-seed.sh 的 org_config.targets
+
+def area(me):
+    rs = me["roles"]
+    all_ = any(r["scope"] == "root" for r in rs)
+    d2 = sorted({r["dept2"] for r in rs if r["scope"] == "dept2" and r["dept2"]})
+    d3 = sorted({r["dept3"] for r in rs if r["scope"] == "dept3" and r["dept3"] and L2.get(r["dept3"]) not in d2})
+    self_ = any(r["scope"] == "self" for r in rs)
+    widest = max((r["scope"] for r in rs), key=lambda x: SCOPE_RANK[x])
+    return dict(all=all_, dept2=d2, dept3=d3, self=self_, widest=widest)
+
+def target_depts(me):
+    rs = me["roles"]
+    if any(r["scope"] == "root" for r in rs):
+        return sorted(TARGETS)
+    d2 = {r["dept2"] for r in rs if r["scope"] == "dept2" and r["dept2"]}
+    d3 = {r["dept3"] for r in rs if r["scope"] in ("dept3", "self") and r["dept3"]}
+    return sorted(t for t in TARGETS if L2.get(t) in d2 or t in d3)
+
 def gate(me, ok, yes=200):
     """isStaff 不过 → 403；否则 ok 决定 yes / 403。"""
     if not me["staff"]:
@@ -322,6 +343,17 @@ try:
             want = lambda me: 200   # 未准入 / 信审也渲染外壳（页面内提示），由接口把关
         run(f"页面 GET {path}", route, want, lambda me, c, p=path: (c.page(p)[0], {}))
 
+    # 1.32.3：侧栏按岗位逐条列出（兼岗 n 条，单岗位 0 条 is-multi）
+    def nav_roles(me, c):
+        code, raw = c.page("/overview")
+        if code == 200 and me["staff"]:
+            n = raw.count("mrf-nav-role is-multi")
+            want_n = len(me["roles"]) if len(me["roles"]) > 1 else 0
+            record("侧栏岗位行数（兼岗逐条列出）", ("GET", "/overview"), me["col"],
+                   "ok" if n == want_n else "%d≠%d" % (n, want_n), "ok")
+        return code, {}
+    run("页面 GET /overview（侧栏兼岗）", ("GET", "/overview"), lambda me: 200, nav_roles)
+
     # ==================================================================
     # 5. 读接口
     # ==================================================================
@@ -346,6 +378,16 @@ try:
             got_must = (bool(m.get("mustReport")), bool(js.get("mustReport")))
             record("应交口径 me.mustReport（仅客户经理/业务主管）", ("GET", "/api/dashboard"), me["col"],
                    "ok" if got_must == (me["must"], me["must"]) else "%s/%s" % got_must, "ok", note="期望 %s" % me["must"])
+            # 1.32.3：显示层并集字段与目标达成率口径（兼岗按各岗位范围并集，不只看主岗）
+            a = area(me)
+            ga = m.get("area") or {}
+            got_area = (m.get("scopeAll"), bool(ga.get("all")), sorted(ga.get("dept2") or []), sorted(ga.get("dept3") or []), bool(ga.get("self")))
+            exp_area = (a["widest"], a["all"], a["dept2"], a["dept3"], a["self"])
+            record("显示层 me.scopeAll/area（各岗位并集）", ("GET", "/api/dashboard"), me["col"],
+                   "ok" if got_area == exp_area else "差", "ok", note="实际 %s 期望 %s" % (got_area, exp_area))
+            got_t = sorted((js.get("target") or {}).get("depts") or [])
+            record("目标达成率 target.depts（并集、各部一次）", ("GET", "/api/dashboard"), me["col"],
+                   "ok" if got_t == target_depts(me) else "差", "ok", note="实际 %s 期望 %s" % (got_t, target_depts(me)))
             # 提交进度：应交 = 可见成员里要写周报的人；名单里不出现不需要汇报的人
             t = js.get("team", {})
             vis_due = {u for u, depts in MEMBERS.items() if u in DUE and can_see_member(me, u, depts)}
@@ -375,6 +417,7 @@ try:
     run("GET /api/reports", ("GET", "/api/reports"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/reports"))
 
     team_scope = {}
+    LABELS = {}   # 周 → 账号 → uid → (label, status, closed)
     THIS_WEEK = week_key(today())
     def team(me, c, q=""):
         code, js = c.api("GET", "/api/team" + q)
@@ -412,6 +455,23 @@ try:
                     bad_draft.append(r["uid"])
             if bad_draft:
                 msg = (msg + " " if msg != "ok" else "") + "草稿显示错:" + ",".join(bad_draft)
+            # 1.32.3 切周：nav.prev / next（未来周不给）/ isCurrent
+            nav = js.get("nav") or {}
+            cur = THIS_WEEK
+            exp_next = "" if wk >= cur else week_key(datetime.date.fromisocalendar(int(wk[:4]), int(wk[6:]), 1) + datetime.timedelta(days=7))
+            exp_prev = week_key(datetime.date.fromisocalendar(int(wk[:4]), int(wk[6:]), 1) - datetime.timedelta(days=7))
+            if (nav.get("current"), nav.get("next"), nav.get("prev"), bool(nav.get("isCurrent"))) != (cur, exp_next, exp_prev, wk == cur) \
+                    or (js.get("week") or {}).get("key") != wk:
+                msg = (msg + " " if msg != "ok" else "") + "nav错"
+            # 1.32.3 标签口径：同一份周报，谁看都是同一个标签；截止后已提交 =「已提交」+ closed
+            LABELS.setdefault(wk, {})[me["col"]] = {
+                r["uid"]: ((r.get("lock") or {}).get("label"), (r.get("lock") or {}).get("status"), bool((r.get("lock") or {}).get("closed")))
+                for r in rows}
+            bad_closed = sorted(r["uid"] for r in rows if r.get("submitted") and wk < cur
+                                and int(((r.get("lock") or {}).get("state")) or 0) == 0
+                                and ((r.get("lock") or {}).get("label") != "已提交" or not (r.get("lock") or {}).get("closed")))
+            if bad_closed:
+                msg = (msg + " " if msg != "ok" else "") + "截止后标签错:" + ",".join(bad_closed)
             team_scope[me["col"]] = msg
         return code, js
     run("GET /api/team", ("GET", "/api/team"), lambda me: gate(me, me["team"]), team)
@@ -430,6 +490,26 @@ try:
         lambda me, c: team(me, c, "?weekKey=" + LAST_WEEK))
     for col, v in team_scope.items():
         record("team.rows 已交口径（上周，含封存草稿）", ("GET", "/api/team"), col, v, "ok")
+    # 1.32.3：同一份周报，不同视角（总经理 / 主管 / 兼岗账号…）看到的标签一致（以 gm 为基准）
+    for wk, by in LABELS.items():
+        base = by.get("gm", {})
+        for col, rows_ in by.items():
+            diff = sorted(u for u, v in rows_.items() if u in base and base[u] != v)
+            record(f"周报标签各视角一致（{'本周' if wk == THIS_WEEK else wk}，以 gm 为准）", ("GET", "/api/team"), col,
+                   "ok" if not diff else "差:" + ",".join(diff), "ok")
+    # 1.32.3 切周：未来周 / 非法周次 400
+    NEXT_WEEK = week_key(today() + datetime.timedelta(days=7))
+    def team_err(q, err):
+        def call(me, c):
+            code, js = c.api("GET", "/api/team?weekKey=" + q)
+            if code == 400 and not (isinstance(js, dict) and js.get("error") == err):
+                return 499, js
+            return code, js
+        return call
+    run(f"GET /api/team?weekKey={NEXT_WEEK}（未来周 → 400 future-week）", ("GET", "/api/team"),
+        lambda me: gate(me, me["team"], yes=400), team_err(NEXT_WEEK, "future-week"))
+    run("GET /api/team?weekKey=2026W1（非法 → 400 bad-week）", ("GET", "/api/team"),
+        lambda me: gate(me, me["team"], yes=400), team_err("2026W1", "bad-week"))
 
     run("GET /api/org", ("GET", "/api/org"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/org"))
     run("GET /api/members", ("GET", "/api/members"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/members"))
