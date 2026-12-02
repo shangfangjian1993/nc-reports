@@ -266,8 +266,7 @@ class Settings {
 	}
 
 	public static function updatedAt(): int {
-		$v = self::config()->root; // 触发读取
-		unset($v);
+		self::config(); // 触发读取（config() 返回数组；1.32.3 及以前误写成 ->root，每次 GET /api/settings 报 warning）
 		$raw = (string)Server::get(IConfig::class)->getAppValue(Application::APP_ID, self::KEY_AT, '0');
 		return (int)$raw;
 	}

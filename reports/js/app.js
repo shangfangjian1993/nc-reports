@@ -128,12 +128,6 @@
 	} catch (e) {
 		ROLES = [];
 	}
-	var GROUP_PLAN = [];
-	try {
-		GROUP_PLAN = JSON.parse(root.dataset.groupPlan || '[]') || [];
-	} catch (e) {
-		GROUP_PLAN = [];
-	}
 
 	// 管理幅度由角色决定，不再看 managers 组
 	state.manager = CAN.team;
@@ -337,6 +331,8 @@
 	};
 
 	var PAGE_SIZE = 20;
+	/** 概览「最近更新的项目」只列这么多，其余去项目页看 */
+	var DASH_PROJECTS = 8;
 
 	function matchSearch(p, q) {
 		if (!q) {
@@ -633,25 +629,20 @@
 			if (IS_SYSADMIN) {
 				html += '<section class="mrf-hero">';
 				html += '<div class="mrf-hero-text">';
-				html += '<span class="mrf-eyebrow">' + esc(ME.name) + ' · ' + esc(data.week.label) + '</span>';
+				// 周次在工具栏、岗位在侧栏，这里不再重复（1.32.4）
 				html += '<h2>全辖概览</h2>';
 				html += '<p>系统管理员不参与业务：这里只用于核对面板数据是否与配置一致，项目与周报由业务人员维护。</p>';
 				html += '</div><div class="mrf-hero-actions">';
 				html += '<a class="mrf-btn" href="' + url('/settings') + '">组织与人员配置</a>';
 				html += '</div></section>';
 			} else if (!MUST_REPORT) {
-				// 不需要写周报的岗位：不催自己，只给团队提交情况
-				html += '<section class="mrf-hero">';
-				html += '<div class="mrf-hero-text">';
-				html += '<span class="mrf-eyebrow">' + esc(data.week.label) + '</span>';
-				html += '<h2>' + (team.total ? '本周团队汇报 ' + team.submitted + ' / ' + team.total : '本周团队汇报') + '</h2>';
-				html += '<p>你的岗位不需要填写周报（只有客户经理、业务主管需要）'
-					+ (CAN.team ? '，这里看' + esc(scopeWord()) + '的提交情况。' : '。') + '</p>';
-				html += '</div>';
-				if (CAN.team) {
-					html += '<div class="mrf-hero-actions"><a class="mrf-btn" href="' + url('/report') + '">查看团队周报</a></div>';
+				// 不需要写周报的岗位（1.32.4）：不再单独出 hero —— 原来「本周团队汇报 5 / 13」与下面「提交进度」
+				// 面板同一组数字出现三次；「查看团队周报」挪到提交进度面板头。范围内没有应交的人时给一句说明。
+				if (!CAN.team) {
+					html += '<div class="mrf-notice">你的岗位不需要填写周报（只有客户经理、业务主管需要）。</div>';
+				} else if (!team.total) {
+					html += '<div class="mrf-notice">你的岗位不需要填写周报；' + esc(scopeWord()) + '范围内也没有需要写周报的人（只有客户经理、业务主管需要）。</div>';
 				}
-				html += '</section>';
 			} else {
 				// 已交只认正式提交过（后端 myLock.handedIn）；只存了草稿仍是「未提交」，
 				// 草稿被封存或过了截止就作废（myLock.status === 'missing'），显示成没写（1.32.2）
@@ -660,10 +651,10 @@
 				var isDraft = myLock.status ? myLock.status === 'draft' : (!!report && !handedIn);
 				html += '<section class="mrf-hero' + (handedIn ? '' : ' is-todo') + '">';
 				html += '<div class="mrf-hero-text">';
-				html += '<span class="mrf-eyebrow">' + esc(data.week.label) + '</span>';
 				html += '<h2>' + (handedIn ? '本周汇报已提交' : (isDraft ? '本周汇报只存了草稿，还没提交' : '本周汇报还没提交')) + '</h2>';
+				// 已提交：只说状态（后端 myLock.hint），业绩数字只在下面 KPI 出现，不再重复（1.32.4）
 				html += '<p>' + (handedIn
-					? '投放 ' + num(report.investAmount) + ' 万元 · 起租 ' + num(report.leaseCount) + ' 笔 · 状态「' + esc(report.mood || '正常') + '」'
+					? esc(myLock.hint || '已正式提交，截止前仍可修改。')
 					: (isDraft ? '草稿不算已交，请在本周五 17:00 前正式提交' : '请在本周五 17:00 前填写本周业绩与项目推进情况')) + '</p>';
 				html += '</div>';
 				html += '<div class="mrf-hero-actions">';
@@ -675,7 +666,7 @@
 			var mine = SCOPE === 'self';
 			if (MY_ROLES.every(function (r) { return r.id === 'am' && !r.dept3; })) {
 				html += '<div class="mrf-notice">你还没有被分配到部门，当前只显示你本人主办的项目和周报。'
-					+ '联系管理员把你的账号加入部门组（如「湖北一部」）和岗位组后即可看到本部门数据。</div>';
+					+ '请联系管理员在「设置 → 人员归属」里把你归到部门（如「湖北一部」）；岗位由系统管理员添加。</div>';
 			}
 
 			/* ---- 业务 KPI：只放业务指标（金额/个数），不放进度类 ----
@@ -691,8 +682,10 @@
 					+ (stats.prev && stats.invest ? delta(stats.invest, stats.prev.invest, ' 万元') : '')
 					+ '</span>' + (stats.lease ? '<em>起租 ' + num(stats.lease) + ' 笔</em>' : '')
 					+ (tg.hasTarget ? '<div class="mrf-target-rate' + (tg.rate >= 100 ? ' is-ok' : '') + '">'
+						// 分子写出来（1.32.4）：达成率按整个部门的已提交投放算，与上面「我 / 本省…投放」不一定是同一个数
 						+ '<span class="mrf-tr-top"><b>目标达成 ' + tg.rate + '%</b>'
-						+ '<em' + (tg.label ? ' title="达成率口径：' + esc(tg.label) + '"' : '') + '>目标 ' + num(tg.target) + ' 万</em></span>'
+						+ '<em' + (tg.label ? ' title="达成率口径：' + esc(tg.label) + '"' : '') + '>'
+						+ (mine && !MULTI ? '本部门' : '') + '已投 ' + amt(tg.actual) + ' / 目标 ' + num(tg.target) + ' 万</em></span>'
 						+ '<i style="--mrf-rate:' + Math.min(100, Math.max(0, tg.rate)) + '%"></i>'
 						// 兼岗（无全辖岗）：在进度条下单独一行写清口径覆盖哪些部门，避免和标题挤在一行
 						+ (MULTI && !SEES_ALL && tg.label ? '<span class="mrf-tr-scope">口径：' + esc(tg.label) + '</span>' : '')
@@ -743,10 +736,12 @@
 			html += '<div class="mrf-cols">';
 
 			html += '<section class="mrf-panel">';
-			html += '<div class="mrf-panel-head"><h2>' + (mine ? '我的租赁项目' : '租赁项目') + '<span class="mrf-count">' + projects.length + '</span></h2>'
-				+ '<a href="' + url('/projects') + '">全部项目</a></div>';
+			// 概览只列最近更新的 8 个（1.32.4）：原来把可见项目全部再列一遍，与项目页完全重复
+			var recent = projects.slice().sort(PROJ_SORT.updated.cmp).slice(0, DASH_PROJECTS);
+			html += '<div class="mrf-panel-head"><h2>' + (projects.length > DASH_PROJECTS ? '最近更新的项目' : (mine ? '我的租赁项目' : '租赁项目'))
+				+ '</h2><a href="' + url('/projects') + '">全部项目（' + projects.length + '）</a></div>';
 			html += '<div class="mrf-panel-body">';
-			html += projects.length ? projectList(projects) : emptyState(
+			html += projects.length ? projectList(recent) : emptyState(
 				'还没有项目',
 				'项目台账是这里的核心，先建一个试试。',
 				CAN.create ? '<button type="button" class="mrf-btn" id="mrf-dash-new-project">新建项目</button>' : ''
@@ -836,23 +831,32 @@
 		var pct = Math.round(done * 100 / total);
 		var pending = (team && team.pending) || [];
 		var html = '<section class="mrf-panel mrf-submitpanel">';
+		// 面板头就是唯一的「已交 / 应交 · 还差」（1.32.4：不再在 hero 和正文句子里重复这组数字）
 		html += '<div class="mrf-panel-head"><h2>提交进度<span class="mrf-count">'
 			+ done + ' / ' + total + '</span></h2>'
+			+ '<span class="mrf-ph-right">'
 			+ (pending.length ? '<span class="mrf-panel-sub">还差 ' + pending.length + ' 人</span>' : '')
-			+ '</div>';
+			+ (!MUST_REPORT && CAN.team ? '<a href="' + url('/report') + '">团队周报</a>' : '')
+			+ '</span></div>';
 		html += '<div class="mrf-panel-body">';
 		html += '<div class="mrf-bar"><i style="width:' + pct + '%"></i></div>';
-		html += '<p class="mrf-hint mrf-sp-hint">' + (done === total
-			? '全部已提交，本周汇报收齐了。'
-			: (SCOPE === 'self' ? '你还没提交本周汇报。'
-				: scopeWord() + '范围内已提交 ' + done + ' 人，还有 ' + pending.length + ' 人没交。')) + '</p>';
+		if (done === total) {
+			html += '<p class="mrf-hint mrf-sp-hint">全部已提交，本周汇报收齐了。</p>';
+		}
 
 		// 部门维度：谁没交，按省分组、省下列三级部门（1.32.2）。
 		// 省行就是本省合计（已含下属各部），三级部门只是明细，两层不相加；
 		// 总差额 = 应交 - 已交（team，mustReport 口径），不再把省、部两层的差加在一起（以前会重复计数）。
 		var gaps = gapsOf(depts, gapData);
-		if (gaps.groups.length) {
-			var gapTotal = Math.max(0, total - done);
+		// 省下只有一个部、且数字和省一样：只留省一行；整个明细只有一行、且就是总数：不列（与面板头重复）
+		gaps.groups.forEach(function (g) {
+			if (g.children.length === 1 && g.children[0].due === g.due && g.children[0].submitted === g.submitted) {
+				g.children = [];
+			}
+		});
+		var single = gaps.groups.length === 1 && !gaps.groups[0].children.length
+			&& gaps.groups[0].due === total && gaps.groups[0].submitted === done;
+		if (gaps.groups.length && !single) {
 			var leafCount = 0;
 			gaps.groups.forEach(function (g) { leafCount += g.children.length; });
 			var gapRows = '<div class="mrf-dist mrf-dist-gap">';
@@ -869,7 +873,7 @@
 			});
 			gapRows += '</div>';
 			if (gaps.groups.length + leafCount > 4) {
-				html += '<details class="mrf-pendingfold"><summary>按部门看（' + gaps.groups.length + ' 个省/部门，共差 ' + gapTotal + ' 人）</summary>'
+				html += '<details class="mrf-pendingfold"><summary>按部门看（' + gaps.groups.length + ' 个省/部门）</summary>'
 					+ gapRows + '</details>';
 			} else {
 				html += gapRows;
@@ -931,7 +935,8 @@
 		rows.forEach(function (d) {
 			var href = url('/projects') + '?dept=' + encodeURIComponent(d.id);
 			html += '<a class="mrf-deptcard" href="' + href + '">';
-			html += '<div class="mrf-deptcard-head"><b>' + esc(d.name) + '</b><em>' + d.members + ' 人</em></div>';
+			// 人数只在组织页展示（1.32.4）：这里按主岗每人一次，组织页按岗位位置，两处数字对不上
+			html += '<div class="mrf-deptcard-head"><b>' + esc(d.name) + '</b></div>';
 			// 主数字：没在管资产就整行不出现 —— 四个部门全写「暂无」更吵
 			if (d.activeAmount) {
 				html += '<div class="mrf-deptcard-main"><span>在管</span>'
@@ -1324,12 +1329,11 @@
 				html += '<div class="mrf-panel-head"><h2>团队提交</h2><span class="mrf-count">' + esc(scopeTag()) + '</span></div>';
 				html += '<div class="mrf-panel-body"><div id="mrf-team"><span class="mrf-muted">加载中…</span></div></div></section>';
 			} else {
+				// 岗位与部门已在表单标题的标签上（手机上侧栏岗位块隐藏，那里是唯一位置），这里只留可见范围与填写要点（1.32.4）
 				html += '<section class="mrf-panel">';
-				html += '<div class="mrf-panel-head"><h2>我的权限</h2></div>';
-				html += '<div class="mrf-panel-body"><p class="mrf-rolecap">'
-					+ '<b>' + esc(roleNames()) + '</b>'
-					+ (ME.label ? '<span>' + esc(ME.label) + '</span>' : '')
-					+ '</p><p class="mrf-hint">' + esc(ME.hint || '') + '</p>'
+				html += '<div class="mrf-panel-head"><h2>填写说明</h2></div>';
+				html += '<div class="mrf-panel-body">'
+					+ (ME.hint ? '<p class="mrf-hint">' + esc(ME.hint) + '</p>' : '')
 					+ '<p class="mrf-hint">'
 					+ '· 业绩数字填本周实际发生额，没有就填 0<br>'
 					+ '· 项目推进按客户写，写清阶段变化<br>'
@@ -1338,7 +1342,8 @@
 
 			html += '</aside></div>';
 
-			setToolbar('每周汇报', week ? week.label : '');
+			// 周次只写在表单标题上（1.32.4），工具栏不重复
+			setToolbar('每周汇报', '');
 			view.innerHTML = html;
 			bindMoods();
 			bindRows();
@@ -1362,8 +1367,9 @@
 		var week = data.week;
 		var html = '<div class="mrf-cols">';
 		html += '<div class="mrf-teamrep">';
-		html += '<div class="mrf-notice">你的岗位不需要填写周报：只有客户经理、业务主管需要每周汇报'
-			+ (CAN.team ? '，这里汇总' + esc(scopeWord()) + '的提交情况' : '') + '。</div>';
+		// 范围由「团队提交」面板角标给出，岗位在侧栏，这里一句话说明为什么没有填写表单（1.32.4）
+		html += '<div class="mrf-notice">只有客户经理、业务主管需要每周汇报，你的岗位'
+			+ (CAN.team ? '只看团队提交' : '不需要填写') + '。</div>';
 		if (CAN.team) {
 			html += '<section class="mrf-panel">';
 			html += '<div class="mrf-panel-head"><h2>团队提交</h2><span class="mrf-count">' + esc(scopeTag()) + '</span></div>';
@@ -1375,15 +1381,10 @@
 		html += '<div class="mrf-panel-head"><h2>我以前的周报</h2></div>';
 		html += '<div class="mrf-panel-body"><div id="mrf-history-ro" class="mrf-hist"></div>'
 			+ '<div id="mrf-history-view"></div></div></section>';
-		html += '<section class="mrf-panel">';
-		html += '<div class="mrf-panel-head"><h2>我的权限</h2></div>';
-		html += '<div class="mrf-panel-body"><p class="mrf-rolecap">'
-			+ '<b>' + esc(roleNames()) + '</b>'
-			+ (ME.label ? '<span>' + esc(ME.label) + '</span>' : '')
-			+ '</p><p class="mrf-hint">' + esc(ME.hint || '') + '</p></div></section>';
 		html += '</aside></div>';
 
-		setToolbar(CAN.team ? '团队周报' : '每周汇报', week ? week.label : '');
+		// 周次以「团队提交」面板里的周次下拉为准，工具栏不重复（1.32.4）
+		setToolbar(CAN.team ? '团队周报' : '每周汇报', CAN.team ? '' : (week ? week.label : ''));
 		view.innerHTML = html;
 		if (CAN.team) {
 			loadTeam();
@@ -2138,9 +2139,6 @@
 			var nav = data.nav || {};
 			var isCur = nav.isCurrent !== false;
 			syncWeekUrl(data.week ? data.week.key : '', isCur);
-			if (!MUST_REPORT && data.week) {
-				setToolbar(CAN.team ? '团队周报' : '每周汇报', data.week.label);
-			}
 			var allRows = data.rows || [];
 			// 应交名单只含需要写周报的人（r.due）；不需要写但这周交过的人单独列一行，不计入统计
 			var rows = allRows.filter(function (r) {
@@ -2150,18 +2148,14 @@
 				return r.due === false && !!r.submitted;
 			});
 			var pct = data.total ? Math.round(data.submitted * 100 / data.total) : 0;
-			var invest = 0;
-			var lease = 0;
-			allRows.forEach(function (r) {
-				if (r.submitted && r.report) {
-					invest += r.report.investAmount || 0;
-					lease += r.report.leaseCount || 0;
-				}
-			});
+			// 该周业绩由后端 ReportDuty::weekStats 算（与概览同一函数、同一成员口径，1.32.4）
+			var ws = data.weekStats || {};
+			var invest = ws.invest || 0;
+			var lease = ws.lease || 0;
 
 			var html = weekNav(data);
 			if (!isCur && data.week) {
-				html += '<p class="mrf-hint mrf-weeknav-hint">正在看 ' + esc(data.week.label) + '（历史周）</p>';
+				html += '<p class="mrf-hint mrf-weeknav-hint">历史周</p>';
 			}
 			html += '<div class="mrf-team-num"><b>' + data.submitted + '</b>'
 				+ '<span>/ ' + data.total + ' 人已提交</span></div>';
@@ -2218,7 +2212,8 @@
 					+ '<span class="' + (done < group.length ? 'is-warn' : 'is-ok') + '">' + done + '/' + group.length + '</span></div>';
 				if (!lack.length) {
 					html += '<p class="mrf-teamdept-ok">全部已提交</p>';
-				} else {
+				} else if (!CAN.manage) {
+					// 有逐人状态行（manage）时名单已在下面，不再先列一排未提交人名（1.32.4）
 					html += '<div class="mrf-chips">';
 					lack.forEach(function (r) {
 						var title = (r.deptName || '') + (r.roleName ? ' · ' + r.roleName : '');
@@ -2765,7 +2760,7 @@
 				+ '<span>' + esc(p.deptId ? deptLabelOf(p.deptId) : '未分配部门') + '</span>'
 				+ '<span>主办 ' + esc(p.ownerName) + '</span>'
 				+ (p.dueDate ? '<span>计划起租 ' + fmtDate(p.dueDate) + '</span>' : '')
-				+ '<span>' + p.taskTotal + ' 个任务</span></p></div>';
+				+ '</p></div>';
 			if (data.canEdit || data.canDelete) {
 				html += '<div class="mrf-head-actions">';
 				if (data.canEdit) {
@@ -2782,7 +2777,7 @@
 			html += fact('项目金额', p.amount ? num(p.amount) + ' 万元' : '—');
 			html += fact('期限', p.termMonths ? p.termMonths + ' 个月' : '—');
 			html += fact('综合收益率', p.rate ? Number(p.rate).toFixed(2) + '%' : '—');
-			html += fact('当前阶段', stageLabel(p.stage));
+			// 当前阶段看下面的阶段条（1.32.4：不再另占一格重复）
 			html += '</div>';
 
 			html += '<div class="mrf-stagewrap">' + stageBar(p.stage, data.canEdit) + '</div>';
@@ -2813,7 +2808,12 @@
 
 			html += '<section class="mrf-panel">';
 			html += '<div class="mrf-panel-head"><h2>操作记录</h2></div>';
-			html += '<div class="mrf-panel-body">' + auditListHtml(data.audit || [], '还没有操作记录。') + '</div>';
+			// 阶段推进已在「阶段时间线」里（带中文阶段名与原因），操作记录不再重复列（1.32.4）；
+			// 没有时间线的老项目（1.19 以前）仍在这里看阶段推进
+			var auditRows = (data.timeline || []).length
+				? (data.audit || []).filter(function (a) { return a.action !== 'stage'; })
+				: (data.audit || []);
+			html += '<div class="mrf-panel-body">' + auditListHtml(auditRows, '还没有操作记录。') + '</div>';
 			html += '</section>';
 
 			html += '<section class="mrf-panel">';
@@ -2823,7 +2823,8 @@
 			html += '<div class="mrf-panel-body" id="mrf-tasks"></div>';
 			html += '</section>';
 
-			setToolbar(p.name, p.customerName || '');
+			// 项目名在页头（手机上工具栏标题隐藏，页头是唯一位置），工具栏只写页面名（1.32.4）
+			setToolbar('项目详情', '');
 			view.innerHTML = html;
 			renderTaskList(tasks);
 			bindProjectActions(p, data);
@@ -3125,6 +3126,22 @@
 		return { root: '全辖', dept2: '本省', dept3: '本部门', self: '本人', none: '无' }[scope] || '无';
 	}
 
+	/** 几组人员里一共几个人（按 uid 去重；兼岗的人只算一次） */
+	function distinctCount(lists) {
+		var seen = {};
+		var n = 0;
+		lists.forEach(function (list) {
+			(list || []).forEach(function (p) {
+				var k = p.uid || p.name;
+				if (!seen[k]) {
+					seen[k] = true;
+					n++;
+				}
+			});
+		});
+		return n;
+	}
+
 	function personCard(p) {
 		return '<span class="mrf-person"><b>' + esc(p.name) + '</b><em>' + esc(p.roleName) + '</em></span>';
 	}
@@ -3136,12 +3153,13 @@
 
 			html += '<section class="mrf-panel">';
 			html += '<div class="mrf-panel-head"><h2>组织架构<span class="mrf-count">' + esc(data.root) + '</span></h2>'
-				+ '<span class="mrf-ph-right"><span class="mrf-scopetag">' + num(data.total) + ' 人</span>'
+				+ '<span class="mrf-ph-right">'
 				+ (CAN_CONFIGURE ? '<a class="mrf-btn ghost sm" href="' + url('/settings') + '?tab=members">调整归属</a>' : '')
 				+ '</span></div>';
 			html += '<div class="mrf-panel-body mrf-orgbody">';
 
-			html += '<div class="mrf-orglv">一级 · 本部<em>' + data.hq.length + ' 人</em></div>';
+			// 人数按人去重（1.32.4）：兼岗的人在几个岗位位置上都出现，但只算一个人
+			html += '<div class="mrf-orglv">一级 · 本部<em>' + distinctCount([data.hq]) + ' 人</em></div>';
 			html += '<div class="mrf-orgrow">' + (data.hq.length
 				? data.hq.map(personCard).join('')
 				: emptyState(
@@ -3151,10 +3169,11 @@
 				)) + '</div>';
 
 			(data.depts || []).forEach(function (d) {
-				var count = (d.directors || []).length + (d.members || []).length;
+				var lists = [d.directors, d.members];
 				(d.children || []).forEach(function (c) {
-					count += (c.supervisors || []).length + (c.members || []).length;
+					lists.push(c.supervisors, c.members);
 				});
+				var count = distinctCount(lists);
 				html += '<div class="mrf-orgdept">';
 				html += '<div class="mrf-orgdept-head"><b>' + esc(d.name) + '</b><span>' + count + ' 人</span></div>';
 				html += '<div class="mrf-orgrow">' + ((d.directors || []).length
@@ -3194,8 +3213,8 @@
 				html += '<div class="mrf-orgrow">' + data.unassigned.map(function (p) {
 					return '<span class="mrf-person is-void"><b>' + esc(p.name) + '</b><em>' + esc(p.roleName) + '</em></span>';
 				}).join('') + '</div>';
-				html += '<p class="mrf-hint">把他们加进部门组和岗位组后，才会进入上面的架构和各自的数据范围。'
-					+ (CAN_CONFIGURE ? ' 现在可以直接在<a href="' + url('/settings') + '?tab=members">设置 → 人员归属</a>里一键调整。' : '')
+				html += '<p class="mrf-hint">把他们归到部门（部门组）后，才会进入上面的架构和各自的数据范围；岗位由系统管理员添加。'
+					+ (CAN_CONFIGURE ? ' 在<a href="' + url('/settings') + '?tab=members">设置 → 人员归属</a>里调整。' : '')
 					+ '</p>';
 				html += '</div>';
 			}
@@ -3216,15 +3235,7 @@
 			});
 			html += '</div></div></section>';
 
-			html += '<section class="mrf-panel">';
-			html += '<div class="mrf-panel-head"><h2>组名对照</h2></div>';
-			html += '<div class="mrf-panel-body"><details class="mrf-groupplan">'
-				+ '<summary>在 Nextcloud 建这些组并把人放进去</summary><ul>';
-			GROUP_PLAN.forEach(function (g) {
-				html += '<li><b>' + esc(g.group) + '</b><span>' + esc(g.scope) + '</span></li>';
-			});
-			html += '</ul></details></div></section>';
-
+			// 「组名对照」去掉（1.32.4）：面向配置人员、1.32 起已无岗位组，缺哪些部门组看设置页的配置体检
 			html += '</aside></div>';
 			setToolbar('组织', num(data.total) + ' 人');
 			view.innerHTML = html;
@@ -3390,13 +3401,14 @@
 		html += '<div class="mrf-panel-head"><h2>成员池、信审组与旧岗位组名</h2>'
 			+ '<span class="mrf-scopetag">岗位已改存岗位表</span></div>';
 		html += '<div class="mrf-panel-body">';
-		html += '<p class="mrf-hint">1.32 起<b>岗位不再看组名</b>：岗位在「人员归属」里逐条增删（可兼岗，只有系统管理员能改）。'
-			+ '下面的旧岗位组名只用于一次性导入（<code>occ reports:roles:import</code>）和体检里识别残留的旧岗位组。</p>';
+		html += '<p class="mrf-hint">1.32 起<b>岗位不再看组名</b>：岗位在「人员归属」里逐条增删（可兼岗，只有系统管理员能改）。</p>';
+		// 旧岗位组名只给一次性导入与体检用，默认折叠（1.32.4）
+		html += '<details class="mrf-setdetails mrf-legacyroles"><summary>旧岗位组名（仅用于 <code>occ reports:roles:import</code> 导入和体检识别残留组）</summary>';
 		html += '<div class="mrf-rolelines">';
 		ROLES.forEach(function (r) {
 			html += roleLine(r);
 		});
-		html += '</div>';
+		html += '</div></details>';
 		html += '<div class="mrf-three mrf-set-people">';
 		html += '<div class="mrf-field"><label>成员池<span class="mrf-tip">谁能进应用</span></label>'
 			+ tagsBox('staffGroups', cfg.staffGroups, '组名，回车添加') + '</div>';
@@ -3432,7 +3444,7 @@
 		   收进 <details>：默认折叠（标题行直接写清「只读诊断」），
 		   有问题时自动展开提示。放在主栏是因为它体检的就是上面这些配置。 */
 		var healthN = HEALTH ? (HEALTH.total || 0) : 0;
-		var diagBad = warnings.length > 0 || (SET.missingGroups || []).length > 0 || healthN > 0;
+		var diagBad = warnings.length > 0 || healthN > 0;
 		html += '<details class="mrf-panel mrf-diagbox"' + (diagBad ? ' open' : '') + '>';
 		html += '<summary class="mrf-diagbox-sum"><h2>配置体检'
 			+ (diagBad ? '<span class="mrf-scopetag is-warn">' + (warnings.length + healthN) + ' 项待处理</span>'
@@ -3457,18 +3469,7 @@
 		html += impactHtml(imp);
 		html += '</div></section>';
 
-		var missing = SET.missingGroups || [];
-		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>建议建的部门组</h2>'
-			+ (missing.length ? '<span class="mrf-scopetag is-warn">缺 ' + missing.length + ' 个</span>' : '<span class="mrf-scopetag">齐全</span>')
-			+ '</div>'
-			+ '<div class="mrf-panel-body"><details class="mrf-groupplan"><summary>按当前配置应当建 '
-			+ (SET.groupPlan || []).length + ' 个组</summary><ul>';
-		(SET.groupPlan || []).forEach(function (g) {
-			var missing = (SET.missingGroups || []).indexOf(g.group) >= 0;
-			html += '<li><b>' + esc(g.group) + '</b><span class="' + (missing ? 'is-warn' : '') + '">'
-				+ (missing ? '未建' : '已存在') + '</span></li>';
-		});
-		html += '</ul></details></div></section>';
+		// 「建议建的部门组」去掉（1.32.4）：缺哪些组已在体检第一类「配置里写了、Nextcloud 里不存在的组」里列出
 
 		html += '</details>';
 
@@ -3484,8 +3485,7 @@
 
 		var nav = '<div class="mrf-setnav" role="tablist">'
 			+ '<button type="button" class="mrf-setnav-btn' + (MEM.tab === 'structure' ? ' is-active' : '') + '" data-tab="structure">部门与岗位</button>'
-			+ '<button type="button" class="mrf-setnav-btn' + (MEM.tab === 'members' ? ' is-active' : '') + '" data-tab="members">人员归属'
-			+ '<em id="nav-mem-n">' + num((ROSTER.stats || {}).total || 0) + '</em></button>'
+			+ '<button type="button" class="mrf-setnav-btn' + (MEM.tab === 'members' ? ' is-active' : '') + '" data-tab="members">人员归属</button>'
 			+ '</div>';
 
 		// 二级标签与保存动作同一条工具条：避免页面顶部叠两条横幅
@@ -3559,21 +3559,10 @@
 		return (ROSTER && ROSTER.stats) || {};
 	}
 
-	function memStatsHtml() {
-		var st = memStats();
-		return '<div><b>' + num(st.total || 0) + '</b><span>成员</span></div>'
-			+ (st.sysadmin ? '<div><b>' + num(st.sysadmin) + '</b><span>系统管理员</span></div>' : '')
-			+ '<div><b>' + num(st.assigned || 0) + '</b><span>已归部门</span></div>'
-			+ '<div class="' + (st.noDept ? 'is-warn' : '') + '"><b>' + num(st.noDept || 0) + '</b><span>未归部门</span></div>'
-			+ '<div class="' + (st.noRole ? 'is-warn' : '') + '"><b>' + num(st.noRole || 0) + '</b><span>未分岗位</span></div>'
-			+ (st.noPool ? '<div class="is-warn"><b>' + num(st.noPool) + '</b><span>不在成员池</span></div>' : '');
-	}
-
 	function memberPane() {
 		var st = memStats();
 		var html = '<section class="mrf-panel">';
-		html += '<div class="mrf-panel-head"><h2>人员归属<span class="mrf-count">谁能看到谁的数据，就靠这里定</span></h2>'
-			+ '<span class="mrf-scopetag">' + num(st.total || 0) + ' 人</span></div>';
+		html += '<div class="mrf-panel-head"><h2>人员归属<span class="mrf-count">谁能看到谁的数据，就靠这里定</span></h2></div>';
 		html += '<div class="mrf-panel-body">';
 		html += '<p class="mrf-hint"><b>部门</b>写 Nextcloud 部门组（成员池、信审组、管理员组、旧岗位组都不会被改）；'
 			+ '<b>岗位</b>存在应用的岗位表，一个人可以<b>兼任多个岗位</b>，每条岗位自带范围，权限取并集：'
@@ -3581,7 +3570,7 @@
 			+ (CAN_EDIT_ROLES ? '' : '<b>岗位只有系统管理员能改</b>，这里只能调部门。')
 			+ '没有岗位记录的成员按客户经理算。系统管理员由 Nextcloud 管理员账号决定。</p>';
 
-		html += '<div class="mrf-setstats is-mem" id="mem-stats">' + memStatsHtml() + '</div>';
+		// 统计条去掉（1.32.4）：总数 / 未归部门 / 未分岗位 / 不在成员池 就是下面筛选按钮上的数字，只留那一处
 
 
 		html += '<div class="mrf-membar">'
@@ -3614,16 +3603,20 @@
 		return html;
 	}
 
-	function memChip(key, label) {
+	function memChipCount(key) {
 		var st = memStats();
-		var n = key === 'all' ? st.total : key === 'nodept' ? st.noDept : key === 'norole' ? st.noRole : st.noPool;
+		return key === 'all' ? st.total : key === 'nodept' ? st.noDept : key === 'norole' ? st.noRole : st.noPool;
+	}
+
+	function memChip(key, label) {
+		var n = memChipCount(key);
 		return '<button type="button" class="mrf-memchip' + (MEM.filter === key ? ' is-active' : '') + '" data-f="'
 			+ key + '">' + esc(label) + (n ? '<em>' + num(n) + '</em>' : '') + '</button>';
 	}
 
 	function memMatch(m) {
-		var cross = m.scope === 'root';
-		if (MEM.filter === 'nodept' && (m.dept3 !== '' || m.dept2 !== '' || cross)) {
+		// 「未归部门」用后端 Membership::needsDept 的结果，与统计、体检一致（1.32.4）
+		if (MEM.filter === 'nodept' && !m.needsDept) {
 			return false;
 		}
 		if (MEM.filter === 'norole' && (m.isAdmin || explicitRoles(m).length > 0)) {
@@ -3869,14 +3862,19 @@
 		view.querySelectorAll('[data-memsort]').forEach(function (b) {
 			b.classList.toggle('is-on', b.dataset.memsort === MEM.sort);
 		});
-		var stats = document.getElementById('mem-stats');
-		if (stats) {
-			stats.innerHTML = memStatsHtml();
-		}
-		var navN = document.getElementById('nav-mem-n');
-		if (navN) {
-			navN.textContent = num(memStats().total || 0);
-		}
+		// 岗位 / 部门调整后筛选按钮上的计数跟着变
+		view.querySelectorAll('.mrf-memchip').forEach(function (b) {
+			var n = memChipCount(b.dataset.f);
+			var em = b.querySelector('em');
+			if (n && !em) {
+				em = document.createElement('em');
+				b.appendChild(em);
+			}
+			if (em) {
+				em.textContent = n ? num(n) : '';
+				em.hidden = !n;
+			}
+		});
 		var all = document.getElementById('mem-all');
 		if (all) {
 			var list = ((ROSTER && ROSTER.members) || []).filter(memMatch);
@@ -4267,43 +4265,26 @@
 	}
 
 	function impactHtml(imp) {
-		if (!imp || !imp.total) {
-			return '<p class="mrf-hint">成员池里还没有人。先把人加进「成员池」里的组，或改这里的组名去对上已有的组。</p>';
-		}
-		var html = '<div class="mrf-setstats">'
-			+ '<div><b>' + imp.total + '</b><span>成员</span></div>'
-			+ '<div><b>' + imp.assigned + '</b><span>已归部门</span></div>'
-			+ '<div class="' + (imp.noDept ? 'is-warn' : '') + '"><b>' + imp.noDept + '</b><span>未归部门</span></div>'
-			+ '</div>';
-
+		// 1.32.4：人数、未归部门、没有岗位的人只在「人员归属」与体检里出现；这里只留按岗位人数与失效部门编码的项目
 		var rows = '';
 		ROLES.forEach(function (r) {
-			var n = (imp.byRole || {})[r.id] || 0;
+			var n = ((imp || {}).byRole || {})[r.id] || 0;
 			if (!n) {
 				return;
 			}
 			rows += '<div class="mrf-dist-row"><span>' + esc(r.name) + '</span><b>' + n + ' 人</b></div>';
 		});
+		var html = rows ? '<div class="mrf-dist">' + rows + '</div>'
+			: '<p class="mrf-hint">成员池里还没有人。先把人加进「成员池」里的组，或改这里的组名去对上已有的组。</p>';
 		if (rows) {
-			html += '<div class="mrf-dist">' + rows + '</div>';
+			html += '<p class="mrf-hint">兼岗的人在每个岗位下各算一次。</p>';
 		}
-		if (imp.noRole) {
-			html += '<p class="mrf-warnline">有 ' + imp.noRole + ' 人在岗位表里没有岗位，按「客户经理」处理（不在成员池的为「未分配角色」）。</p>';
-		}
-		if (imp.orphanProjects && imp.orphanProjects.length) {
+		if (imp && imp.orphanProjects && imp.orphanProjects.length) {
 			html += '<p class="mrf-warnline">有 ' + imp.orphanProjects.length + ' 个项目的部门编码已不在配置里，'
 				+ '这些项目会从部门看板掉到「未分配」：'
 				+ esc(imp.orphanProjects.slice(0, 3).map(function (p) {
 					return p.name;
 				}).join('、')) + (imp.orphanProjects.length > 3 ? ' 等' : '') + '。</p>';
-		}
-		if (imp.noDeptMembers && imp.noDeptMembers.length) {
-			html += '<details class="mrf-setdetails"><summary>未归部门的人（' + imp.noDeptMembers.length + '）</summary>'
-				+ '<div class="mrf-chips">';
-			imp.noDeptMembers.slice(0, 40).forEach(function (m) {
-				html += '<span class="mrf-chip" title="' + esc(m.roleName) + '">' + esc(m.name) + '</span>';
-			});
-			html += '</div></details>';
 		}
 		return html;
 	}

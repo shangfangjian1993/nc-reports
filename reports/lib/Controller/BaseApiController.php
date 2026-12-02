@@ -271,14 +271,6 @@ abstract class BaseApiController extends Controller {
 	 * @return array<string, int>
 	 */
 	protected function roleCounts(array $members): array {
-		$out = [];
-		foreach ($members as $m) {
-			$id = (string)($m['roleId'] ?? '');
-			if ($id === '') {
-				continue;
-			}
-			$out[$id] = ($out[$id] ?? 0) + 1;
-		}
-		return $out;
+		return \OCA\MsflReport\Service\Role::countByRole($members);
 	}
 }

@@ -510,6 +510,34 @@ class Role {
 	}
 
 	/**
+	 * 按岗位数人（1.32.4 起概览「岗位构成」、组织页、设置「当前影响」共用）：
+	 * 每人担任的每个岗位各计一次（兼岗的人在几个岗位下都算，同一岗位兼两个部门只算一次）；
+	 * 没有 roles 的旧式行按 roleId 算。系统管理员、未分配不计。
+	 *
+	 * @param array<int, array> $members 带 roles（或 roleId）的成员行
+	 * @return array<string, int>
+	 */
+	public static function countByRole(array $members): array {
+		$out = [];
+		foreach ($members as $m) {
+			$ids = [];
+			foreach (($m['roles'] ?? []) as $r) {
+				$ids[(string)($r['id'] ?? '')] = true;
+			}
+			if ($ids === []) {
+				$ids[(string)($m['roleId'] ?? '')] = true;
+			}
+			foreach (array_keys($ids) as $id) {
+				if ($id === '' || $id === self::NONE || $id === self::SYSADMIN) {
+					continue;
+				}
+				$out[$id] = ($out[$id] ?? 0) + 1;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * 数据范围描述，用于页面提示。
 	 */
 	public static function scopeHint(array $me): string {

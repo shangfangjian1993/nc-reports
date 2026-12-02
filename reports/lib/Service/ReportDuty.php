@@ -146,6 +146,66 @@ class ReportDuty {
 	}
 
 	/**
+	 * 按部门汇总本周业绩与已交人数（部门看板与目标达成率共用，1.32.4）。
+	 *
+	 * 每个成员按其部门（三级部门 dept3、省 dept2；没有部门落在 ''）计一次：
+	 * 省行 = 本省合计（含下属各部），三级部门行只是明细，两层不相加。
+	 * 只认正式提交过的周报（ReportLock::isHandedIn）；submitted 只数需要写周报的人（与 due 同口径），
+	 * 业绩数字照常累加历史周报（不需要写周报的人以前交的）。名单外的人的周报不计。
+	 *
+	 * @param array<int, array> $members staffMembers() 的行（uid / dept2 / dept3 / mustReport）
+	 * @param iterable<\OCA\MsflReport\Db\Report> $reports
+	 * @return array<string, array{submitted: int, weekInvest: int, weekLease: int}>
+	 */
+	public static function deptInvest(array $members, iterable $reports): array {
+		$byUid = [];
+		foreach ($members as $m) {
+			$byUid[(string)$m['uid']] = $m;
+		}
+		$out = [];
+		foreach ($reports as $r) {
+			$m = $byUid[(string)$r->getUserId()] ?? null;
+			if ($m === null || !ReportLock::isHandedIn($r)) {
+				continue;
+			}
+			$counts = self::isDue($m) ? 1 : 0;
+			$keys = [(string)($m['dept2'] ?? '')];
+			$leaf = (string)($m['dept3'] ?? '');
+			if ($leaf !== '') {
+				$keys[] = $leaf;
+			}
+			foreach ($keys as $k) {
+				$out[$k] ??= ['submitted' => 0, 'weekInvest' => 0, 'weekLease' => 0];
+				$out[$k]['submitted'] += $counts;
+				$out[$k]['weekInvest'] += (int)$r->getInvestAmount();
+				$out[$k]['weekLease'] += (int)$r->getLeaseCount();
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * 只留名单里的人（及本人）的周报：概览业绩、团队周报页业绩都先过这一道（1.32.4 起两处同一口径）。
+	 *
+	 * @param array<int, array> $members
+	 * @param iterable<\OCA\MsflReport\Db\Report> $reports
+	 * @return array<int, \OCA\MsflReport\Db\Report>
+	 */
+	public static function reportsOf(array $members, iterable $reports, string $selfUid = ''): array {
+		$keep = array_fill_keys(array_map(static fn (array $m): string => (string)$m['uid'], $members), true);
+		if ($selfUid !== '') {
+			$keep[$selfUid] = true;
+		}
+		$out = [];
+		foreach ($reports as $r) {
+			if (isset($keep[(string)$r->getUserId()])) {
+				$out[] = $r;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * 概览「按部门看」：谁还没交，按省分组、省下列三级部门。
 	 *
 	 * 部门看板的省级行本身就是本省合计（已包含下属各部的人），所以：
