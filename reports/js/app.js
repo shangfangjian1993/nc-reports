@@ -606,16 +606,20 @@
 				}
 				html += '</section>';
 			} else {
-				html += '<section class="mrf-hero' + (report ? '' : ' is-todo') + '">';
+				// 已交只认正式提交 / 封存 / 退回（后端 myLock.handedIn）；只存了草稿仍是「未提交」
+				var myLock = data.myLock || {};
+				var handedIn = myLock.handedIn !== undefined ? !!myLock.handedIn : !!(report && report.submittedAt);
+				var isDraft = !!report && !handedIn;
+				html += '<section class="mrf-hero' + (handedIn ? '' : ' is-todo') + '">';
 				html += '<div class="mrf-hero-text">';
 				html += '<span class="mrf-eyebrow">' + esc(data.week.label) + '</span>';
-				html += '<h2>' + (report ? '本周汇报已提交' : '本周汇报还没提交') + '</h2>';
-				html += '<p>' + (report
+				html += '<h2>' + (handedIn ? '本周汇报已提交' : (isDraft ? '本周汇报只存了草稿，还没提交' : '本周汇报还没提交')) + '</h2>';
+				html += '<p>' + (handedIn
 					? '投放 ' + num(report.investAmount) + ' 万元 · 起租 ' + num(report.leaseCount) + ' 笔 · 状态「' + esc(report.mood || '正常') + '」'
-					: '请在本周五 17:00 前填写本周业绩与项目推进情况') + '</p>';
+					: (isDraft ? '草稿不算已交，请在本周五 17:00 前正式提交' : '请在本周五 17:00 前填写本周业绩与项目推进情况')) + '</p>';
 				html += '</div>';
 				html += '<div class="mrf-hero-actions">';
-				html += '<a class="mrf-btn" href="' + url('/report') + '">' + (report ? '查看 / 修改' : '去填写') + '</a>';
+				html += '<a class="mrf-btn" href="' + url('/report') + '">' + (handedIn ? '查看 / 修改' : (isDraft ? '继续填写并提交' : '去填写')) + '</a>';
 				html += '</div></section>';
 			}
 			var businessUser = !IS_SYSADMIN;
@@ -661,7 +665,7 @@
 
 			/* ---- 管理视角：提交进度是一个完整板块（进度+部门分布+未提交名单） ---- */
 			if (CAN.team) {
-				html += submitProgress(team, data.depts || []);
+				html += submitProgress(team, data.depts || [], data.submitGaps);
 			} else if (businessUser) {
 				/* ---- 员工视角：唯一需要「我做动作」的板块提到最前 ---- */
 				html += '<section class="mrf-panel mrf-taskpanel">';
@@ -736,7 +740,44 @@
 	 * 合并前这块信息散在三处 —— KPI 第4格、部门看板每行的「汇报 x/y」、
 	 * 页面底部的「本周未提交」名单。现在只留这里一处。
 	 */
-	function submitProgress(team, depts) {
+	/**
+	 * 「按部门看」的分组：优先用后端 submitGaps（ReportDuty::deptGaps）；
+	 * 老接口没有时按同样规则在前端算 —— 省行独立、三级部门只作省下明细，不相加。
+	 */
+	function gapsOf(depts, gapData) {
+		if (gapData && gapData.groups) {
+			return gapData;
+		}
+		var groups = [];
+		var byId = {};
+		var row = function (d) {
+			var due = d.due === undefined ? d.members : d.due;
+			var sub = Math.min(due, d.submitted || 0);
+			return { id: d.id, name: d.name, due: due, submitted: sub, gap: due - sub, children: [] };
+		};
+		(depts || []).forEach(function (d) {
+			if (d.level === 2) {
+				byId[d.id] = row(d);
+				groups.push(byId[d.id]);
+			}
+		});
+		(depts || []).forEach(function (d) {
+			if (d.level === 3 && byId[d.parent]) {
+				var c = row(d);
+				if (c.gap > 0) {
+					byId[d.parent].children.push(c);
+				}
+			}
+		});
+		groups = groups.filter(function (g) {
+			return g.gap > 0;
+		});
+		var gap = 0;
+		groups.forEach(function (g) { gap += g.gap; });
+		return { gap: gap, groups: groups };
+	}
+
+	function submitProgress(team, depts, gapData) {
 		var total = (team && team.total) || 0;
 		var done = (team && team.submitted) || 0;
 		if (!total) {
@@ -756,43 +797,32 @@
 			: (SCOPE === 'self' ? '你还没提交本周汇报。'
 				: SCOPE_WORD[SCOPE] + '范围内已提交 ' + done + ' 人，还有 ' + pending.length + ' 人没交。')) + '</p>';
 
-		// 部门维度：谁没交，按部门分组，取代原来散落在看板行里的「汇报 x/y」
-		// 部门多时收进折叠：默认给结论（「差 N 人」），展开看是哪个部门
-		var groups = {};
-		(depts || []).forEach(function (d) {
-			if (d.level !== 2 && d.level !== 3) {
-				return;
-			}
-			// 应交人数只算客户经理、业务主管（d.due）；老接口没有 due 时退回成员数
-			var dueN = d.due === undefined ? d.members : d.due;
-			if (d.submitted >= dueN) {
-				return;
-			}
-			groups[d.id] = groups[d.id] || { name: d.name, done: d.submitted, total: dueN, id: d.id };
-		});
-		var gk = Object.keys(groups);
-		if (gk.length) {
-			var gapTotal = 0;
-			gk.forEach(function (k) { gapTotal += groups[k].total - groups[k].done; });
-			if (gk.length > 4) {
-				html += '<details class="mrf-pendingfold"><summary>按部门看（' + gk.length + ' 个部门，差 ' + gapTotal + ' 人）</summary>';
-				html += '<div class="mrf-dist mrf-dist-gap">';
-				gk.forEach(function (k) {
-					var g = groups[k];
-					html += '<div class="mrf-dist-row"><span>' + esc(g.name) + '</span>'
-						+ '<b>' + g.done + ' / ' + g.total + '</b>'
-						+ '<em class="is-warn">差 ' + (g.total - g.done) + ' 人</em></div>';
+		// 部门维度：谁没交，按省分组、省下列三级部门（1.32.2）。
+		// 省行就是本省合计（已含下属各部），三级部门只是明细，两层不相加；
+		// 总差额 = 应交 - 已交（team，mustReport 口径），不再把省、部两层的差加在一起（以前会重复计数）。
+		var gaps = gapsOf(depts, gapData);
+		if (gaps.groups.length) {
+			var gapTotal = Math.max(0, total - done);
+			var leafCount = 0;
+			gaps.groups.forEach(function (g) { leafCount += g.children.length; });
+			var gapRows = '<div class="mrf-dist mrf-dist-gap">';
+			gaps.groups.forEach(function (g) {
+				gapRows += '<div class="mrf-dist-row is-l2"><span>' + esc(g.name || '未分配部门')
+					+ (g.children.length ? '<small>本省合计</small>' : '') + '</span>'
+					+ '<b>' + g.submitted + ' / ' + g.due + '</b>'
+					+ '<em class="is-warn">差 ' + g.gap + ' 人</em></div>';
+				g.children.forEach(function (c) {
+					gapRows += '<div class="mrf-dist-row is-l3"><span>' + esc(c.name) + '</span>'
+						+ '<b>' + c.submitted + ' / ' + c.due + '</b>'
+						+ '<em class="is-warn">差 ' + c.gap + ' 人</em></div>';
 				});
-				html += '</div></details>';
+			});
+			gapRows += '</div>';
+			if (gaps.groups.length + leafCount > 4) {
+				html += '<details class="mrf-pendingfold"><summary>按部门看（' + gaps.groups.length + ' 个省/部门，共差 ' + gapTotal + ' 人）</summary>'
+					+ gapRows + '</details>';
 			} else {
-				html += '<div class="mrf-dist mrf-dist-gap">';
-				gk.forEach(function (k) {
-					var g = groups[k];
-					html += '<div class="mrf-dist-row"><span>' + esc(g.name) + '</span>'
-						+ '<b>' + g.done + ' / ' + g.total + '</b>'
-						+ '<em class="is-warn">差 ' + (g.total - g.done) + ' 人</em></div>';
-				});
-				html += '</div>';
+				html += gapRows;
 			}
 		}
 
@@ -2011,7 +2041,7 @@
 				return r.due !== false;
 			});
 			var extra = allRows.filter(function (r) {
-				return r.due === false && r.submitted;
+				return r.due === false && (r.hasReport !== undefined ? r.hasReport : r.submitted);
 			});
 			var pct = data.total ? Math.round(data.submitted * 100 / data.total) : 0;
 			var invest = 0;
@@ -2085,7 +2115,10 @@
 					html += '<div class="mrf-chips">';
 					lack.forEach(function (r) {
 						var title = (r.deptName || '') + (r.roleName ? ' · ' + r.roleName : '');
-						html += '<span class="mrf-chip" title="' + esc(title) + '">' + esc(r.name) + '</span>';
+						// 只存了草稿的人也在未交名单里，名字后标「草稿」以区分没写的人
+						var draft = (r.lock && r.lock.status === 'draft') || (r.hasReport && !r.submitted);
+						html += '<span class="mrf-chip' + (draft ? ' is-draft' : '') + '" title="' + esc(title) + '">' + esc(r.name)
+							+ (draft ? '<small>草稿</small>' : '') + '</span>';
 					});
 					html += '</div>';
 				}
@@ -2095,8 +2128,9 @@
 						var lk = r.lock || {};
 						html += '<div class="mrf-teamrow">';
 						html += '<span class="mrf-teamrow-name">' + esc(r.name) + '</span>';
-						html += '<span class="mrf-teamrow-state is-' + esc(lk.state || 'open') + '">'
-							+ esc(lk.label || (r.submitted ? '已提交' : '未提交')) + '</span>';
+						html += '<span class="mrf-teamrow-state is-' + esc(lk.state || 'open')
+							+ (lk.status ? ' is-' + esc(lk.status) : '') + '">'
+							+ esc(lk.label || (r.submitted ? '已提交' : (r.hasReport ? '草稿（未提交）' : '未提交'))) + '</span>';
 						if (lk.state === 1) {
 							html += '<button type="button" class="mrf-btn ghost sm" data-return="' + esc(r.uid) + '">退回修改</button>';
 						} else if (lk.state === 2) {

@@ -6,10 +6,12 @@ namespace OCA\MsflReport\Tests\Unit;
 
 use OCA\MsflReport\BackgroundJob\WeeklyReminder;
 use OCA\MsflReport\Db\AuditMapper;
+use OCA\MsflReport\Db\Report;
 use OCA\MsflReport\Db\ReportMapper;
 use OCA\MsflReport\Migration\AutoImportRoles;
 use OCA\MsflReport\Service\Membership;
 use OCA\MsflReport\Service\ReportDuty;
+use OCA\MsflReport\Service\ReportLock;
 use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\RoleImporter;
 use OCA\MsflReport\Service\RoleStore;
@@ -237,7 +239,12 @@ final class ReportDutyTest extends BaseTestCase {
 	public function testWeeklyReminderNotifiesOnlyDueUsersWhoHaveNotSubmitted(): void {
 		$duty = new ReportDuty($this->gm, $this->seedPool());
 		$reports = $this->createStub(ReportMapper::class);
-		$reports->method('userIdsByWeek')->willReturn(['sup1', 'gm']);
+		// sup1、gm 已提交；am1 只存了草稿 —— 草稿不算已交，照样催（1.32.2）
+		$reports->method('findByWeek')->willReturn([
+			$this->weekReport('sup1', 1796020000),
+			$this->weekReport('gm', 1796020000),
+			$this->weekReport('am1', 0),
+		]);
 
 		$notified = [];
 		$nm = $this->createStub(INotificationManager::class);
@@ -256,6 +263,109 @@ final class ReportDutyTest extends BaseTestCase {
 		$sent = $job->remind('2026-W49');
 		$this->assertSame(['am1', 'dual_da', 'norow'], $notified, '总监、渠道、总经理、管理员、信审、成员池外的人都不催');
 		$this->assertSame(3, $sent);
+	}
+
+	private function weekReport(string $uid, int $submittedAt, int $lockState = ReportLock::OPEN): Report {
+		$r = new Report();
+		$r->setUserId($uid);
+		$r->setWeekKey('2026-W49');
+		$r->setSubmittedAt($submittedAt);
+		$r->setLockState($lockState);
+		return $r;
+	}
+
+	// ---------------------------------------------------------------- 1.32.2 草稿不算已交
+
+	public function testHandedInUidsSkipDrafts(): void {
+		$uids = ReportDuty::handedInUids([
+			$this->weekReport('sub', 1796020000),
+			$this->weekReport('draft', 0),
+			$this->weekReport('locked', 0, ReportLock::LOCKED),
+			$this->weekReport('returned', 1796020000, ReportLock::RETURNED),
+		]);
+		$this->assertSame(['sub', 'locked', 'returned'], $uids);
+		$this->assertSame([], ReportDuty::handedInUids([]));
+	}
+
+	public function testTallyTreatsDraftAsPending(): void {
+		$members = [
+			['uid' => 'a', 'name' => 'A', 'mustReport' => true],
+			['uid' => 'b', 'name' => 'B', 'mustReport' => true],
+			['uid' => 'c', 'name' => 'C', 'mustReport' => true],
+		];
+		$t = ReportDuty::tally($members, ReportDuty::handedInUids([
+			$this->weekReport('a', 1796020000),
+			$this->weekReport('b', 0),
+		]));
+		$this->assertSame(3, $t['total']);
+		$this->assertSame(1, $t['submitted']);
+		$this->assertSame(['b', 'c'], array_column($t['pending'], 'uid'), '草稿和没写的人都在未交名单里');
+	}
+
+	// ---------------------------------------------------------------- 1.32.2 按部门看：省、部两级不相加
+
+	/**
+	 * 与 staging 1.32.1 截图同构的部门看板：湖北 2/7（一部 2/4、二部 0/2、三部 0/1）、河南 2/2、
+	 * 湖南 0/2（一部 0/2）、江西 1/1、未分配 0/1。应交 13、已交 5，实际差 8；旧前端两层相加得 15。
+	 */
+	private function stagingLikeBoard(): array {
+		$r = static fn (string $id, int $level, string $parent, int $due, int $sub): array =>
+			['id' => $id, 'name' => $id, 'level' => $level, 'parent' => $parent, 'members' => $due + 1, 'due' => $due, 'submitted' => $sub];
+		return [
+			$r('hb', 2, '', 7, 2), $r('hb1', 3, 'hb', 4, 2), $r('hb2', 3, 'hb', 2, 0), $r('hb3', 3, 'hb', 1, 0),
+			$r('hn', 2, '', 2, 2), $r('hn1', 3, 'hn', 1, 1), $r('hn2', 3, 'hn', 1, 1),
+			$r('hun', 2, '', 2, 0), $r('hun1', 3, 'hun', 2, 0),
+			$r('jx', 2, '', 1, 1), $r('jx1', 3, 'jx', 1, 1),
+			$r('', 2, '', 1, 0),
+		];
+	}
+
+	public function testDeptGapsCountEachMemberOnce(): void {
+		$g = ReportDuty::deptGaps($this->stagingLikeBoard());
+		$this->assertSame(8, $g['gap'], '总差额只按省一层累加 = 应交 13 - 已交 5');
+		$this->assertSame(['hb', 'hun', ''], array_column($g['groups'], 'id'), '只列有差额的省（含未分配部门）');
+		$hb = $g['groups'][0];
+		$this->assertSame([7, 2, 5], [$hb['due'], $hb['submitted'], $hb['gap']], '省行显示本省合计');
+		$this->assertSame(['hb1', 'hb2', 'hb3'], array_column($hb['children'], 'id'));
+		$this->assertSame(5, array_sum(array_column($hb['children'], 'gap')), '省下各部之和等于省合计，但不再加进总数');
+		$this->assertSame([], $g['groups'][2]['children']);
+	}
+
+	public function testDeptGapsMatchesTally(): void {
+		// 总差额与 tally 的 应交 - 已交 一致（同一批可见成员）
+		$members = [];
+		foreach ([['a', 'hb', 'hb1', true], ['b', 'hb', 'hb1', true], ['c', 'hb', 'hb2', true], ['d', 'hb', '', false],
+			['e', 'hn', 'hn1', true], ['f', '', '', true]] as [$uid, $d2, $d3, $must]) {
+			$members[] = ['uid' => $uid, 'name' => $uid, 'dept2' => $d2, 'dept3' => $d3, 'mustReport' => $must];
+		}
+		$handed = ['a', 'd', 'e'];
+		$t = ReportDuty::tally($members, $handed);
+		// 按 deptBoard 的规则摊到省、部两级（成员同时计入省行和所在三级部门行）
+		$rows = [];
+		$add = static function (array &$rows, string $id, int $level, string $parent, bool $due, bool $sub): void {
+			$rows[$id] ??= ['id' => $id, 'name' => $id, 'level' => $level, 'parent' => $parent, 'members' => 0, 'due' => 0, 'submitted' => 0];
+			$rows[$id]['members']++;
+			$rows[$id]['due'] += $due ? 1 : 0;
+			$rows[$id]['submitted'] += ($due && $sub) ? 1 : 0;
+		};
+		foreach ($members as $m) {
+			$sub = in_array($m['uid'], $handed, true);
+			$add($rows, $m['dept2'], 2, '', $m['mustReport'], $sub);
+			if ($m['dept3'] !== '') {
+				$add($rows, $m['dept3'], 3, $m['dept2'], $m['mustReport'], $sub);
+			}
+		}
+		$g = ReportDuty::deptGaps(array_values($rows));
+		$this->assertSame($t['total'] - $t['submitted'], $g['gap']);
+		$this->assertSame(3, $g['gap']);
+	}
+
+	public function testDeptGapsEmptyWhenAllHandedIn(): void {
+		$g = ReportDuty::deptGaps([
+			['id' => 'hb', 'name' => '湖北', 'level' => 2, 'parent' => '', 'members' => 3, 'due' => 2, 'submitted' => 2],
+			['id' => 'hb1', 'name' => '一部', 'level' => 3, 'parent' => 'hb', 'members' => 3, 'due' => 2, 'submitted' => 2],
+		]);
+		$this->assertSame(['gap' => 0, 'groups' => []], $g);
 	}
 
 	public function testWeeklyReminderWithNobodyDue(): void {

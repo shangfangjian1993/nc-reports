@@ -5951,6 +5951,31 @@
 	color: var(--mrf-warn-text);
 }
 
+/* 1.32.2：省行是本省合计，三级部门作为省下明细缩进显示（两层不相加） */
+.mrf-dist-gap .mrf-dist-row.is-l2 span {
+	font-weight: 600;
+}
+
+.mrf-dist-gap .mrf-dist-row.is-l2 small,
+.mrf-chip.is-draft small {
+	margin-left: 6px;
+	color: var(--mrf-muted);
+	font-size: 11px;
+	font-weight: 400;
+}
+
+.mrf-dist-gap .mrf-dist-row.is-l3 span {
+	padding-left: 14px;
+	color: var(--mrf-muted);
+}
+
+/* 团队周报：未提交 / 草稿（未提交）都算未交，用警示色；草稿另带小字 */
+.mrf-teamrow-state.is-missing,
+.mrf-teamrow-state.is-draft {
+	color: var(--mrf-warn-text);
+	background: color-mix(in srgb, var(--mrf-warn-text) 10%, transparent);
+}
+
 /* 人名清单前的间距，和上方部门行分开 */
 .mrf-submitpanel .mrf-chips {
 	margin-top: 12px;

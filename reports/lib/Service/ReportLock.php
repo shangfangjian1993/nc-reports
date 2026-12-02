@@ -16,6 +16,10 @@ use OCA\MsflReport\Db\Report;
  *
  * 「能不能改」与「有没有 manage 权限」是两件事：
  * 管理员（总经理 / 助理 / 系统管理员）永远能改，还能把别人的周报退回。
+ *
+ * 「算不算已交」（1.32.2，isHandedIn）：正式提交过（submitted_at > 0），或被管理员封存 / 退回过。
+ * 没有记录 =「未提交」；有记录但只存了草稿 =「草稿（未提交）」，二者都算未交。
+ * 应交统计（概览提交进度、部门差额、团队周报页、周五催报）都只认这一处。
  */
 class ReportLock {
 
@@ -47,6 +51,21 @@ class ReportLock {
 	}
 
 	/**
+	 * 这份周报算不算「已交」：正式提交过，或已被管理员封存 / 退回（按原样计入已交）。
+	 * 没有记录、只存了草稿都不算。
+	 */
+	public static function isHandedIn(?Report $report): bool {
+		if ($report === null) {
+			return false;
+		}
+		if ((int)$report->getSubmittedAt() > 0) {
+			return true;
+		}
+		$state = (int)$report->getLockState();
+		return $state === self::LOCKED || $state === self::RETURNED;
+	}
+
+	/**
 	 * 能不能管理别人的周报（退回、封存）。
 	 */
 	public static function canManage(array $me): bool {
@@ -56,7 +75,10 @@ class ReportLock {
 	/**
 	 * 状态说明，给前端显示。
 	 *
-	 * @return array{state: int, locked: bool, label: string, hint: string, deadline: int}
+	 * status：missing 没有记录 / draft 只存了草稿 / submitted 已提交 / closed 已提交且已截止 /
+	 *         returned 已退回 / locked 已封存。handedIn 与 isHandedIn() 一致。
+	 *
+	 * @return array{state: int, status: string, locked: bool, label: string, hint: string, deadline: int, submitted: bool, handedIn: bool}
 	 */
 	public static function describe(?Report $report, array $me, int $now = 0): array {
 		$now = $now > 0 ? $now : time();
@@ -66,30 +88,47 @@ class ReportLock {
 		$locked = self::isLocked($report, $me, $now);
 		$submitted = $report !== null && (int)$report->getSubmittedAt() > 0;
 
-		if ($state === self::LOCKED) {
+		if ($report === null) {
+			$status = 'missing';
+			$label = '未提交';
+			$hint = '本周还没有周报。';
+		} elseif ($state === self::LOCKED) {
+			$status = 'locked';
 			$label = '已封存';
 			$hint = '这份周报被管理员封存，只有管理员能改。';
 		} elseif ($state === self::RETURNED) {
+			$status = 'returned';
 			$label = '已退回修改';
 			$hint = '管理员退回了这份周报，请在截止时间后补上。';
+		} elseif (!$submitted) {
+			// 只存了草稿：不算已交
+			$status = 'draft';
+			if ($locked) {
+				$label = '草稿（未提交，已截止）';
+				$hint = '只保存了草稿、没有正式提交；本周已于周五 17:00 截止，如需补交请联系总经理退回。';
+			} else {
+				$label = '草稿（未提交）';
+				$hint = '只保存了草稿，还没正式提交，不算已交。';
+			}
 		} elseif ($locked) {
+			$status = 'closed';
 			$label = '已截止';
 			$hint = '本周提交已于周五 17:00 截止，如需修改请联系总经理退回。';
-		} elseif ($submitted) {
+		} else {
+			$status = 'submitted';
 			$label = '已提交';
 			$hint = '已正式提交，截止前仍可修改。';
-		} else {
-			$label = '草稿';
-			$hint = '还没正式提交。';
 		}
 
 		return [
 			'state' => $state,
+			'status' => $status,
 			'locked' => $locked,
 			'label' => $label,
 			'hint' => $hint,
 			'deadline' => $deadline,
 			'submitted' => $submitted,
+			'handedIn' => self::isHandedIn($report),
 		];
 	}
 }

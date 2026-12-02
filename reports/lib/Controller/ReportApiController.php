@@ -94,10 +94,8 @@ class ReportApiController extends BaseApiController {
 				return $m !== null && $this->canSeeMember($me, $m);
 			}
 		));
-		$submitted = [];
-		foreach ($weekReports as $r) {
-			$submitted[] = $r->getUserId();
-		}
+		// 已交只认正式提交 / 封存 / 退回，草稿不算（ReportLock::isHandedIn，1.32.2）
+		$submitted = ReportDuty::handedInUids($weekReports);
 		// 应交 / 已交 / 未交只算需要写周报的人（客户经理、业务主管，见 Role::mustReport）
 		$tally = ReportDuty::tally($members, $submitted);
 
@@ -161,6 +159,8 @@ class ReportApiController extends BaseApiController {
 			],
 			'portfolio' => $this->portfolio($projects),
 			'depts' => $depts,
+			// 「按部门看」差额：省、部两级不相加，总差额 = 应交 - 已交（1.32.2）
+			'submitGaps' => ReportDuty::deptGaps($depts),
 			'target' => Target::rateFor($me, $depts),
 			'myTasks' => $myTasks,
 			'doneThisWeek' => $doneThisWeek,
@@ -246,8 +246,8 @@ class ReportApiController extends BaseApiController {
 			if (!isset($rows[$key])) {
 				continue;
 			}
-			// submitted 只数需要写周报的人（与 due 同口径）；业绩数字照常累加历史周报
-			$counts = !empty($isDue[$r->getUserId()]);
+			// submitted 只数需要写周报的人（与 due 同口径），且草稿不算已交（1.32.2）；业绩数字照常累加历史周报
+			$counts = !empty($isDue[$r->getUserId()]) && ReportLock::isHandedIn($r);
 			$rows[$key]['submitted'] += $counts ? 1 : 0;
 			$rows[$key]['weekInvest'] += $r->getInvestAmount();
 			$rows[$key]['weekLease'] += $r->getLeaseCount();
@@ -534,7 +534,8 @@ class ReportApiController extends BaseApiController {
 			$entities[$r->getUserId()] = $r;
 		}
 		$members = array_values(array_filter($this->staffMembers(), fn (array $m): bool => $this->canSeeMember($me, $m)));
-		$tally = ReportDuty::tally($members, array_keys($byUser));
+		// 已交只认正式提交 / 封存 / 退回；没有记录（未提交）和只存了草稿都算未交（1.32.2）
+		$tally = ReportDuty::tally($members, ReportDuty::handedInUids($entities));
 		$rows = [];
 		foreach ($members as $m) {
 			$due = ReportDuty::isDue($m);
@@ -553,7 +554,8 @@ class ReportApiController extends BaseApiController {
 				'roleName' => $m['roleName'],
 				'roleLevel' => $m['roleLevel'],
 				'due' => $due,
-				'submitted' => $has,
+				'submitted' => ReportLock::isHandedIn($entities[$m['uid']] ?? null),
+				'hasReport' => $has,
 				'report' => $byUser[$m['uid']] ?? null,
 				'lock' => ReportLock::describe($entities[$m['uid']] ?? null, $me),
 			];
