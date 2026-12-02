@@ -358,9 +358,21 @@ try:
     # 5. 读接口
     # ==================================================================
     vis_ok = {}
+    DASH_INV = {}   # 1.32.4：概览本周业绩，与 /api/team 的 weekStats 对照（同一函数、同一成员口径）
     def dash(me, c):
         code, js = c.api("GET", "/api/dashboard")
         if code == 200:
+            DASH_INV[me["col"]] = (js.get("weekStats") or {}).get("invest")
+            # 1.32.4 项目组合口径：在管 = 起租 + 租后，推进中 = 立项…签约，已结束不计；阶段分布与三项合计相等
+            pf = js.get("portfolio") or {}
+            live = [p for p in js.get("projects", []) if p.get("status") != "done"]
+            exp_pf = (sum(1 for p in live if p.get("stage") in ("fund", "post")),
+                      sum(1 for p in live if p.get("stage") not in ("fund", "post", "reserve", "")),
+                      sum(1 for p in live if p.get("stage") in ("reserve", "")))
+            got_pf = (pf.get("activeCount"), pf.get("pipelineCount"), pf.get("reserveCount"))
+            by_n = sum(int(v.get("count", 0)) for v in (pf.get("byStage") or {}).values())
+            record("项目组合 在管=起租+租后、阶段分布=三项合计", ("GET", "/api/dashboard"), me["col"],
+                   "ok" if got_pf == exp_pf and by_n == sum(exp_pf) else "实际 %s/%d 期望 %s" % (got_pf, by_n, exp_pf), "ok")
             got_ids = {p["id"] for p in js.get("projects", [])}
             want_ids = {FIX[k]["id"] for k in FIX_VIEW if can_view(me, FIX[k])}
             mine = {FIX[k]["id"] for k in FIX_VIEW}
@@ -417,6 +429,7 @@ try:
     run("GET /api/reports", ("GET", "/api/reports"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/reports"))
 
     team_scope = {}
+    TEAM_INV = {}
     LABELS = {}   # 周 → 账号 → uid → (label, status, closed)
     THIS_WEEK = week_key(today())
     def team(me, c, q=""):
@@ -472,11 +485,21 @@ try:
                                 and ((r.get("lock") or {}).get("label") != "已提交" or not (r.get("lock") or {}).get("closed")))
             if bad_closed:
                 msg = (msg + " " if msg != "ok" else "") + "截止后标签错:" + ",".join(bad_closed)
+            # 1.32.4：该周业绩由后端给（weekStats），= 已交行的投放之和
+            ws = (js.get("weekStats") or {}).get("invest")
+            exp_ws = sum(int((r.get("report") or {}).get("investAmount") or 0) for r in rows if r.get("submitted"))
+            if ws != exp_ws:
+                msg = (msg + " " if msg != "ok" else "") + "weekStats错:%s≠%d" % (ws, exp_ws)
+            if wk == THIS_WEEK:
+                TEAM_INV[me["col"]] = ws
             team_scope[me["col"]] = msg
         return code, js
     run("GET /api/team", ("GET", "/api/team"), lambda me: gate(me, me["team"]), team)
     for col, v in team_scope.items():
         record("team.rows 成员可见范围", ("GET", "/api/team"), col, v, "ok")
+    for col, v in TEAM_INV.items():
+        record("本周投放：团队周报 = 概览（同一函数）", ("GET", "/api/team"), col,
+               "ok" if v == DASH_INV.get(col) else "team %s ≠ dashboard %s" % (v, DASH_INV.get(col)), "ok")
     # 本周有周报时 /api/team 可能出错，另取一个没有任何周报的周单独核对权限与成员范围
     team_scope.clear()
     run("GET /api/team?weekKey=2019-W01（无周报的周）", ("GET", "/api/team"), lambda me: gate(me, me["team"]),
