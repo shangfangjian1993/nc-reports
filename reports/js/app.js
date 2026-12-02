@@ -90,6 +90,8 @@
 		configure: !!ME.can.configure,
 		manage: !!ME.can.manage
 	};
+	// 1.32.1：只有客户经理、业务主管需要写周报（后端口径 Role::mustReport，随 data-role 下发）
+	var MUST_REPORT = ME.mustReport === undefined ? !IS_SYSADMIN : !!ME.mustReport;
 	var ROLES = [];
 	try {
 		ROLES = JSON.parse(root.dataset.roles || '[]') || [];
@@ -590,6 +592,19 @@
 				html += '</div><div class="mrf-hero-actions">';
 				html += '<a class="mrf-btn" href="' + url('/settings') + '">组织与人员配置</a>';
 				html += '</div></section>';
+			} else if (!MUST_REPORT) {
+				// 不需要写周报的岗位：不催自己，只给团队提交情况
+				html += '<section class="mrf-hero">';
+				html += '<div class="mrf-hero-text">';
+				html += '<span class="mrf-eyebrow">' + esc(data.week.label) + '</span>';
+				html += '<h2>' + (team.total ? '本周团队汇报 ' + team.submitted + ' / ' + team.total : '本周团队汇报') + '</h2>';
+				html += '<p>你的岗位不需要填写周报（只有客户经理、业务主管需要）'
+					+ (CAN.team ? '，这里看' + esc(scopeWord()) + '的提交情况。' : '。') + '</p>';
+				html += '</div>';
+				if (CAN.team) {
+					html += '<div class="mrf-hero-actions"><a class="mrf-btn" href="' + url('/report') + '">查看团队周报</a></div>';
+				}
+				html += '</section>';
 			} else {
 				html += '<section class="mrf-hero' + (report ? '' : ' is-todo') + '">';
 				html += '<div class="mrf-hero-text">';
@@ -748,10 +763,12 @@
 			if (d.level !== 2 && d.level !== 3) {
 				return;
 			}
-			if (d.submitted >= d.members) {
+			// 应交人数只算客户经理、业务主管（d.due）；老接口没有 due 时退回成员数
+			var dueN = d.due === undefined ? d.members : d.due;
+			if (d.submitted >= dueN) {
 				return;
 			}
-			groups[d.id] = groups[d.id] || { name: d.name, done: d.submitted, total: d.members, id: d.id };
+			groups[d.id] = groups[d.id] || { name: d.name, done: d.submitted, total: dueN, id: d.id };
 		});
 		var gk = Object.keys(groups);
 		if (gk.length) {
@@ -1109,6 +1126,10 @@
 	function renderReports() {
 		view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
 		api('/api/dashboard').then(function (data) {
+			if (!MUST_REPORT) {
+				renderTeamReports(data);
+				return;
+			}
 			var report = data.myReport || {};
 			var week = data.week;
 			var done = data.doneThisWeek || [];
@@ -1246,6 +1267,88 @@
 			}
 		}).catch(function (err) {
 			view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		});
+	}
+
+	/**
+	 * 不需要写周报的岗位（总经理、总监、渠道、运营、系统管理员…）的「每周汇报」页：
+	 * 不出填写表单，只看团队提交；自己以前交过的周报只读列在旁边。
+	 */
+	function renderTeamReports(data) {
+		var week = data.week;
+		var html = '<div class="mrf-cols">';
+		html += '<div class="mrf-teamrep">';
+		html += '<div class="mrf-notice">你的岗位不需要填写周报：只有客户经理、业务主管需要每周汇报'
+			+ (CAN.team ? '，这里汇总' + esc(scopeWord()) + '的提交情况' : '') + '。</div>';
+		if (CAN.team) {
+			html += '<section class="mrf-panel">';
+			html += '<div class="mrf-panel-head"><h2>团队提交</h2><span class="mrf-count">' + esc(ME.scopeLabel || '') + '</span></div>';
+			html += '<div class="mrf-panel-body"><div id="mrf-team"><span class="mrf-muted">加载中…</span></div></div></section>';
+		}
+		html += '</div>';
+		html += '<aside class="mrf-side">';
+		html += '<section class="mrf-panel" id="mrf-history-panel" hidden>';
+		html += '<div class="mrf-panel-head"><h2>我以前的周报</h2></div>';
+		html += '<div class="mrf-panel-body"><div id="mrf-history-ro" class="mrf-hist"></div>'
+			+ '<div id="mrf-history-view"></div></div></section>';
+		html += '<section class="mrf-panel">';
+		html += '<div class="mrf-panel-head"><h2>我的权限</h2></div>';
+		html += '<div class="mrf-panel-body"><p class="mrf-rolecap">'
+			+ '<b>' + esc(ME.name || '未分配角色') + '</b>'
+			+ (ME.label ? '<span>' + esc(ME.label) + '</span>' : '')
+			+ '</p><p class="mrf-hint">' + esc(ME.hint || '') + '</p></div></section>';
+		html += '</aside></div>';
+
+		setToolbar(CAN.team ? '团队周报' : '每周汇报', week ? week.label : '');
+		view.innerHTML = html;
+		if (CAN.team) {
+			loadTeam();
+		}
+		loadHistoryReadonly();
+	}
+
+	/** 只读的历史周报（不需要写周报的人以前交过的，照常能看） */
+	function loadHistoryReadonly() {
+		api('/api/reports?limit=60').then(function (data) {
+			var list = (data && data.reports) || [];
+			var panel = document.getElementById('mrf-history-panel');
+			var box = document.getElementById('mrf-history-ro');
+			if (!list.length || !panel || !box) {
+				return;
+			}
+			panel.hidden = false;
+			box.innerHTML = list.map(function (r) {
+				var amount = r.investAmount ? num(r.investAmount) + ' 万' : esc(r.mood);
+				return '<button type="button" class="mrf-hist-item" data-week="' + esc(r.weekKey) + '">'
+					+ '<span class="wk">' + esc(r.label) + '</span>'
+					+ '<span class="dt">' + amount + '</span></button>';
+			}).join('');
+			box.querySelectorAll('[data-week]').forEach(function (el) {
+				el.addEventListener('click', function () {
+					var r = list.filter(function (x) {
+						return x.weekKey === el.dataset.week;
+					})[0];
+					var out = document.getElementById('mrf-history-view');
+					if (!r || !out) {
+						return;
+					}
+					var parts = [
+						['本周拜访', r.visitText], ['起租明细', r.leaseText], ['其他推进', r.doneText],
+						['下周计划', r.planText], ['预计起租', r.nextLeaseText],
+						['风险与逾期', r.riskText], ['需协调支持', r.needText]
+					];
+					var body = '<h3>' + esc(r.label) + '</h3><p class="mrf-hint">投放 ' + num(r.investAmount || 0)
+						+ ' 万元 · 起租 ' + num(r.leaseCount || 0) + ' 笔 · 状态「' + esc(r.mood || '正常') + '」</p>';
+					parts.forEach(function (p) {
+						if (p[1]) {
+							body += '<p><b>' + p[0] + '</b><br>' + esc(p[1]).replace(/\n/g, '<br>') + '</p>';
+						}
+					});
+					out.innerHTML = body;
+				});
+			});
+		}).catch(function () {
+			// 历史只是附带信息，读不到就不显示
 		});
 	}
 
@@ -1902,11 +2005,18 @@
 			if (!box) {
 				return;
 			}
-			var rows = data.rows || [];
+			var allRows = data.rows || [];
+			// 应交名单只含需要写周报的人（r.due）；不需要写但这周交过的人单独列一行，不计入统计
+			var rows = allRows.filter(function (r) {
+				return r.due !== false;
+			});
+			var extra = allRows.filter(function (r) {
+				return r.due === false && r.submitted;
+			});
 			var pct = data.total ? Math.round(data.submitted * 100 / data.total) : 0;
 			var invest = 0;
 			var lease = 0;
-			rows.forEach(function (r) {
+			allRows.forEach(function (r) {
 				if (r.submitted && r.report) {
 					invest += r.report.investAmount || 0;
 					lease += r.report.leaseCount || 0;
@@ -1998,6 +2108,18 @@
 				}
 				html += '</div>';
 			});
+
+			if (extra.length) {
+				html += '<div class="mrf-teamdept"><div class="mrf-teamdept-head"><b>无需汇报但本周有周报</b>'
+					+ '<span>' + extra.length + '</span></div><div class="mrf-chips">';
+				extra.forEach(function (r) {
+					html += '<span class="mrf-chip" title="' + esc((r.deptName || '') + (r.roleName ? ' · ' + r.roleName : '')) + '">' + esc(r.name) + '</span>';
+				});
+				html += '</div></div>';
+			}
+			if (!rows.length) {
+				html += '<p class="mrf-muted">' + esc(scopeWord()) + '范围内没有需要写周报的人（只有客户经理、业务主管需要）。</p>';
+			}
 
 			box.innerHTML = html;
 			box.querySelectorAll('[data-return]').forEach(function (btn) {

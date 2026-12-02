@@ -15,6 +15,7 @@ use OCA\MsflReport\Db\Task;
 use OCA\MsflReport\Db\TaskMapper;
 use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
+use OCA\MsflReport\Service\ReportDuty;
 use OCA\MsflReport\Service\ReportLock;
 use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\RoleStore;
@@ -97,13 +98,8 @@ class ReportApiController extends BaseApiController {
 		foreach ($weekReports as $r) {
 			$submitted[] = $r->getUserId();
 		}
-		$total = count($members);
-		$done = 0;
-		foreach ($members as $m) {
-			if (in_array($m['uid'], $submitted, true)) {
-				$done++;
-			}
-		}
+		// 应交 / 已交 / 未交只算需要写周报的人（客户经理、业务主管，见 Role::mustReport）
+		$tally = ReportDuty::tally($members, $submitted);
 
 		$stats = $this->taskMapper->statsGrouped();
 
@@ -142,12 +138,9 @@ class ReportApiController extends BaseApiController {
 		}
 
 		$team = [
-			'total' => $total,
-			'submitted' => $done,
-			'pending' => array_values(array_filter(
-				$members,
-				static fn (array $m): bool => !in_array($m['uid'], $submitted, true)
-			)),
+			'total' => $tally['total'],
+			'submitted' => $tally['submitted'],
+			'pending' => $tally['pending'],
 		];
 		if (!Policy::canViewTeam($me)) {
 			// 没有管理幅度的人只看自己的提交状态，看不到名单
@@ -160,6 +153,7 @@ class ReportApiController extends BaseApiController {
 			'week' => $this->weekPayloadEnd($week),
 			'myReport' => $report?->toApi(),
 			'myLock' => ReportLock::describe($report, $me),
+			'mustReport' => Role::mustReport($me),
 			'team' => $team,
 			'weekStats' => $this->weekStatsOf($weekReports) + [
 				'prev' => $this->weekStatsOf($prevReports),
@@ -207,6 +201,7 @@ class ReportApiController extends BaseApiController {
 			'level' => $level,
 			'parent' => $parent,
 			'members' => 0,
+			'due' => 0,
 			'submitted' => 0,
 			'projectCount' => 0,
 			'reserveCount' => 0,
@@ -228,13 +223,18 @@ class ReportApiController extends BaseApiController {
 		$rows[''] = $blank('', Org::unassigned(), 2, '');
 
 		$userDept = [];
+		$isDue = [];
 		foreach ($members as $m) {
 			$key = $m['dept2'] !== '' ? $m['dept2'] : '';
 			$userDept[$m['uid']] = $key;
+			$due = ReportDuty::isDue($m);
+			$isDue[$m['uid']] = $due;
 			$rows[$key]['members']++;
+			$rows[$key]['due'] += $due ? 1 : 0;
 			$leaf = (string)($m['dept3'] ?? '');
 			if ($leaf !== '' && isset($rows[$leaf])) {
 				$rows[$leaf]['members']++;
+				$rows[$leaf]['due'] += $due ? 1 : 0;
 			}
 		}
 		$memberLeaf = [];
@@ -246,12 +246,14 @@ class ReportApiController extends BaseApiController {
 			if (!isset($rows[$key])) {
 				continue;
 			}
-			$rows[$key]['submitted']++;
+			// submitted 只数需要写周报的人（与 due 同口径）；业绩数字照常累加历史周报
+			$counts = !empty($isDue[$r->getUserId()]);
+			$rows[$key]['submitted'] += $counts ? 1 : 0;
 			$rows[$key]['weekInvest'] += $r->getInvestAmount();
 			$rows[$key]['weekLease'] += $r->getLeaseCount();
 			$leaf = $memberLeaf[$r->getUserId()] ?? '';
 			if ($leaf !== '' && isset($rows[$leaf])) {
-				$rows[$leaf]['submitted']++;
+				$rows[$leaf]['submitted'] += $counts ? 1 : 0;
 				$rows[$leaf]['weekInvest'] += $r->getInvestAmount();
 				$rows[$leaf]['weekLease'] += $r->getLeaseCount();
 			}
@@ -380,9 +382,12 @@ class ReportApiController extends BaseApiController {
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}
-		// 系统管理员不参与汇报
-		if ($this->me()['id'] === Role::SYSADMIN) {
-			return $this->denied();
+		// 只有客户经理、业务主管需要写周报（系统管理员、总经理、总监、渠道、运营等不写）
+		if (!Role::mustReport($this->me())) {
+			return new JSONResponse([
+				'error' => 'no-report-duty',
+				'message' => '你的岗位不需要填写周报（只有客户经理、业务主管需要）。',
+			], Http::STATUS_FORBIDDEN);
 		}
 		$weekKey = $weekKey !== '' ? $weekKey : Week::current();
 		if (!Week::isValid($weekKey)) {
@@ -529,12 +534,14 @@ class ReportApiController extends BaseApiController {
 			$entities[$r->getUserId()] = $r;
 		}
 		$members = array_values(array_filter($this->staffMembers(), fn (array $m): bool => $this->canSeeMember($me, $m)));
+		$tally = ReportDuty::tally($members, array_keys($byUser));
 		$rows = [];
-		$done = 0;
 		foreach ($members as $m) {
+			$due = ReportDuty::isDue($m);
 			$has = isset($byUser[$m['uid']]);
-			if ($has) {
-				$done++;
+			// 不需要写周报的人：只有这周确实交过（历史数据）才列出来，且不计入应交/已交
+			if (!$due && !$has) {
+				continue;
 			}
 			$rows[] = [
 				'uid' => $m['uid'],
@@ -545,6 +552,7 @@ class ReportApiController extends BaseApiController {
 				'roleId' => $m['roleId'],
 				'roleName' => $m['roleName'],
 				'roleLevel' => $m['roleLevel'],
+				'due' => $due,
 				'submitted' => $has,
 				'report' => $byUser[$m['uid']] ?? null,
 				'lock' => ReportLock::describe($entities[$m['uid']] ?? null, $me),
@@ -553,8 +561,8 @@ class ReportApiController extends BaseApiController {
 		return new JSONResponse([
 			'week' => $this->weekPayloadEnd($weekKey),
 			'rows' => $rows,
-			'total' => count($members),
-			'submitted' => $done,
+			'total' => $tally['total'],
+			'submitted' => $tally['submitted'],
 			'scope' => $me['scope'],
 			'scopeLabel' => $me['scopeLabel'],
 		]);
