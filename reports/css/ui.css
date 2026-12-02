@@ -2481,3 +2481,88 @@ body[data-themes*="dark"] #mrf {
 		font-size: 18px;
 	}
 }
+
+/* ---------- 19. 项目页汇总条：与 KPI 同一语言（指标名 / 数字 / 金额），浅底一条，放在卡片顶部 ---------- */
+
+#mrf .mrf-sumbar {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0;
+	margin: var(--ds-5) 0 var(--ds-3);
+	padding: var(--ds-3) 0;
+	border: 0;
+	border-radius: var(--ds-r);
+	background: var(--ds-fill);
+}
+
+#mrf .mrf-sum,
+#mrf .mrf-sum + .mrf-sum {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	padding: 0 var(--ds-5);
+	border: 0;
+	border-left: 1px solid var(--ds-line);
+	background: transparent;
+}
+
+#mrf .mrf-sum:first-child {
+	border-left: 0;
+}
+
+#mrf .mrf-sum span {
+	font-size: var(--ds-fs-aux);
+	color: var(--ds-ink-2);
+}
+
+#mrf .mrf-sum b {
+	font-size: var(--ds-fs-title);
+	font-weight: 600;
+	line-height: 28px;
+	font-variant-numeric: tabular-nums;
+}
+
+#mrf .mrf-sum em {
+	font-style: normal;
+	font-size: var(--ds-fs-aux);
+	color: var(--ds-ink-2);
+	font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+	#mrf .mrf-sumbar {
+		margin-top: var(--ds-4);
+	}
+
+	#mrf .mrf-sum,
+	#mrf .mrf-sum + .mrf-sum {
+		padding: 0 var(--ds-3);
+	}
+
+	#mrf .mrf-sum b {
+		font-size: 18px;
+	}
+}
+
+/* 右栏里的周次切换：下拉单独一行占满，上一周 / 下一周在下面，不再把周次截成「12/0…」 */
+#mrf .mrf-side .mrf-weeknav {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+}
+
+#mrf .mrf-side .mrf-weeknav > select,
+#mrf .mrf-side .mrf-weeknav > .mrf-weeknav-sel {
+	grid-column: 1 / -1;
+	order: -1;
+	width: 100%;
+	max-width: none;
+}
+
+#mrf .mrf-side .mrf-weeknav > .mrf-btn {
+	width: 100%;
+}
+
+#mrf .mrf-side .mrf-weeknav > .mrf-weeknav-hint {
+	grid-column: 1 / -1;
+}
