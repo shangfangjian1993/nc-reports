@@ -71,7 +71,8 @@ class WeeklyReminder extends TimedJob {
 		if ($members === []) {
 			return -1;
 		}
-		$submitted = array_fill_keys($this->reportMapper->userIdsByWeek($week), true);
+		// 只存了草稿的人也要催：已交只认 ReportLock::isHandedIn（1.32.2）
+		$submitted = array_fill_keys(ReportDuty::handedInUids($this->reportMapper->findByWeek($week)), true);
 		$sent = 0;
 		foreach ($members as $uid => $user) {
 			if (isset($submitted[$uid])) {

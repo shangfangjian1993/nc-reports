@@ -354,6 +354,18 @@ try:
             ok_total = (t.get("total", 0) >= len(vis_due)) and not bad_pend
             record("提交进度 team.total/pending 只算应交", ("GET", "/api/dashboard"), me["col"],
                    "ok" if ok_total else "total=%s 应≥%d 名单含%s" % (t.get("total"), len(vis_due), ",".join(bad_pend)), "ok")
+            # 1.32.2：「按部门看」总差额 = 应交 - 已交（省、部两级不相加）
+            g = (js.get("submitGaps") or {}).get("gap")
+            want_gap = int(t.get("total", 0)) - int(t.get("submitted", 0))
+            record("按部门看 submitGaps.gap = 应交-已交", ("GET", "/api/dashboard"), me["col"],
+                   "ok" if g == want_gap else "gap=%s 应=%d" % (g, want_gap), "ok")
+            # 1.32.2：全辖视角的本周业绩只加正式提交过的周报（草稿投放不计入）
+            if any(r["scope"] == "root" for r in me["roles"]):
+                wk = week_key(today())
+                exp_inv = int(sql(f"SELECT COALESCE(SUM(invest_amount),0) FROM oc_msflreport_reports WHERE week_key='{wk}' AND submitted_at>0")[0][0])
+                got_inv = int((js.get("weekStats") or {}).get("invest", -1))
+                record("本周业绩 weekStats.invest 不含草稿", ("GET", "/api/dashboard"), me["col"],
+                       "ok" if got_inv == exp_inv else "invest=%d 应=%d" % (got_inv, exp_inv), "ok")
         return code, js
     run("GET /api/dashboard", ("GET", "/api/dashboard"), lambda me: gate(me, True), dash)
     for col, (ok, diff) in vis_ok.items():
@@ -368,7 +380,9 @@ try:
         code, js = c.api("GET", "/api/team" + q)
         if code == 200:
             wk = q.split("=", 1)[1] if "=" in q else THIS_WEEK
-            has = {r[0] for r in sql(f"SELECT user_id FROM oc_msflreport_reports WHERE week_key='{wk}'")}
+            # 1.32.2：只认正式提交过的（submitted_at>0）；草稿（含封存 / 过截止）不算有周报
+            has = {r[0] for r in sql(f"SELECT user_id FROM oc_msflreport_reports WHERE week_key='{wk}' AND submitted_at>0")}
+            drafts = {r[0] for r in sql(f"SELECT user_id FROM oc_msflreport_reports WHERE week_key='{wk}' AND submitted_at=0")}
             rows = js.get("rows", [])
             got = {r["uid"] for r in rows}
             # 1.32.1：名单 = 可见成员里要写周报的人 + 不需要写但这周交过的人（due=false，不计入统计）
@@ -382,6 +396,22 @@ try:
             due_rows = [r for r in rows if r.get("due")]
             if js.get("total") != len(due_rows) or js.get("submitted") != sum(1 for r in due_rows if r.get("submitted")):
                 msg = (msg + " " if msg != "ok" else "") + "统计≠应交行"
+            # 1.32.2：submitted 只认正式提交；草稿行不算已交，作废草稿（封存 / 过截止）显示「未提交」且不给内容
+            bad_sub = sorted(r["uid"] for r in rows if r["uid"] in MEMBERS and bool(r.get("submitted")) != (r["uid"] in has))
+            if bad_sub:
+                msg = (msg + " " if msg != "ok" else "") + "已交错:" + ",".join(bad_sub)
+            bad_draft = []
+            for r in rows:
+                if r["uid"] not in drafts:
+                    continue
+                lk = r.get("lock") or {}
+                if lk.get("discarded"):
+                    if lk.get("label") != "未提交" or r.get("report") is not None:
+                        bad_draft.append(r["uid"])
+                elif lk.get("status") != "draft" or not str(lk.get("label", "")).startswith("草稿"):
+                    bad_draft.append(r["uid"])
+            if bad_draft:
+                msg = (msg + " " if msg != "ok" else "") + "草稿显示错:" + ",".join(bad_draft)
             team_scope[me["col"]] = msg
         return code, js
     run("GET /api/team", ("GET", "/api/team"), lambda me: gate(me, me["team"]), team)
@@ -393,6 +423,13 @@ try:
         lambda me, c: team(me, c, "?weekKey=2019-W01"))
     for col, v in team_scope.items():
         record("team.rows 成员可见范围（2019-W01）", ("GET", "/api/team"), col, v, "ok")
+    # 1.32.2：上周（有被封存的作废草稿样本 am_cross）单独核对已交口径与「未提交」显示
+    team_scope.clear()
+    LAST_WEEK = week_key(today() - datetime.timedelta(days=7))
+    run("GET /api/team?weekKey=上周（作废草稿）", ("GET", "/api/team"), lambda me: gate(me, me["team"]),
+        lambda me, c: team(me, c, "?weekKey=" + LAST_WEEK))
+    for col, v in team_scope.items():
+        record("team.rows 已交口径（上周，含封存草稿）", ("GET", "/api/team"), col, v, "ok")
 
     run("GET /api/org", ("GET", "/api/org"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/org"))
     run("GET /api/members", ("GET", "/api/members"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/members"))

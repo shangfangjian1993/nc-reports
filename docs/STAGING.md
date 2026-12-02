@@ -98,6 +98,8 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
 周报只补缺不覆盖（过了周五 17:00 本人改不了）。
 1.32.1 起只有客户经理、业务主管能写周报：总监 / 渠道 / 总经理（`dir_hb` `dir_hn` `chn` `gm`）的种子周报改为 SQL 直接入库，
 当作「历史数据」，用来验证它们照常显示、但不计入应交 / 已交（团队周报页列在「无需汇报但本周有周报」）。
+1.32.2 草稿样本（只是口径上忽略，记录保留）：`am_hb2` 本周只存草稿（投放 300，团队页「草稿（未提交）」）、
+`am_cross` 上周草稿（投放 500）被总经理封存（团队页上周显示「未提交」）；二者都不算已交，投放不进本周业绩 / 部门看板 / 达成率。
 
 ## 权限巡检 `permcheck.sh`
 
@@ -115,6 +117,8 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
 - 「期望 403、实际 400 dept-required」（总监 / 主管编辑辖外项目先撞上部门校验）记为符合，单独列出。
 - 1.32.1 应交口径：写周报四个用例按 `mustReport`（只有客户经理 / 业务主管，含兼岗与无记录成员）期望，其余岗位 403 `no-report-duty`；
   另核对 `me.mustReport`、dashboard `team.total/pending` 只算应交、`/api/team` 的 `rows`（应交 + 本周交过的）与 `due` / `total` / `submitted`。
+- 1.32.2 已交口径：`/api/team` 的 `submitted` 只认 `submitted_at>0`，草稿行显示核对（作废 →「未提交」且不给内容）、另跑上周一轮；
+  `dashboard.submitGaps.gap = team.total − team.submitted`；全辖视角 `weekStats.invest` = 本周已提交周报投放之和。
 - 明细 JSON：`~/ncr-staging/permcheck-last.json`。
 
 ## 截图 `staging-shots-v131.sh`
