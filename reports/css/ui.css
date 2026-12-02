@@ -2227,3 +2227,257 @@ body[data-themes*="dark"] #mrf {
 	color: var(--ds-ink-2);
 	font-size: var(--ds-fs-aux);
 }
+
+/* ---------- 18. 窄屏 ---------- */
+
+@media (max-width: 1024px) {
+	#mrf .mrf-nav {
+		background: var(--ds-card);
+		border-bottom: 1px solid var(--ds-line);
+	}
+}
+
+/* 手机：应用导航做成等分的底部标签式（图标在上、文字在下），4–5 项都完整可见，不再横向滚出屏 */
+@media (max-width: 640px) {
+	#mrf .mrf-nav {
+		padding: var(--ds-1) var(--ds-2);
+		overflow: visible;
+	}
+
+	#mrf .mrf-nav-nav {
+		flex: 1 1 auto;
+		width: 100%;
+		gap: 0;
+	}
+
+	#mrf .mrf-nav-nav > li {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	#mrf .mrf-nav-link {
+		flex-direction: column;
+		justify-content: center;
+		gap: 2px;
+		min-height: 48px;
+		height: auto;
+		padding: var(--ds-1) 0;
+		border-radius: var(--ds-r);
+		font-size: var(--ds-fs-aux);
+		text-align: center;
+	}
+
+	#mrf .mrf-nav-link span {
+		white-space: nowrap;
+	}
+
+	#mrf .mrf-nav-icon {
+		flex: 0 0 auto;
+		width: 22px;
+		height: 22px;
+		padding: 1px;
+		margin: 0;
+	}
+}
+
+@media (max-width: 640px) {
+	#mrf .mrf-scroller > .mrf-view {
+		padding: 0 var(--ds-3) var(--ds-5);
+		gap: var(--ds-3);
+	}
+
+	#mrf .mrf-toolbar {
+		padding: var(--ds-3) var(--ds-3) var(--ds-2);
+	}
+
+	#mrf .mrf-toolbar-title {
+		font-size: 18px;
+		line-height: 26px;
+	}
+
+	#mrf .mrf-panel {
+		padding: 0 var(--ds-4) var(--ds-4);
+	}
+
+	#mrf .mrf-panel-form {
+		padding-top: var(--ds-4);
+	}
+
+	#mrf .mrf-hero {
+		flex-wrap: wrap;
+		padding: var(--ds-4);
+	}
+
+	#mrf .mrf-hero-actions {
+		width: 100%;
+	}
+
+	#mrf .mrf-hero-actions .mrf-btn {
+		width: 100%;
+	}
+
+	#mrf .mrf-kpis {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--ds-3);
+	}
+
+	#mrf .mrf-kpis > .mrf-kpi:only-child,
+	#mrf .mrf-kpis > .mrf-kpi:nth-child(odd):last-child {
+		grid-column: 1 / -1;
+	}
+
+	#mrf .mrf-kpis > .mrf-kpi,
+	#mrf .mrf-kpis > .mrf-kpi:first-child {
+		padding: var(--ds-3) var(--ds-4);
+	}
+
+	#mrf .mrf-kpi > b,
+	#mrf .mrf-kpi > b.is-empty {
+		font-size: 22px;
+		line-height: 30px;
+	}
+
+	#mrf .mrf-kpi > span {
+		font-size: var(--ds-fs-aux);
+		flex-wrap: wrap;
+		gap: var(--ds-1);
+	}
+
+	#mrf .mrf-deptboard {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		margin: 0 calc(-1 * var(--ds-4));
+	}
+
+	#mrf .mrf-deptcard {
+		padding: var(--ds-3) var(--ds-4);
+	}
+
+	#mrf .mrf-deptcard-main b {
+		font-size: 18px;
+	}
+
+	#mrf .mrf-deptpanel .mrf-deptboard-foot {
+		margin: 0 calc(-1 * var(--ds-4));
+		padding: var(--ds-3) var(--ds-4);
+	}
+
+	#mrf .mrf-sethead {
+		margin: 0 calc(-1 * var(--ds-3));
+		padding: var(--ds-3);
+	}
+
+	#mrf .mrf-wizard {
+		padding: var(--ds-4);
+	}
+
+	#mrf .mrf-wizard-steps > li,
+	#mrf .mrf-wizard-steps > li:first-child {
+		padding: var(--ds-2) 0;
+		border-left: 0;
+		border-top: 1px solid var(--ds-line);
+	}
+
+	#mrf .mrf-wizard-steps > li:first-child {
+		border-top: 0;
+	}
+
+	#mrf .mrf-facts {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	#mrf .mrf-fact {
+		padding: 0 var(--ds-3);
+	}
+
+	#mrf .mrf-fact b {
+		font-size: var(--ds-fs);
+	}
+
+	#mrf .mrf-stagebar .mrf-stage > b {
+		font-size: var(--ds-fs-aux);
+	}
+
+	#mrf .mrf-stagebar .mrf-stage::before {
+		left: calc(-50% + 10px);
+		right: calc(50% + 10px);
+	}
+
+	#mrf .mrf-projhead {
+		flex-wrap: wrap;
+	}
+
+	#mrf .mrf-teamrows {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* 任务行：标题独占一行，负责人·日期换到第二行，不把标题挤成两截 */
+	#mrf .mrf-trow {
+		flex-wrap: wrap;
+		row-gap: 2px;
+		padding: var(--ds-2);
+	}
+
+	#mrf .mrf-trow-main {
+		flex: 1 1 calc(100% - 90px);
+	}
+
+	#mrf .mrf-trow-meta {
+		order: 5;
+		flex: 1 1 100%;
+		padding-left: 30px;
+	}
+
+	#mrf .mrf-metric-input {
+		max-width: none;
+	}
+
+	#mrf .mrf-form-foot {
+		margin: 0 calc(-1 * var(--ds-4)) calc(-1 * var(--ds-4));
+		padding: var(--ds-3) var(--ds-4);
+	}
+
+	#mrf .mrf-memfilters {
+		width: 100%;
+		box-sizing: border-box;
+	}
+
+	#mrf .mrf-msearch {
+		flex: 1 1 100%;
+	}
+}
+
+/* style.css 1.32.4 用 !important 钉过设置页二级标签（下划线式）；1.33 改成分段控件，这里同样用 !important 覆盖 */
+#mrf .mrf-sethead .mrf-setnav .mrf-setnav-btn {
+	background: transparent !important;
+	border: 0 !important;
+	border-radius: var(--ds-r-sm) !important;
+}
+
+#mrf .mrf-sethead .mrf-setnav .mrf-setnav-btn.is-active {
+	background: var(--ds-card) !important;
+	color: var(--ds-ink);
+}
+
+@media (max-width: 640px) {
+	#mrf .mrf-memfilters {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		gap: var(--ds-2);
+	}
+
+	#mrf .mrf-memchip {
+		border: 1px solid var(--ds-line-2);
+		background: var(--ds-card);
+	}
+
+	#mrf .mrf-memchip.is-active {
+		border-color: var(--ds-primary);
+		color: var(--ds-primary-text);
+		box-shadow: none;
+	}
+
+	#mrf .mrf-kpi > b.is-empty {
+		font-size: 18px;
+	}
+}
