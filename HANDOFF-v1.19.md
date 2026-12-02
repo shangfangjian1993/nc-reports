@@ -1816,3 +1816,21 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
 - `permcheck.sh` 新增两类核对：项目组合（在管 = 起租 + 租后、阶段分布 = 三项合计）、`/api/team` 的 `weekStats` = 已交行投放之和且 = 概览 `weekStats.invest`。
 - 截图：`~/ncr-staging/shots/cr-before/`（修前）与 `cr-after/`（修后），6 视角 × 1440/390 各 76 张 + 同名 `.txt`（页面文字，用于逐字 diff）。
 - 上线（若做）：纯代码，无迁移、无数据变更；info.xml 1.32.4（JS/CSS 改了）；回滚到 1.32.3 直接换目录。
+
+## 21. 生产上线 1.32.4（2026-12-02 23:17–23:30）
+
+**用户 12-02 23:15 批准「可以」**（含 §20 未决 1：客户经理可看本部门投放合计，按现状上线），Hark 执行，全部经 fnOS → `ssh qnap`；没有回滚。
+
+| 步骤 | 结果 |
+|---|---|
+| 预检 | 生产 installed_version 与 app 目录都是 1.32.3，`needsDbUpgrade=false`；NAS main `f66330d`、工作区干净、worktree 只剩主目录。岗位表 **44 行**（按 roster 的岗位记录数，与 §19 一致）；health：缺失部门组 9、无部门组 2、无主管部门 0、范围不一致 1、失效岗位 0、旧岗位组 0 |
+| dry-run | 版本 1.32.3 → 1.32.4；门禁通过；清单 51 个文件；对比 新增 1（`lib/Service/Portfolio.php`）/ 修改 12 / 删除 0 |
+| 部署 | main 上 `scripts/deploy.sh`（门禁 sanity + test 全过，未跳过）；第 4 步属主 1000:100 + ACL 一致；`occ upgrade` → 重启 → `needsDbUpgrade=false`；51 个文件 md5 全一致、无清单外文件；app:list 1.32.4。app 目录备份 `backup/reports/reports.bak.20261202231937`（=1.32.3）；按 KEEP=3 自动删除了 `reports.bak.20261202195251`（1.31.6） |
+| verify.sh | 13 项全过 |
+| 接口抽查 | 临时令牌固定名 `hark-deploy`，只按名字删（删前列出只含该名），4 个账号复核残留 0，chenfei 原有 id 130 未动。gm chenfei / 业务主管 zhouchenglin / 客户经理 yaoxi / 信审经理 chenyanfang 各 10 个 GET（同 §19）：**部署前后状态码全部相同**。返回内容变化只在预期处：settings（`impact`）、team（新增 `weekStats`）、roster（每行 `needsDept`）、/overview 页面 |
+| gm 概览数据 | 项目组合：储备 0 / 推进中 1（5000，阶段 risk）/ 在管 0，阶段分布合计 1 = 三项合计（生产暂无起租 / 租后项目，在管=起租+租后口径成立）；提交进度只在 `submitGaps`：应交 40、已交 0、差 40，各省 due 之和 40，与 `/api/team` total 40 / submitted 0 一致；`/api/team` 的 `weekStats` 与概览 `weekStats` 相同（投放 0、拜访 1、填报 1 人）。岗位人数 roleCounts、health 与上线前相同 |
+| 日志 | 23:19 后 level 4 / Fatal 0；level 3 只有 app store 连不上；level 2 是 upgrade 的常规 warning（contactsinteraction、updater 备份目录）；**`Settings.php#269` warning 已消失**（最后一次 23:16，为上线前抽查触发；上线后 GET /api/settings 不再产生） |
+
+- 回滚到 1.32.3：`scripts/deploy.sh --rollback 20261202231937`；再回 1.32.2：`--rollback 20261202220219`（都是纯代码，无迁移、无数据变更）。`reports.bak.20261202195911` 是 1.31.7，**不能用来回滚**（见 §17）。
+- 清理：QNAP / 容器 / fnOS 上本次 `/tmp/hark-*` 已删；本次没有建 worktree。
+- 遗留：health 的 `scopeMismatch` 1、缺失部门组 9、无部门组 2 照旧（业务数据）；§20 未决 2–4 仍待定。
