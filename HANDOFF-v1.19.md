@@ -1742,3 +1742,31 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
 - 单测 200 个（1.32.2 是 181 个）：新增 `DualDisplayTest`（并集字段、目标达成率兼岗 6 种、切周工具）、`ReportLockTest` 两个（截止标签两视角一致、无记录按给定周算截止）。
 - `permcheck.sh` 新增：`me.scopeAll/area`、`target.depts`、侧栏兼岗行数、`/api/team` nav、标签各视角一致（本周 / 上周 / 2019-W01）、截止后标签、未来周 / 非法周 400。
 - 上线（若做）：纯代码，无迁移、无数据变更；info.xml 1.32.3（JS/CSS 改了）；回滚到 1.32.2 直接换目录即可。
+
+## 19. 生产上线 1.32.3 + 收尾清理（2026-12-02 22:00–22:15）
+
+**用户 12-02 21:21 授权「其他的你决定」「该清的清掉」**，Hark 执行，全部经 fnOS → `ssh qnap`；没有回滚。
+
+| 步骤 | 结果 |
+|---|---|
+| 预检 | 生产 installed_version 与 app 目录都是 1.32.2，`needsDbUpgrade=false`；health `legacyGroups` 0；NAS main `2faadbc`、工作区干净、worktree 只剩主目录。`oc_msfl_roles` **44 行**（43 条导入 + admin 21:27 在设置页新增的 1 条：yanqiliang 区域总监·jx），`roles:import --dry-run` 新增 0 |
+| 部署 | main 上 `scripts/deploy.sh`（门禁 sanity + test 全过，未跳过）：清单 50 个文件，3b 对比修改 9 / 新增 0 / 删除 0；第 4 步「属主 1000:100、ACL 与生产一致」直接通过（§17 的修正生效）；`occ upgrade` → 重启 → `needsDbUpgrade=false`；50 个文件 md5 全一致、无清单外文件；app:list 1.32.3。app 目录备份 `backup/reports/reports.bak.20261202220219`（=1.32.2） |
+| verify.sh | 13 项全过 |
+| 接口抽查 | 临时令牌**固定名 `hark-deploy`**，只按名字删（删前列出只含该名），4 个账号复核残留 0，chenfei 原有 id 130 未动。gm chenfei / 业务主管 zhouchenglin / 客户经理 yaoxi / 信审经理 chenyanfang 各 10 个 GET（dashboard、settings、health、team、team?weekKey=上一周 2026-W48、roster、org、members、reports、/overview）：**部署前后状态码全部相同**（gm 全 200；主管 settings/health/roster 403、其余 200；客户经理 team/settings/roster 403；信审经理接口全 403）。`/api/team` 返回新 `nav`（本周 isCurrent=true；W48 prev=W47、next=W49） |
+| 日志 | 22:00 后 reports 没有 level 3/4、没有 Fatal。仅有：app store 连不上（L3，与本应用无关）、upgrade 的常规 warning，以及 `Settings.php#269`「Attempt to read property "root" on array」warning（**1.32.2 时 20:01 起就有**，GET /api/settings 触发，非本次引入，见下方遗留） |
+
+### 收尾清理
+
+- **容器 `/tmp`**：删除 `pu.phar`（phpunit 副本）、`mrf.tgz`~`mrf9.tgz`（9 个，内容是早期 `msflreport/` 应用包）、`n.tgz` / `t.tgz`（单个 msflreport PHP 文件）、
+  `msfl-app.tar.gz` + `msfl-test/`（12-02 01:37 单测用的 reports 副本）、`t.php`（加载 base.php 的探针）、`probe_loader.php`（反射 Membership）、`dbg2.txt`（一行 isAdmin 调试输出）。
+  **保留**：`deck.tgz`、`forms.tgz`（其他 app 的包，不属本项目）、`sfi_file_sequence_*`（Nextcloud 自身）。
+- **appconfig `managed_groups`**：先把原值存到 `backup/reports/managed_groups.20261202220927.json`（600），
+  只去掉已不存在且在 `old-role-groups.20261202212611.txt` 导出名单里的 14 个旧岗位组名（客户经理、渠道经理、运营经理、总经理、总经理助理、区域总监-×2、业务主管-×7），
+  25 → 11（剩下 11 个都是现存的部门组 / 信审经理）。读回与预期一致；reports 其他 appconfig 键（org_config、org_config_at、installed_version、enabled、types）md5 前后不变。
+  改后 4 个账号接口状态码与内容 md5 和改前完全相同，health 不变。
+- NAS `~/ncr-logs/` 已删；QNAP / 容器 / fnOS 上本次的 `/tmp/hark-*` 临时文件已删；本次没有建 worktree。
+
+### 回滚与遗留
+
+- 回滚到 1.32.2：`scripts/deploy.sh --rollback 20261202220219`（纯代码，无迁移、无数据变更）。`reports.bak.20261202195251 / 195911` 是 1.31.x，**不能用来回滚**（见 §17）。
+- 遗留：`Settings::updatedAt()` 第 269 行对数组取 `->root` 的 warning（不影响返回，接口 200）；health 里 `scopeMismatch` 1（admin 新加的 yanqiliang 区域总监·jx 与其部门组不一致，属业务数据，按设计只提示）、缺失部门组 9、无部门组 2 人照旧。
