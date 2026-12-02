@@ -1,4 +1,4 @@
-# Staging：fnOS 上的 Nextcloud 测试台（1.31 线）
+# Staging：fnOS 上的 Nextcloud 测试台（1.31 / 1.32 线）
 
 用于 1.31 线的端到端验证、按岗位的接口权限巡检和真实环境截图（交接文档 §7.8：样式问题只在真实环境暴露）。
 与生产同大版本（Nextcloud **35.0.3** / PHP **8.5** / MariaDB **10.11**），**仅绑定 `127.0.0.1:18088`**，不对外暴露。
@@ -27,8 +27,8 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
 | 脚本 | 作用 |
 |---|---|
 | `staging-up.sh [--reset-app\|--keep-data] [APP_DIR]` | 启动 / 改挂 + 迁移，幂等。**调用约定**：`staging-up.sh <worktree>/reports`（`sanity.sh` 等依赖）；不带参数挂本 worktree 的 `reports/` |
-| `staging-seed.sh` | 组织配置 + 群组 + 账号 + 项目 / 阶段时间线 / 任务 / 周报，幂等（二次运行只校正，项目不变就不调接口） |
-| `permcheck.sh` | 按岗位逐接口打 `routes.php` 的全部 31 条路由，对比期望表，输出符合 / 不符 |
+| `staging-seed.sh` | 组织配置 + 群组 + 账号 + **岗位表（1.32，含兼岗）** + 项目 / 阶段时间线 / 任务 / 周报，幂等（二次运行只校正，项目 / 岗位不变就不调接口） |
+| `permcheck.sh` | 按岗位逐接口打 `routes.php` 的全部路由（1.32：34 条），对比期望表，输出符合 / 不符 |
 | `staging-shot.sh <user> <path> <out.png> [width]` | 单张截图 |
 | `staging-shots-v131.sh` | 4 视角 × 6 页 × 1440/390 共 48 张 + `manifest.json` |
 | `staging-down.sh [--purge]` | 停止（默认保留数据）。**共享 staging 平时不要 down** |
@@ -57,31 +57,38 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
 （同 `reports/tests/Unit/BaseTestCase`；注意代码出厂默认与生产当前值都是 `信审团队`）+ 周目标 hb1 3000 / hb2 2000 / he1 2500。
 岗位组名取出厂默认（总经理 / 总经理助理 / 渠道经理 / 运营经理 / 区域总监 / 业务主管 / 客户经理），组名规则见交接文档 §4。
 
+**1.32 起岗位来自岗位表 `oc_msfl_roles`**（交接文档 §14），下表「岗位表」列就是种子写进去的内容（admin 走 `/api/member/role`）；
+「群组」列里的旧岗位组**故意保留**，模拟生产升级前的样子，给 `occ reports:roles:import` 与体检「残留旧岗位组」用，1.32 运行时不看它们。
+岗位表内容 = 按导入规则从旧岗位组算出的结果，只有 `imp_sup` 故意留空（导入实跑后成为 业务主管·湖南一部；重跑 seed 会再清空）。
+
 `admin` 用 `NC_ADMIN_PASSWORD`；其余全部用 `NC_TEST_PASSWORD`（新增账号也用它）。
 
-| uid | 显示名 | 群组 | 推导出的岗位 · 部门 | 用途 |
+| uid | 显示名 | 群组（含保留的旧岗位组） | 岗位表（1.32） | 用途 |
 |---|---|---|---|---|
-| `admin` | admin | admin | sysadmin · 全辖 | 只配置不参与业务 |
-| `gm` | 张总 | staff, 总经理 | gm · 全辖 | 截图视角 gm |
-| `gma` | 李助理 | staff, 总经理助理 | gm_assist · 全辖 | |
-| `ops` | 王运营 | staff, 运营经理 | ops · 全辖 | |
-| `chn` | 赵渠道 | staff, 渠道经理 | channel · 全辖 | |
-| `dir_hb` | 钱总监 | staff, 区域总监-湖北业务部 | director · 湖北 | 组合组；截图视角 director |
-| `dir_hn` | 孙总监 | staff, 区域总监, 河南业务部 | director · 河南 | 纯岗位组 + 省组 |
-| `sup_hb1` | 周主管 | staff, 业务主管-湖北一部, 湖北一部 | supervisor · 湖北一部 | 截图视角 supervisor |
-| `sup_hb3` | 吕主管 | staff, 业务主管-湖北三部 | supervisor · 湖北三部 | 只有组合组（同生产 zhouchenglin） |
-| `sup_jx1` | 郑主管 | staff, 业务主管, 江西一部 | supervisor · 江西一部 | 纯岗位组 + 部门组 |
-| `sup_dual` | 吴主管 | staff, 业务主管-湖北二部, 业务主管-湖北三部 | supervisor · 二部或三部之一 | 边界：同 rank 只取组顺序里第一个，1.31 不支持身兼两部 |
-| `am` | 冯经理 | staff, 客户经理-湖北一部, 湖北一部 | am · 湖北一部 | 主力；截图视角 am |
-| `am_hb2` | 陈经理 | staff, 客户经理, 湖北二部 | am · 湖北二部 | |
-| `am_hn1` | 褚经理 | staff, 客户经理-河南一部, 河南一部 | am · 河南一部 | 上周周报被封存 |
-| `am_hun1` | 卫经理 | staff, 客户经理, 湖南一部 | am · 湖南一部 | 上周周报被退回 |
-| `am_cross` | 杨经理 | staff, 客户经理-河南二部, 湖北二部 | am · **河南二部** | 跨部门：组合组的部门优先于部门组 |
-| `am_nodept` | 蒋经理 | staff, 客户经理, managers | am · 未分配 | 未归部门；在旧 `managers` 组验证不提权 |
-| `pc_am` | 巡检客户经理 | staff, 客户经理, 湖北一部 | am · 湖北一部 | permcheck 专用 |
-| `cm` | 韩信审经理 | staff, 信审经理 | 排除 | 打不开应用 |
-| `cl` | 沈信审主管 | staff, 信审经理, 信审主管 | 排除 | 另在旧线遗留组「信审主管」 |
-| `outsider` | 局外人 | （无） | none | 不在成员池 |
+| `admin` | admin | admin | —（sysadmin，不进表） | 只配置不参与业务；唯一能改岗位的账号 |
+| `gm` | 张总 | staff, 总经理 | gm | 截图视角 gm |
+| `gma` | 李助理 | staff, 总经理助理 | gm_assist | |
+| `ops` | 王运营 | staff, 运营经理 | ops | |
+| `chn` | 赵渠道 | staff, 渠道经理 | channel | |
+| `dir_hb` | 钱总监 | staff, 区域总监-湖北业务部 | director·hb | 截图视角 director |
+| `dir_hn` | 孙总监 | staff, 区域总监, 河南业务部 | director·he | |
+| `sup_hb1` | 周主管 | staff, 业务主管-湖北一部, 湖北一部 | supervisor·hb1 | 截图视角 supervisor |
+| `sup_hb3` | 吕主管 | staff, 业务主管-湖北三部 | supervisor·hb3 | 无部门组（体检：范围与部门组不一致） |
+| `sup_jx1` | 郑主管 | staff, 业务主管, 江西一部 | supervisor·jx1 | |
+| `sup_dual` | 吴主管 | staff, 业务主管-湖北二部, 业务主管-湖北三部 | supervisor·hb2 + supervisor·hb3 | **兼岗**（1.31 只取其一） |
+| `dual_sa` | 许兼岗 | staff, 业务主管-湖北一部, 客户经理-湖北二部, 湖北一部 | supervisor·hb1 + am·hb2 | **兼岗**：主管 A 部 + 客户经理 B 部 |
+| `dual_dc` | 何兼岗 | staff, 区域总监-河南业务部, 渠道经理 | director·he + channel | **兼岗**：总监 + 渠道经理 |
+| `imp_sup` | 施导入 | staff, 业务主管-湖南一部, 湖南一部 | （空，导入后 supervisor·hu1） | 导入命令实跑样本 |
+| `am` | 冯经理 | staff, 客户经理-湖北一部, 湖北一部 | am·hb1 | 主力；截图视角 am |
+| `am_hb2` | 陈经理 | staff, 客户经理, 湖北二部 | am·hb2 | |
+| `am_hn1` | 褚经理 | staff, 客户经理-河南一部, 河南一部 | am·he1 | 上周周报被封存 |
+| `am_hun1` | 卫经理 | staff, 客户经理, 湖南一部 | am·hu1 | 上周周报被退回 |
+| `am_cross` | 杨经理 | staff, 客户经理-河南二部, 湖北二部 | am·he2 | 岗位范围（河南二部）≠ 部门组（湖北二部） |
+| `am_nodept` | 蒋经理 | staff, 客户经理, managers | （空 → 成员池默认客户经理·未分配） | 在旧 `managers` 组验证不提权 |
+| `pc_am` | 巡检客户经理 | staff, 客户经理, 湖北一部 | am·hb1 | permcheck 专用（岗位增删巡检用它的 am·he1） |
+| `cm` | 韩信审经理 | staff, 信审经理 | （空） | 信审排除：打不开应用 |
+| `cl` | 沈信审主管 | staff, 信审经理, 信审主管 | （空） | 信审排除；另在旧线遗留组「信审主管」 |
+| `outsider` | 局外人 | （无） | （空） | 不在成员池 |
 
 种子账号的「应用相关组」会被 `staging-seed.sh` 校正回上表（其他组不动）；手工调过归属后重跑 seed 即复位。
 
@@ -92,10 +99,14 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
 
 ## 权限巡检 `permcheck.sh`
 
-- 14 个账号列：`admin gm gma ops chn dirHB dirHN sup1 sup3 am amX am0 cm out`；对 routes.php 的 7 个页面 + 24 个接口逐格打。
-- 期望表 = 脚本内 `CATALOG`（镜像 `Role::CATALOG`）+ Policy 镜像函数（`can_view / can_edit / can_delete / can_save_dept / can_see_member`），
-  按控制器判定顺序（isStaff → 参数校验 → Policy）组合。**改 Role.php / Policy.php 时同步改脚本里的镜像。**
-- 除状态码外还核对数据范围：`me` 身份解析、dashboard 项目可见范围、team 成员可见范围、新建项目落到的部门。
+- 17 个账号列：`admin gm gma ops chn dirHB dirHN sup1 sup3 supD dualSA dualDC am amX am0 cm out`（后三个 + supD 是兼岗）；
+  对 routes.php 的 7 个页面 + 27 个接口逐格打。
+- 期望表 = 脚本内 `CATALOG`（镜像 `Role::CATALOG`）+ Policy 镜像函数（1.32：每个账号是岗位列表，`can_view / can_edit / can_delete /
+  can_save_dept / can_see_member` 都是「任一岗位允许」，删除要求同一岗位既能删又能改），按控制器判定顺序（isStaff → 参数校验 → Policy）组合。
+  **改 Role.php / Policy.php 或种子的 ROLES 时同步改脚本里的镜像 / ACCOUNTS。**
+- 除状态码外还核对数据范围：`me` 身份解析（主岗 + 兼岗全集）、dashboard 项目可见范围、team 成员可见范围（成员按各岗位范围 + 部门组算部门）、新建项目落到的部门。
+- 岗位增删：`POST /api/member/role`、`DELETE /api/member/role/{id}` 只有 admin 200、其余（含总经理）403；只动 pc_am 的「客户经理·河南一部」一条，SQL 预置 / 清理（连同审计）。
+  `POST /api/member/assign` 带 roleId → configure 岗位 400 `role-moved`；`GET /api/settings/health` 看 configure。
 - 写接口只做可回滚的事（自建 `permcheck-*` 项目 / 任务、`2020-W10` 周报，结束硬删；软删 / 推进阶段 / 改任务每次后用 SQL 复原；
   `/api/settings` 保存与 reset 前后快照并写回 `org_config`）。
 - `KNOWN` 里的已知问题按「应该怎样」写期望，main 上显示为「已知不符」，不影响退出码；新发现的不符退出码 1。
@@ -123,5 +134,14 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
 | 安全 | 正常 | 关闭了暴力破解保护与限流（种子 / 巡检 / 截图频繁登录） |
 | 外观 | theming：msflcloud、纯色背景 `#2d73be`、禁用户主题；另有 logo/slogan | 前三项对齐；无 logo/slogan；禁用了 firstrunwizard 等弹窗 |
 | 组织配置 | `creditDept=信审团队`，树多出湖北四/五部、河南三/四部、湖南三/四部 | `creditDept=信审经理`，出厂默认 9 部 |
-| 数据 | 1 项目 / 0 周报 / 52 用户 | 上表 21 个账号、15 项目、16 周报 |
+| 数据 | 1 项目 / 0 周报 / 52 用户 | 上表 24 个账号、15 项目、16 周报 |
 | 缓存 | APCu + Redis | 仅 APCu，文件锁走数据库 |
+
+## 导入命令与 verify（1.32）
+
+```bash
+docker exec ncr-staging-app-1 php occ reports:roles:import --dry-run   # uid → 岗位(范围) 对照，不写表
+docker exec ncr-staging-app-1 php occ reports:roles:import             # 写表；种子下只会新增 imp_sup 一条，其余「已有」
+# verify.sh 默认连生产（只读）；对本机 staging 核对用：
+NAS_SSH=local REMOTE=$WT/reports DOCKER=docker APP_CONTAINER=ncr-staging-app-1 OCC_USER= bash $WT/scripts/verify.sh
+```

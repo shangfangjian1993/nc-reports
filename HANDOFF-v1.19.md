@@ -399,6 +399,9 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 
 ### 组名规则
 
+> **1.32 起岗位改存岗位表（可兼岗），组名不再授予岗位，见 §14。** 下面的规则只描述 1.31 的旧岗位组，
+> 现在只用于一次性导入 `occ reports:roles:import` 与体检识别残留组。
+
 ```
 纯岗位组：  客户经理 / 业务主管 / 区域总监
 组合组：    客户经理-湖北一部 / 业务主管-湖北三部 / 区域总监-湖北业务部
@@ -1482,3 +1485,65 @@ flock ~/ncr-staging/.lock -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scrip
 - `permcheck.sh`：按岗位逐接口核对权限，期望表镜像 `Role::CATALOG` + `Policy`——**改这两个文件时同步改脚本里的镜像**。
 - `staging-shots-v131.sh`：gm / am / director / supervisor × 概览 / 周报 / 项目 / 项目详情 / 组织 / 设置 × 1440 / 390。
 - 密码只在 `~/ncr-staging/.env`，脚本不打印、不进命令行参数。
+
+## 14. 1.32.0 岗位表（兼岗，2026-12-02）
+
+**用户决定（2026-12-02）**：部门继续用 Nextcloud 组；岗位改存应用自己的表，**一个人可兼任多个岗位**，每条岗位自带管辖范围，
+权限取各岗位并集；**岗位只有系统管理员（Nextcloud admin 账号）能改**；组织树、成员池、信审排除组等其他配置仍是 `configure`
+（系统管理员 + 总经理 / 助理）。保留：信审组只是排除组、`managers` 不提权、sysadmin 只认 NC admin、不做 Excel 导出。
+
+### 数据
+
+- 表 `oc_msfl_roles`（迁移 `Version13200Date20261202100000`）：`id, uid, role_id, dept, created_by, created_at`，
+  唯一键 `(uid, role_id, dept)`。`dept`：区域总监 = 省（二级）id；业务主管 / 客户经理 = 三级部门 id；全辖岗位 = 空串（不用 NULL，唯一键才生效）。
+- 实体 / 读写：`Db/RoleAssignment` + `Db/RoleAssignmentMapper`；服务 `Service/RoleStore`（整表读一次，DI 实例内缓存 = 每请求缓存；`add` 校验范围与重复）。
+- 范围校验 `Role::scopeError()`；**不强制**此人在对应部门组（体检里提示「岗位范围与部门组不一致」，兼岗时属正常）。
+
+### 运行时口径
+
+- `Role::context($groups, $isAdmin, $rows)`：`$rows = RoleStore::forUser($uid)`。返回 `roles`（每条：id / name / scope / dept3 / dept2 / can / label / rowId / dept）
+  + 兼容字段（主岗 = rank 最高；`can` = 并集，`can.edit` 取最大一档，具体范围以 `roles` 为准）。
+  无记录 + 在成员池 → 客户经理（部门取部门组，`implicit=true`）；不在成员池 → 未分配角色；`$isAdmin` → sysadmin（不看表）。
+- **组名不再授予岗位**：旧的「岗位组」解析（`parseGroup / deptFor`）只留在 `Service/LegacyRoleGroups`，给导入命令和体检用。
+- `Policy` 全部改成「任一岗位允许即允许」（`Policy::roles($me)` 逐条判断）；没有 `roles` 的旧式上下文按单岗处理。
+  删除要求**同一岗位**既有删除位又有编辑权（兼「总监·湖北 + 渠道经理」不能删自己在江西的项目：删除位来自总监岗、编辑权来自渠道岗）。
+  `canSeeMember` 看成员的全部部门（`staffMembers()[].depts` = 各岗位范围 + 部门组）。新增 `canEditRoles`（只有 sysadmin）、`seesAll`、`hasSelfRole / selfDept`。
+- 被指派规则语义不变：成员池内、非信审、非 sysadmin、（任一岗位）看得到项目。
+
+### 接口（新增 / 变化）
+
+| 路由 | 权限 | 说明 |
+|---|---|---|
+| `POST /api/member/role` `{uid, roleId, dept}` | **仅 sysadmin**（其余 403） | 加一条岗位；范围不合规 / 重复 400；写审计 `entity=role, action=create` |
+| `DELETE /api/member/role/{id}` | **仅 sysadmin** | 删一条岗位；不存在 404；写审计 `action=delete` |
+| `GET /api/settings/health` | configure | 体检：不存在的配置组、成员池里无部门组的人（只有全辖岗位的不算）、有成员无主管的三级部门、岗位范围与部门组不一致、失效岗位记录、残留旧岗位组 |
+| `POST /api/member/assign` | configure | **只调部门组**（`{uids, dept}`）；带 `roleId` → 400 `role-moved`；不再建 / 加 / 删任何「岗位-部门」组 |
+| `POST /api/settings` | configure | 新增校验：`creditDept` 非空时组必须存在、`staffGroups` 每个组必须存在，否则 400 + 可读错误 |
+
+设置页「人员归属」：岗位列显示每条岗位标签；「调整」里部门单独保存，岗位条目即时增删（只有 sysadmin 看得到删除 × 与「加岗位」）。
+「配置体检」里多了六类清单；「岗位与组名」改为「成员池、信审组与旧岗位组名」（旧组名只用于导入与体检）。
+
+### 一次性导入 `occ reports:roles:import`
+
+```bash
+docker exec -u www-data nextcloud php occ reports:roles:import --dry-run   # 打印 uid → 岗位(范围) 对照，不写表
+docker exec -u www-data nextcloud php occ reports:roles:import             # 写表（幂等，已有的不重复写，每条写审计，操作人 occ）
+```
+
+- 按 1.31.7 的旧解析把**每个**能识别的岗位组导成一条（兼岗：`业务主管-湖北二部` + `业务主管-湖北三部` → 两条，1.31 只取其一）。
+- 跳过：NC 管理员、信审排除组成员、范围落不到合规值的（如「业务主管」但没有部门组 → 列出原因，运行时按客户经理）。
+- **旧岗位组不删**：回滚到 1.31.7 还要用。用户确认后再在 Nextcloud 里删（体检「残留旧岗位组」会列出来）。
+- 命令名按 app id 取 `reports:…`（简报里的 `msfl-report:roles:import` 是示意，Nextcloud 惯例是 `<appid>:`）。
+
+### 上线 / 回滚要点
+
+- 升级到 1.32.0 后、导入前，岗位表为空：**所有业务岗位暂时都按客户经理算**（sysadmin 不受影响）→ 升级后立即 dry-run 核对、再实跑导入；放在非工作时间。
+- 回滚到 1.31.7：表 `oc_msfl_roles` 留着无害（1.31.7 不读）；权限回到「看组」——1.32 期间在岗位表里做的增删**不会**反映到组上，
+  回滚后需按组重新核对；1.32 期间调的部门组照常生效。
+
+### 测试与 staging
+
+- 单测：`RoleTest`（岗位表口径 + 旧解析）、`PolicyTest`（兼岗：主管 A 部 + 客户经理 B 部、总监 + 渠道经理）、`RoleStoreTest`（新）、
+  `MembershipTest`（部门组 / 岗位增删 / 审计 / 体检）、`TaskAccessTest`（兼岗被指派与编辑）、`SettingsControllerTest`（新：岗位仅 sysadmin、配置校验）。
+- staging：种子写岗位表（兼岗账号 `sup_dual` / `dual_sa` / `dual_dc`；`imp_sup` 留空给导入实跑），账号上保留旧岗位组；
+  `permcheck.sh` 的期望表改为多岗并集，覆盖岗位增删与体检路由。详见 `docs/STAGING.md`。
