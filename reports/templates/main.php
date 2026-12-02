@@ -57,7 +57,8 @@ $icons = [
 	 data-my-dept="<?php p($_['myDept3'] ?? ''); ?>"
 	 data-my-dept2="<?php p($_['myDept2'] ?? ''); ?>"
 	 data-my-dept-label="<?php p($_['myDeptLabel'] ?? ''); ?>"
-	 data-can-configure="<?php p(!empty($_['canConfigure']) ? '1' : '0'); ?>">
+	 data-can-configure="<?php p(!empty($_['canConfigure']) ? '1' : '0'); ?>"
+	 data-can-edit-roles="<?php p(!empty($_['canEditRoles']) ? '1' : '0'); ?>">
 
 	<?php /* 左侧导航：跟 Nextcloud 的 app-navigation 一样，白底 + 右侧细线 */ ?>
 	<nav class="mrf-nav" aria-label="主导航">

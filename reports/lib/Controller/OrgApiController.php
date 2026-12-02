@@ -17,6 +17,7 @@ use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\ReportLock;
 use OCA\MsflReport\Service\Role;
+use OCA\MsflReport\Service\RoleStore;
 use OCA\MsflReport\Service\Settings;
 use OCA\MsflReport\Service\Week;
 use OCP\AppFramework\Controller;
@@ -46,6 +47,7 @@ class OrgApiController extends BaseApiController {
 		TaskMapper $taskMapper,
 		AuditMapper $auditMapper,
 		StageLogMapper $stageLogMapper,
+		RoleStore $roleStore,
 
 	) {
 		parent::__construct(
@@ -57,7 +59,8 @@ class OrgApiController extends BaseApiController {
 			$projectMapper,
 			$taskMapper,
 			$auditMapper,
-			$stageLogMapper
+			$stageLogMapper,
+			$roleStore
 		);
 	}
 
@@ -90,45 +93,57 @@ class OrgApiController extends BaseApiController {
 		$unassigned = [];
 
 		foreach ($members as $m) {
-			$row = [
-				'uid' => $m['uid'],
-				'name' => $m['name'],
-				'roleName' => $m['roleName'],
-				'roleLabel' => $m['roleLabel'],
-				'deptName' => $m['deptName'],
-			];
-			switch ($m['roleId']) {
-				case 'gm':
-				case 'gm_assist':
-				case 'ops':
-				case 'channel':
-					$hq[] = $row;
-					break;
-				case 'director':
-					if ($m['dept2'] !== '' && isset($depts[$m['dept2']])) {
-						$depts[$m['dept2']]['directors'][] = $row;
-					} else {
-						$unassigned[] = $row;
-					}
-					break;
-				case 'supervisor':
-					if ($m['dept2'] !== '' && isset($depts[$m['dept2']]['children'][$m['dept3']])) {
-						$depts[$m['dept2']]['children'][$m['dept3']]['supervisors'][] = $row;
-					} else {
-						$unassigned[] = $row;
-					}
-					break;
-				case 'am':
-					if ($m['dept2'] !== '' && isset($depts[$m['dept2']]['children'][$m['dept3']])) {
-						$depts[$m['dept2']]['children'][$m['dept3']]['members'][] = $row;
-					} elseif ($m['dept2'] !== '' && isset($depts[$m['dept2']])) {
-						$depts[$m['dept2']]['members'][] = $row;
-					} else {
-						$unassigned[] = $row;
-					}
-					break;
-				default:
-					$unassigned[] = $row;
+			$placed = false;
+			// 兼岗的人在每个岗位的位置上各出现一次
+			foreach (($m['roles'] ?? []) ?: [['id' => $m['roleId'], 'name' => $m['roleName'], 'dept3' => $m['dept3'], 'dept2' => $m['dept2']]] as $r) {
+				$row = [
+					'uid' => $m['uid'],
+					'name' => $m['name'],
+					'roleName' => $r['name'],
+					'roleLabel' => $m['roleLabel'],
+					'deptName' => $m['deptName'],
+				];
+				$d2 = (string)($r['dept2'] ?? '');
+				$d3 = (string)($r['dept3'] ?? '');
+				switch ($r['id']) {
+					case 'gm':
+					case 'gm_assist':
+					case 'ops':
+					case 'channel':
+						$hq[] = $row;
+						$placed = true;
+						break;
+					case 'director':
+						if ($d2 !== '' && isset($depts[$d2])) {
+							$depts[$d2]['directors'][] = $row;
+							$placed = true;
+						}
+						break;
+					case 'supervisor':
+						if ($d2 !== '' && isset($depts[$d2]['children'][$d3])) {
+							$depts[$d2]['children'][$d3]['supervisors'][] = $row;
+							$placed = true;
+						}
+						break;
+					case 'am':
+						if ($d2 !== '' && isset($depts[$d2]['children'][$d3])) {
+							$depts[$d2]['children'][$d3]['members'][] = $row;
+							$placed = true;
+						} elseif ($d2 !== '' && isset($depts[$d2])) {
+							$depts[$d2]['members'][] = $row;
+							$placed = true;
+						}
+						break;
+				}
+			}
+			if (!$placed) {
+				$unassigned[] = [
+					'uid' => $m['uid'],
+					'name' => $m['name'],
+					'roleName' => $m['roleName'],
+					'roleLabel' => $m['roleLabel'],
+					'deptName' => $m['deptName'],
+				];
 			}
 		}
 

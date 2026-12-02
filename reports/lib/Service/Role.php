@@ -17,16 +17,17 @@ namespace OCA\MsflReport\Service;
  *  3. 附加权限：team 看团队汇报、create 新建项目、delete 删项目、
  *     configure 改配置、manage 管理他人周报（退回 / 封存）
  *
- * 角色从 Nextcloud 组识别，组名支持：
- *   总经理 / gm / role-gm
- *   区域总监-湖北 / 区域总监-湖北业务部 / director-hb
- *   业务主管-湖北一部 / supervisor-hb1
- * 不带部门的「区域总监」「业务主管」也能识别，部门取用户所在部门组。
+ * 1.32 起岗位存在应用自己的表 msfl_roles（见 RoleStore），不再从 Nextcloud 组名解析：
+ *   - 一个人可以兼任多个岗位，每条岗位自带管辖范围（省 id / 三级部门 id / 空 = 全辖）；
+ *   - 权限取各岗位的并集（Policy 逐条岗位判断，任一允许即允许）；
+ *   - 没有任何岗位记录但在成员池里 → 客户经理，部门取部门组（Org::fromGroups）。
+ * 部门归属仍然是 Nextcloud 部门组。旧的「岗位组」解析只留在一次性导入器里
+ * （LegacyRoleGroups，occ reports:roles:import），运行时不再用。
  *
  * 信审团队不是岗位：他们不参与周报与项目流程，只是一个被排除的组
  * （Settings::creditDept()），见 isExcluded()。
  *
- * 系统管理员（sysadmin）不走组，只认 Nextcloud 的 admin 账号，
+ * 系统管理员（sysadmin）不进岗位表，只认 Nextcloud 的 admin 账号，
  * 通过 context($groups, $isAdmin) 的第二个参数传入。
  */
 class Role {
@@ -36,7 +37,7 @@ class Role {
 	public const SYSADMIN = 'sysadmin';
 
 	/**
-	 * 角色目录。rank 仅用于一个人身兼多组时取最高权限。
+	 * 角色目录。rank 用于兼岗时挑「主岗」（兼容字段 id/name/scope… 取主岗）；权限本身取并集。
 	 *
 	 * can 字段：team / create / edit / delete / configure
 	 */
@@ -111,74 +112,169 @@ class Role {
 	}
 
 	/**
-	 * 建议在 Nextcloud 里建的组（组名 = 配置里的主组名 + 部门）。
-	 * 系统管理员不靠组，不在这里。
+	 * 建议在 Nextcloud 里建的组：只剩部门组（二级 + 三级部门名）。
+	 * 1.32 起岗位存表，不再需要「岗位组」。系统管理员不靠组。
 	 *
 	 * @return array<int, array{group: string, role: string, scope: string}>
 	 */
 	public static function groupPlan(): array {
 		$out = [];
-		foreach (['gm', 'gm_assist', 'channel', 'ops'] as $id) {
-			$name = self::groupOf($id);
-			if ($name !== '') {
-				$out[] = ['group' => $name, 'role' => self::roleName($id), 'scope' => '全辖'];
+		foreach (Org::tree() as $l2) {
+			$out[] = ['group' => $l2['name'], 'role' => '部门组（省）', 'scope' => $l2['name']];
+			foreach ($l2['children'] as $l3) {
+				$out[] = ['group' => $l3['name'], 'role' => '部门组', 'scope' => $l3['name']];
 			}
-		}
-		$director = self::groupOf('director');
-		if ($director !== '') {
-			foreach (Org::tree() as $l2) {
-				$out[] = ['group' => $director . '-' . $l2['name'], 'role' => self::roleName('director'), 'scope' => $l2['name']];
-			}
-		}
-		$supervisor = self::groupOf('supervisor');
-		if ($supervisor !== '') {
-			foreach (Org::leaves() as $leaf) {
-				$out[] = ['group' => $supervisor . '-' . $leaf['name'], 'role' => self::roleName('supervisor'), 'scope' => $leaf['name']];
-			}
-		}
-		$am = self::groupOf('am');
-		if ($am !== '') {
-			$out[] = ['group' => $am, 'role' => self::roleName('am'), 'scope' => '本人'];
 		}
 		return $out;
 	}
 
 	/**
-	 * 组 → 角色 + 部门，全应用统一入口。
+	 * 「我是谁」：岗位记录 + 部门组 → 角色上下文，全应用统一入口。
 	 *
-	 * 与 resolve() 的区别：岗位组里自带的部门提示（区域总监-湖北业务部、
-	 * 业务主管-湖北一部）优先于部门组，跨部门岗位一律清空部门。
+	 * $rows 是 RoleStore::forUser() 的结果（每条 roleId + dept）。返回：
+	 *   roles   每条岗位一项：id / name / scope / dept3 / dept2 / can / label / deptLabel / scopeLabel / rowId / dept
+	 *   兼容字段 id / name / level / scope / duty / dept3 / dept2 / deptLabel / scopeLabel / label / can
+	 *           —— 取 rank 最高的岗位为主岗；can 为各岗位并集（edit 取最大的那档，
+	 *           具体范围以 roles 为准，Policy 逐条判断）。
 	 *
-	 * $isAdmin 为真时直接返回系统管理员，不再看组。
+	 * $isAdmin 为真时直接返回系统管理员，不看岗位表也不看组。
+	 * 没有岗位记录：在成员池 → 客户经理（部门取部门组）；否则「未分配角色」。
 	 *
 	 * @param string[] $groups
-	 * @return array{id: string, name: string, level: int, scope: string, duty: string, dept3: string, dept2: string, scopeLabel: string, label: string, deptLabel: string, can: array}
+	 * @param array<int, array{roleId?: string, role_id?: string, dept?: string|null, id?: int}> $rows
+	 * @return array<string, mixed>
 	 */
-	public static function context(array $groups, bool $isAdmin = false): array {
+	public static function context(array $groups, bool $isAdmin = false, array $rows = []): array {
 		if ($isAdmin) {
-			return self::build(self::SYSADMIN, '', '');
+			return self::compose([self::entry(self::SYSADMIN, '', 0)]);
 		}
-		$org = Org::fromGroups($groups);
-		$role = self::resolve($groups, $org['dept3'], $org['dept2']);
+		$entries = [];
+		$seen = [];
+		foreach ($rows as $row) {
+			$id = (string)($row['roleId'] ?? $row['role_id'] ?? '');
+			if ($id === '' || $id === self::SYSADMIN || !isset(self::CATALOG[$id])) {
+				continue;
+			}
+			$dept = trim((string)($row['dept'] ?? ''));
+			$key = $id . '|' . $dept;
+			if (isset($seen[$key])) {
+				continue;
+			}
+			$seen[$key] = true;
+			$entries[] = self::entry($id, $dept, (int)($row['id'] ?? 0));
+		}
+		if ($entries === []) {
+			if (!self::inStaff($groups)) {
+				return self::guest();
+			}
+			// 无岗位记录的成员 = 客户经理，部门看部门组
+			$org = Org::fromGroups($groups);
+			$e = self::build('am', $org['dept3'], $org['dept3'] !== '' ? Org::level2Of($org['dept3']) : $org['dept2']);
+			$e['rowId'] = 0;
+			$e['dept'] = $org['dept3'];
+			$e['implicit'] = true;
+			$entries[] = $e;
+		}
+		return self::compose($entries);
+	}
 
-		$dept3 = (string)($role['dept3'] ?? '');
-		if ($dept3 === '') {
-			$dept3 = $org['dept3'];
+	/**
+	 * 一条岗位记录 → 岗位项（范围按岗位口径落到省 / 部 / 全辖）。
+	 */
+	public static function entry(string $id, string $dept, int $rowId = 0): array {
+		$dept3 = '';
+		$dept2 = '';
+		$scope = self::scopeOf($id);
+		if ($scope === 'dept2') {
+			$dept2 = Org::level2Name($dept) !== '' ? $dept : '';
+		} elseif ($scope === 'dept3' || $scope === 'self') {
+			if (Org::isValidLeaf($dept)) {
+				$dept3 = $dept;
+				$dept2 = Org::level2Of($dept);
+			}
 		}
-		$dept2 = $dept3 !== '' ? Org::level2Of($dept3) : (string)($role['dept2'] ?? '');
-		if ($dept2 === '') {
-			$dept2 = $org['dept2'];
+		$e = self::build($id, $dept3, $dept2);
+		$e['rowId'] = $rowId;
+		$e['dept'] = $dept;
+		return $e;
+	}
+
+	/**
+	 * 岗位范围校验：区域总监 → 省 id；业务主管 / 客户经理 → 三级部门 id；全辖岗位 → 空。
+	 * 返回可读错误，合规返回空串。
+	 */
+	public static function scopeError(string $id, string $dept): string {
+		if ($id === self::SYSADMIN) {
+			return '系统管理员由 Nextcloud 管理员账号决定，不能作为岗位分配';
 		}
-		if (self::isCrossDept($role['id'])) {
-			$dept3 = '';
-			$dept2 = '';
+		if (!in_array($id, Settings::ROLE_IDS, true) || !isset(self::CATALOG[$id])) {
+			return '没有这个岗位：' . $id;
+		}
+		$name = self::roleName($id);
+		return match (self::scopeOf($id)) {
+			'root' => $dept === '' ? '' : '「' . $name . '」是全辖岗位，范围要留空',
+			'dept2' => $dept !== '' && Org::level2Name($dept) !== ''
+				? '' : '「' . $name . '」的范围必须是一个省（二级部门）' . ($dept !== '' ? '，「' . $dept . '」不是' : ''),
+			default => Org::isValidLeaf($dept)
+				? '' : '「' . $name . '」的范围必须是一个三级部门' . ($dept !== '' ? '，「' . $dept . '」不是' : ''),
+		};
+	}
+
+	/**
+	 * 岗位条目的展示名：「业务主管 · 湖北一部」「总经理 · 全辖」。
+	 */
+	public static function entryLabel(string $id, string $dept): string {
+		$scope = self::scopeOf($id);
+		$where = match ($scope) {
+			'root' => '全辖',
+			'dept2' => Org::level2Name($dept) !== '' ? Org::level2Name($dept) : ($dept !== '' ? $dept . '（已失效）' : '未指定'),
+			default => Org::leafName($dept) !== '' ? Org::leafName($dept) : ($dept !== '' ? $dept . '（已失效）' : '未指定'),
+		};
+		return self::roleName($id) . ' · ' . $where;
+	}
+
+	/**
+	 * 各岗位项 → 上下文：主岗（rank 最高）给兼容字段，can 取并集，roles 全量带上。
+	 *
+	 * @param array<int, array> $entries
+	 */
+	private static function compose(array $entries): array {
+		$order = [];
+		foreach ($entries as $i => $e) {
+			$order[] = [self::CATALOG[$e['id']]['rank'] ?? 0, -$i, $e];
+		}
+		usort($order, static fn (array $a, array $b): int => [$b[0], $b[1]] <=> [$a[0], $a[1]]);
+		$entries = array_map(static fn (array $x): array => $x[2], $order);
+
+		$primary = $entries[0];
+		$can = ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => false, 'manage' => false];
+		$editRank = ['none' => 0, 'own' => 1, 'dept3' => 2, 'dept2' => 3, 'all' => 4];
+		foreach ($entries as $e) {
+			foreach (['team', 'create', 'delete', 'configure', 'manage'] as $flag) {
+				$can[$flag] = $can[$flag] || !empty($e['can'][$flag]);
+			}
+			$edit = (string)($e['can']['edit'] ?? 'none');
+			if (($editRank[$edit] ?? 0) > ($editRank[$can['edit']] ?? 0)) {
+				$can['edit'] = $edit;
+			}
 		}
 
-		$role['dept3'] = $dept3;
-		$role['dept2'] = $dept2;
-		$role['deptLabel'] = self::deptLabelOf($role['id'], $dept3, $dept2);
-		$role['label'] = $role['deptLabel'] . ' · ' . $role['name'];
-		return $role;
+		$out = $primary;
+		unset($out['rowId'], $out['dept'], $out['implicit']);
+		$out['can'] = $can;
+		$out['roles'] = array_values($entries);
+		if (count($entries) > 1) {
+			$out['label'] = implode('；', array_map(static fn (array $e): string => $e['label'], $entries));
+		}
+		return $out;
+	}
+
+	/**
+	 * @param string[] $groups
+	 */
+	private static function inStaff(array $groups): bool {
+		$mine = array_map([Settings::class, 'norm'], array_map('strval', $groups));
+		return array_intersect($mine, array_map([Settings::class, 'norm'], Settings::staffGroups())) !== [];
 	}
 
 	/**
@@ -214,13 +310,6 @@ class Role {
 	}
 
 	/**
-	 * 角色的主组名。
-	 */
-	public static function groupOf(string $id): string {
-		return Settings::groupOf($id);
-	}
-
-	/**
 	 * 岗位定义（含 id），用于前端选项与后端校验。
 	 */
 	public static function meta(string $id): ?array {
@@ -239,153 +328,6 @@ class Role {
 	 */
 	public static function isCrossDept(string $id): bool {
 		return self::scopeOf($id) === 'root';
-	}
-
-	/**
-	 * 单个组名对应的角色 id（不做成员池兜底）。
-	 * 用于判断「这个组是不是应用在管的岗位组」。
-	 */
-	public static function groupRole(string $group): ?string {
-		$parsed = self::parseGroup($group);
-		return $parsed === null ? null : $parsed[0];
-	}
-
-	/**
-	 * 能否改组织与人员配置：系统管理员、总经理、总经理助理。
-	 *
-	 * @param string[] $groups
-	 */
-	public static function canConfigure(array $groups, bool $isAdmin): bool {
-		return !empty(self::context($groups, $isAdmin)['can']['configure']);
-	}
-
-	/**
-	 * 从组推断角色。没有岗位组时：staff → 客户经理（未分配部门）。
-	 *
-	 * 注意：这里没有「管理组兜底成总经理」了。管理权必须显式通过岗位组授予，
-	 * 否则任何被顺手加进某个通用管理组的人都会拿到全辖删除权。
-	 *
-	 * @param string[] $groups
-	 * @return array{id: string, name: string, level: int, scope: string, duty: string, dept3: string, dept2: string, scopeLabel: string, label: string, can: array}
-	 */
-	public static function resolve(array $groups, string $dept3 = '', string $dept2 = ''): array {
-		$best = null;
-		$bestRank = -1;
-		$bestDept = ['dept3' => '', 'dept2' => ''];
-
-		foreach ($groups as $raw) {
-			$parsed = self::parseGroup((string)$raw);
-			if ($parsed === null) {
-				continue;
-			}
-			[$id, $hint] = $parsed;
-			$role = self::CATALOG[$id];
-			if ($role['rank'] <= $bestRank) {
-				continue;
-			}
-			$best = $id;
-			$bestRank = $role['rank'];
-			$bestDept = self::deptFor($id, $hint, $dept3, $dept2);
-		}
-
-		if ($best === null) {
-			$mine = array_map([Settings::class, 'norm'], array_map('strval', $groups));
-			$hasStaff = array_intersect($mine, array_map([Settings::class, 'norm'], Settings::staffGroups())) !== [];
-			if (!$hasStaff) {
-				return self::guest();
-			}
-			$best = 'am';
-			$bestDept = self::deptFor($best, '', $dept3, $dept2);
-		}
-
-		return self::build($best, $bestDept['dept3'], $bestDept['dept2']);
-	}
-
-	/**
-	 * 组名 → [角色 id, 部门提示]。
-	 *
-	 * @return array{0: string, 1: string}|null
-	 */
-	private static function parseGroup(string $group): ?array {
-		$group = trim($group);
-		if ($group === '') {
-			return null;
-		}
-		foreach (['role-', 'role_', '角色-', '角色_'] as $prefix) {
-			if (stripos($group, $prefix) === 0) {
-				$group = substr($group, strlen($prefix));
-				break;
-			}
-		}
-		$index = Settings::roleAliasIndex();
-		// 先按「岗位-部门」拆开，部门部分交给 deptFor 解析
-		$parts = preg_split('/\s*[-－–:：\/·]\s*/u', $group, 2);
-		$head = trim((string)($parts[0] ?? ''));
-		$hint = trim((string)($parts[1] ?? ''));
-		$key = Settings::norm($head);
-		if ($key !== '' && isset($index[$key])) {
-			return [$index[$key], $hint];
-		}
-		// 组名本身就是一个完整别名（可能含空格）
-		$key = Settings::norm($group);
-		if ($key !== '' && isset($index[$key])) {
-			return [$index[$key], ''];
-		}
-		return null;
-	}
-
-	/**
-	 * 角色对应部门：区域总监落二级，业务主管落三级，其余按用户部门兜底。
-	 *
-	 * @return array{dept3: string, dept2: string}
-	 */
-	private static function deptFor(string $id, string $hint, string $dept3, string $dept2): array {
-		$leaves = Org::leaves();
-		$level2 = Org::level2();
-		$norm = static fn (string $s): string => str_replace(['业务部', '部门'], '', trim($s));
-		$hintLeaf = '';
-		$hintDept2 = '';
-		if ($hint !== '') {
-			if (isset($leaves[$hint])) {
-				$hintLeaf = $hint;
-				$hintDept2 = $leaves[$hint]['dept2'];
-			} else {
-				foreach ($leaves as $leaf) {
-					if ($leaf['name'] === $hint || $norm($leaf['name']) === $norm($hint)) {
-						$hintLeaf = $leaf['id'];
-						$hintDept2 = $leaf['dept2'];
-						break;
-					}
-				}
-			}
-			if ($hintLeaf === '' && $hintDept2 === '') {
-				if (isset($level2[$hint])) {
-					$hintDept2 = $hint;
-				} else {
-					foreach ($level2 as $lid => $lname) {
-						if ($lname === $hint || $norm($lname) === $norm($hint)) {
-							$hintDept2 = $lid;
-							break;
-						}
-					}
-				}
-			}
-		}
-
-		if ($id === 'director') {
-			return ['dept3' => '', 'dept2' => $hintDept2 !== '' ? $hintDept2 : $dept2];
-		}
-		if ($id === 'supervisor') {
-			$leaf = $hintLeaf !== '' ? $hintLeaf : $dept3;
-			return ['dept3' => $leaf, 'dept2' => $leaf !== '' ? Org::level2Of($leaf) : $hintDept2];
-		}
-		if ($id === 'am') {
-			// 组名写成「客户经理-湖北一部」时，部门直接由组名决定
-			$leaf = $hintLeaf !== '' ? $hintLeaf : $dept3;
-			return ['dept3' => $leaf, 'dept2' => $leaf !== '' ? Org::level2Of($leaf) : ($hintDept2 !== '' ? $hintDept2 : $dept2)];
-		}
-		// 本部与系统管理员是跨部门岗位
-		return ['dept3' => '', 'dept2' => ''];
 	}
 
 	private static function build(string $id, string $dept3, string $dept2): array {
@@ -423,13 +365,14 @@ class Role {
 			'name' => '未分配角色',
 			'level' => 0,
 			'scope' => 'none',
-			'duty' => '等待管理员配置岗位组',
+			'duty' => '等待系统管理员分配岗位',
 			'dept3' => '',
 			'dept2' => '',
 			'deptLabel' => Org::unassigned(),
 			'scopeLabel' => '无',
 			'label' => '未分配角色',
 'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => false, 'manage' => false],
+			'roles' => [],
 		];
 	}
 
@@ -438,82 +381,16 @@ class Role {
 	}
 
 	/**
-	 * 项目是否在可见范围内。
-	 *
-	 * @param array{scope: string, dept3: string, dept2: string} $me
-	 */
-	public static function canViewProject(array $me, array $p): bool {
-		$scope = $me['scope'] ?? 'none';
-		if ($scope === 'root') {
-			return true;
-		}
-		if ($scope === 'self') {
-			return (string)($p['ownerId'] ?? '') === (string)($me['uid'] ?? '');
-		}
-		$dept = (string)($p['deptId'] ?? '');
-		if ($dept === '') {
-			return false;
-		}
-		if ($scope === 'dept3') {
-			return $dept === ($me['dept3'] ?? '');
-		}
-		if ($scope === 'dept2') {
-			return Org::level2Of($dept) === ($me['dept2'] ?? '');
-		}
-		return false;
-	}
-
-	/**
-	 * 是否可以改这个项目。
-	 */
-	public static function canEditProject(array $me, array $p): bool {
-		$edit = $me['can']['edit'] ?? 'none';
-		if ($edit === 'all') {
-			return true;
-		}
-		if ($edit === 'own') {
-			return (string)($p['ownerId'] ?? '') === (string)($me['uid'] ?? '');
-		}
-		if ($edit === 'dept3' || $edit === 'dept2') {
-			return self::inScope($me, (string)($p['deptId'] ?? ''));
-		}
-		return false;
-	}
-
-	/**
-	 * 是否可以删除：既要有删的权限，也要有改的权限。
-	 */
-	public static function canDeleteProject(array $me, array $p): bool {
-		return !empty($me['can']['delete']) && self::canEditProject($me, $p);
-	}
-
-	/**
-	 * 部门是否落在自己的管理幅度内（不带 owner 语义）。
-	 *
-	 * 只表达地理范围：root 全辖、dept2 本省、dept3 本部门。
-	 * self / none 一律 false——「能不能改自己的项目」由 canEditProject 的 edit=own 决定。
-	 */
-	public static function inScope(array $me, string $deptId): bool {
-		if ($deptId === '') {
-			return false;
-		}
-		$scope = $me['scope'] ?? 'none';
-		if ($scope === 'root') {
-			return true;
-		}
-		if ($scope === 'dept2') {
-			return Org::level2Of($deptId) === ($me['dept2'] ?? '');
-		}
-		if ($scope === 'dept3') {
-			return $deptId === ($me['dept3'] ?? '');
-		}
-		return false;
-	}
-
-	/**
 	 * 数据范围描述，用于页面提示。
 	 */
 	public static function scopeHint(array $me): string {
+		$roles = is_array($me['roles'] ?? null) ? $me['roles'] : [];
+		if (count($roles) > 1) {
+			return '兼任 ' . count($roles) . ' 个岗位，权限取并集：' . implode('；', array_map(
+				static fn (array $r): string => self::scopeHint(['roles' => []] + $r),
+				$roles
+			));
+		}
 		$scope = $me['scope'] ?? 'none';
 		return match ($scope) {
 			'root' => ($me['id'] ?? '') === self::SYSADMIN
@@ -526,3 +403,4 @@ class Role {
 		};
 	}
 }
+

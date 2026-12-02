@@ -28,6 +28,7 @@ class Audit extends Entity {
 
 	public const ENTITY_PROJECT = 'project';
 	public const ENTITY_REPORT = 'report';
+	public const ENTITY_ROLE = 'role';
 
 	public const ACTION_CREATE = 'create';
 	public const ACTION_UPDATE = 'update';

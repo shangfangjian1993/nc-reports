@@ -17,6 +17,7 @@ use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\ReportLock;
 use OCA\MsflReport\Service\Role;
+use OCA\MsflReport\Service\RoleStore;
 use OCA\MsflReport\Service\Settings;
 use OCA\MsflReport\Service\Week;
 use OCP\AppFramework\Controller;
@@ -61,6 +62,7 @@ class ProjectApiController extends BaseApiController {
 		TaskMapper $taskMapper,
 		AuditMapper $auditMapper,
 		StageLogMapper $stageLogMapper,
+		RoleStore $roleStore,
 		private ReportMapper $reportMapper,
 
 	) {
@@ -73,7 +75,8 @@ class ProjectApiController extends BaseApiController {
 			$projectMapper,
 			$taskMapper,
 			$auditMapper,
-			$stageLogMapper
+			$stageLogMapper,
+			$roleStore
 		);
 	}
 
@@ -121,8 +124,8 @@ class ProjectApiController extends BaseApiController {
 		}
 		// 部门归属：总监/主管只能在自己管辖的部门，客户经理只能放自己部门
 		if (!Policy::canSaveProject($me, $deptId)) {
-			if ($me['scope'] === 'self') {
-				$deptId = (string)$me['dept3'];
+			if (Policy::hasSelfRole($me)) {
+				$deptId = Policy::selfDept($me);
 			} else {
 				return new JSONResponse(['error' => 'dept-required'], Http::STATUS_BAD_REQUEST);
 			}
@@ -145,8 +148,8 @@ class ProjectApiController extends BaseApiController {
 			$project->setOwnerId($this->uid());
 			$project->setCreatedAt($now);
 			if ($deptId === '') {
-				// 新建时没选部门，默认归到建项目的人所在的三级部门
-				$deptId = (string)$me['dept3'];
+				// 新建时没选部门，默认归到建项目的人所在的三级部门（主岗没有就用本人岗位的部门）
+				$deptId = (string)$me['dept3'] !== '' ? (string)$me['dept3'] : Policy::selfDept($me);
 			}
 		}
 
@@ -468,20 +471,15 @@ class ProjectApiController extends BaseApiController {
 		$all = array_values(array_filter(
 			$this->staffMembers(),
 			static fn (array $m): bool => Policy::canBeAssigned(
-				['uid' => $m['uid'], 'id' => $m['roleId'], 'scope' => $m['scope'], 'dept3' => $m['dept3'], 'dept2' => $m['dept2']],
+				['uid' => $m['uid'], 'id' => $m['roleId'], 'scope' => $m['scope'], 'dept3' => $m['dept3'],
+					'dept2' => $m['dept2'], 'roles' => $m['roles'] ?? []],
 				$project
 			)
 		));
-		$scope = $me['scope'];
-		if ($scope === 'root') {
-			return $all;
-		}
-		if ($scope === 'dept2') {
-			return array_values(array_filter($all, static fn (array $m): bool => $m['dept2'] !== '' && $m['dept2'] === $me['dept2']));
-		}
-		if ($me['dept3'] !== '') {
-			return array_values(array_filter($all, static fn (array $m): bool => $m['dept3'] === $me['dept3']));
-		}
-		return array_values(array_filter($all, static fn (array $m): bool => $m['uid'] === $me['uid']));
+		// 再收窄到我的管理幅度（任一岗位看得到此人），本人总在
+		return array_values(array_filter(
+			$all,
+			static fn (array $m): bool => $m['uid'] === $me['uid'] || Policy::canSeeMember($me, $m)
+		));
 	}
 }

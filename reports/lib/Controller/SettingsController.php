@@ -9,6 +9,7 @@ use OCA\MsflReport\Service\Membership;
 use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\Role;
+use OCA\MsflReport\Service\RoleStore;
 use OCA\MsflReport\Service\Settings;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -19,8 +20,12 @@ use OCP\IRequest;
 use OCP\IUserSession;
 
 /**
- * 组织与岗位配置接口：读写都在这里，只有系统管理员与总经理/助理能改。
- * 人员归属（谁在哪个部门、什么岗位）也走这里，见 roster / assign。
+ * 组织与岗位配置接口。
+ *
+ * 权限（1.32）：
+ *   - 组织树、成员池、信审排除组、周目标、部门归属：configure（系统管理员与总经理/助理），同 1.31；
+ *   - 岗位增删（addRole / removeRole）：只有系统管理员（Nextcloud admin 账号），后端 403 强制。
+ * 人员归属见 roster / assign（部门组）与 addRole / removeRole（岗位表）；体检见 health。
  */
 class SettingsController extends Controller {
 
@@ -31,18 +36,35 @@ class SettingsController extends Controller {
 		private IGroupManager $groupManager,
 		private ProjectMapper $projectMapper,
 		private Membership $membership,
+		private RoleStore $roleStore,
 	) {
 		parent::__construct($appName, $request);
 	}
 
-	private function canConfigure(): bool {
+	/** @var array|null 当前登录人的角色上下文（单请求缓存） */
+	private ?array $meCache = null;
+
+	private function me(): array {
+		if ($this->meCache !== null) {
+			return $this->meCache;
+		}
 		$user = $this->userSession->getUser();
 		if ($user === null) {
-			return false;
+			return $this->meCache = ['id' => Role::NONE, 'scope' => 'none', 'uid' => '', 'roles' => [], 'can' => []];
 		}
 		$groups = $this->groupManager->getUserGroupIds($user);
-		$me = Role::context($groups, $this->groupManager->isAdmin($user->getUID()));
-		return Policy::canConfigure($me);
+		$me = Role::context($groups, $this->groupManager->isAdmin($user->getUID()), $this->roleStore->forUser($user->getUID()));
+		$me['uid'] = $user->getUID();
+		return $this->meCache = $me;
+	}
+
+	private function canConfigure(): bool {
+		return Policy::canConfigure($this->me());
+	}
+
+	/** 岗位只有系统管理员（Nextcloud admin 账号）能改。 */
+	private function canEditRoles(): bool {
+		return Policy::canEditRoles($this->me());
 	}
 
 	#[NoAdminRequired]
@@ -68,6 +90,7 @@ class SettingsController extends Controller {
 			'warnings' => Settings::warnings(),
 			'impact' => $this->impact(),
 			'lockedIds' => $this->usedDeptIds(),
+			'canEditRoles' => $this->canEditRoles(),
 		]);
 	}
 
@@ -79,6 +102,11 @@ class SettingsController extends Controller {
 		$payload = $this->payload();
 		if (!isset($payload['tree']) || !is_array($payload['tree'])) {
 			return new JSONResponse(['error' => 'invalid-payload', 'messages' => ['请求里没有部门结构。']], Http::STATUS_BAD_REQUEST);
+		}
+
+		$groupErrors = $this->groupErrors($payload);
+		if ($groupErrors !== []) {
+			return new JSONResponse(['error' => 'invalid-config', 'messages' => $groupErrors], Http::STATUS_BAD_REQUEST);
 		}
 
 		$result = Settings::save($payload);
@@ -122,10 +150,10 @@ class SettingsController extends Controller {
 	}
 
 	/**
-	 * 调整人员归属：批量提交，每人独立成败。
+	 * 调整部门归属：批量提交，每人独立成败（只动部门组）。
 	 *
-	 * body: { uids: string[], roleId?: string|null, dept?: string|null }
-	 * 字段缺省表示「这一项不动」，至少要给一项。
+	 * body: { uids: string[], dept: string }   dept = 三级 id / 省 id / 空串（移出部门组）
+	 * 1.32 起岗位不在这里改：带 roleId 会 400，岗位走 POST /api/member/role（仅系统管理员）。
 	 */
 	#[NoAdminRequired]
 	public function assign(): JSONResponse {
@@ -144,26 +172,27 @@ class SettingsController extends Controller {
 			$uids
 		), static fn (string $v): bool => $v !== '')));
 
+		if (array_key_exists('roleId', $payload) && $payload['roleId'] !== null && $payload['roleId'] !== '') {
+			return new JSONResponse(['error' => 'role-moved', 'messages' => [
+				'岗位改为逐条增删（岗位 + 范围），只有系统管理员能改；这里只调部门归属。',
+			]], Http::STATUS_BAD_REQUEST);
+		}
 		if ($uids === []) {
 			return new JSONResponse(['error' => 'invalid-payload', 'messages' => ['没有选中任何人。']], Http::STATUS_BAD_REQUEST);
 		}
 		if (count($uids) > 200) {
 			return new JSONResponse(['error' => 'too-many', 'messages' => ['一次最多调 200 人。']], Http::STATUS_BAD_REQUEST);
 		}
-
-		$roleId = array_key_exists('roleId', $payload) && $payload['roleId'] !== null
-			? (string)$payload['roleId'] : null;
-		$dept = array_key_exists('dept', $payload) && $payload['dept'] !== null
-			? (string)$payload['dept'] : null;
-		if ($roleId === null && $dept === null) {
-			return new JSONResponse(['error' => 'invalid-payload', 'messages' => ['部门和岗位都没选。']], Http::STATUS_BAD_REQUEST);
+		if (!array_key_exists('dept', $payload) || $payload['dept'] === null) {
+			return new JSONResponse(['error' => 'invalid-payload', 'messages' => ['没有选部门。']], Http::STATUS_BAD_REQUEST);
 		}
+		$dept = (string)$payload['dept'];
 
 		$operator = $this->userSession->getUser()?->getUID() ?? '';
 		$results = [];
 		$okCount = 0;
 		foreach ($uids as $uid) {
-			$res = $this->membership->assign($uid, $roleId, $dept, $operator);
+			$res = $this->membership->assignDept($uid, $dept, $operator);
 			if ($res['ok']) {
 				$okCount++;
 			}
@@ -182,6 +211,85 @@ class SettingsController extends Controller {
 		]);
 	}
 
+	/**
+	 * 加一条岗位（兼岗）：只有系统管理员。
+	 *
+	 * body: { uid: string, roleId: string, dept: string }
+	 *   区域总监 dept = 省 id；业务主管 / 客户经理 dept = 三级部门 id；全辖岗位 dept 留空。
+	 */
+	#[NoAdminRequired]
+	public function addRole(): JSONResponse {
+		if (!$this->canEditRoles()) {
+			return new JSONResponse(['error' => 'forbidden', 'messages' => ['岗位只有系统管理员能改。']], Http::STATUS_FORBIDDEN);
+		}
+		$payload = $this->payload();
+		$uid = trim((string)($payload['uid'] ?? ''));
+		$roleId = trim((string)($payload['roleId'] ?? ''));
+		$dept = trim((string)($payload['dept'] ?? ''));
+		if ($uid === '' || $roleId === '') {
+			return new JSONResponse(['error' => 'invalid-payload', 'messages' => ['要指定人员和岗位。']], Http::STATUS_BAD_REQUEST);
+		}
+		$res = $this->membership->addRole($uid, $roleId, $dept, $this->me()['uid']);
+		if (!$res['ok']) {
+			return new JSONResponse(['error' => 'invalid-role', 'messages' => [$res['error']]], Http::STATUS_BAD_REQUEST);
+		}
+		return new JSONResponse(['ok' => true, 'result' => $res] + $this->rosterOut());
+	}
+
+	/**
+	 * 删一条岗位：只有系统管理员。
+	 */
+	#[NoAdminRequired]
+	public function removeRole(int $id): JSONResponse {
+		if (!$this->canEditRoles()) {
+			return new JSONResponse(['error' => 'forbidden', 'messages' => ['岗位只有系统管理员能改。']], Http::STATUS_FORBIDDEN);
+		}
+		$res = $this->membership->removeRole($id, $this->me()['uid']);
+		if (!$res['ok']) {
+			$code = $res['row'] === null ? Http::STATUS_NOT_FOUND : Http::STATUS_BAD_REQUEST;
+			return new JSONResponse(['error' => $res['row'] === null ? 'not-found' : 'invalid-role', 'messages' => [$res['error']]], $code);
+		}
+		return new JSONResponse(['ok' => true, 'result' => $res] + $this->rosterOut());
+	}
+
+	/**
+	 * 体检：不存在的配置组、没有部门组的成员、没有业务主管的三级部门、
+	 * 岗位范围与部门组不一致的人、失效的岗位记录、残留的旧岗位组。只读。
+	 */
+	#[NoAdminRequired]
+	public function health(): JSONResponse {
+		if (!$this->canConfigure()) {
+			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+		}
+		return new JSONResponse($this->membership->health());
+	}
+
+	private function rosterOut(): array {
+		$p = $this->rosterPayload();
+		return ['roster' => $p['members'], 'stats' => $p['stats'], 'impact' => $this->impact()];
+	}
+
+	/**
+	 * 保存配置前核对组是否存在：信审组（非空时）与每个成员池组。
+	 *
+	 * @return string[]
+	 */
+	private function groupErrors(array $payload): array {
+		$errors = [];
+		$credit = trim((string)($payload['creditDept'] ?? ''));
+		if ($credit !== '' && $this->groupManager->get($credit) === null) {
+			$errors[] = '信审组「' . $credit . '」在 Nextcloud 里不存在：先建组，或把信审组留空。';
+		}
+		$staff = $payload['staffGroups'] ?? [];
+		foreach (is_array($staff) ? $staff : [] as $g) {
+			$g = trim((string)$g);
+			if ($g !== '' && $this->groupManager->get($g) === null) {
+				$errors[] = '成员池组「' . $g . '」在 Nextcloud 里不存在：先建组，或从成员池里去掉。';
+			}
+		}
+		return array_values(array_unique($errors));
+	}
+
 	private function rosterPayload(): array {
 		$members = $this->membership->roster();
 		$assigned = 0;
@@ -196,7 +304,9 @@ class SettingsController extends Controller {
 			} else {
 				$noDept++;
 			}
-			if ($m['roleId'] === Role::NONE) {
+			// 未分岗位 = 岗位表里没有记录（成员池默认按客户经理算），管理员除外
+			$explicit = array_filter($m['roles'] ?? [], static fn (array $r): bool => empty($r['implicit']));
+			if (empty($m['isAdmin']) && $explicit === []) {
 				$noRole++;
 			}
 			if (empty($m['inPool'])) {
@@ -218,6 +328,7 @@ class SettingsController extends Controller {
 			],
 			'unassigned' => Org::unassigned(),
 			'creditDept' => Settings::creditDept(),
+			'canEditRoles' => $this->canEditRoles(),
 		];
 	}
 
@@ -246,7 +357,8 @@ class SettingsController extends Controller {
 					'deptLabel' => $m['deptLabel'],
 				];
 			}
-			if ($m['roleId'] === Role::NONE) {
+			$explicit = array_filter($m['roles'] ?? [], static fn (array $r): bool => empty($r['implicit']));
+			if (empty($m['isAdmin']) && $explicit === []) {
 				$noRole++;
 			}
 		}

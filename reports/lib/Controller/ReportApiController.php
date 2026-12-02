@@ -17,6 +17,7 @@ use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\ReportLock;
 use OCA\MsflReport\Service\Role;
+use OCA\MsflReport\Service\RoleStore;
 use OCA\MsflReport\Service\Settings;
 use OCA\MsflReport\Service\Target;
 use OCA\MsflReport\Service\Week;
@@ -47,6 +48,7 @@ class ReportApiController extends BaseApiController {
 		TaskMapper $taskMapper,
 		AuditMapper $auditMapper,
 		StageLogMapper $stageLogMapper,
+		RoleStore $roleStore,
 		private ReportMapper $reportMapper,
 
 	) {
@@ -59,7 +61,8 @@ class ReportApiController extends BaseApiController {
 			$projectMapper,
 			$taskMapper,
 			$auditMapper,
-			$stageLogMapper
+			$stageLogMapper,
+			$roleStore
 		);
 	}
 
@@ -83,7 +86,7 @@ class ReportApiController extends BaseApiController {
 		$weekReports = array_values(array_filter(
 			$this->reportMapper->findByWeek($week),
 			function (Report $r) use ($me, $memberByUid): bool {
-				if ($me['scope'] === 'root' || $r->getUserId() === $me['uid']) {
+				if (Policy::seesAll($me) || $r->getUserId() === $me['uid']) {
 					return true;
 				}
 				$m = $memberByUid[$r->getUserId()] ?? null;
@@ -109,7 +112,7 @@ class ReportApiController extends BaseApiController {
 		$prevReports = array_values(array_filter(
 			$this->reportMapper->findByWeek($prevWeek),
 			function (Report $r) use ($me, $memberByUid): bool {
-				if ($me['scope'] === 'root' || $r->getUserId() === $me['uid']) {
+				if (Policy::seesAll($me) || $r->getUserId() === $me['uid']) {
 					return true;
 				}
 				$m = $memberByUid[$r->getUserId()] ?? null;

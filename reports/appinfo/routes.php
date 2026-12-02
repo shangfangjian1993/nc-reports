@@ -44,9 +44,14 @@ return [
 		['name' => 'settings#get', 'url' => '/api/settings', 'verb' => 'GET'],
 		['name' => 'settings#save', 'url' => '/api/settings', 'verb' => 'POST'],
 		['name' => 'settings#reset', 'url' => '/api/settings/reset', 'verb' => 'POST'],
+		['name' => 'settings#health', 'url' => '/api/settings/health', 'verb' => 'GET'],
 
 		// 人员归属
 		['name' => 'settings#roster', 'url' => '/api/roster', 'verb' => 'GET'],
 		['name' => 'settings#assign', 'url' => '/api/member/assign', 'verb' => 'POST'],
+
+		// 岗位（岗位表，可兼岗；仅系统管理员）
+		['name' => 'settings#addRole', 'url' => '/api/member/role', 'verb' => 'POST'],
+		['name' => 'settings#removeRole', 'url' => '/api/member/role/{id}', 'verb' => 'DELETE'],
 	],
 ];

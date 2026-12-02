@@ -11,6 +11,7 @@ use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Db\TaskMapper;
 use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\Role;
+use OCA\MsflReport\Service\RoleStore;
 use OCA\MsflReport\Service\Settings;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -24,7 +25,7 @@ use OCP\IUserSession;
  * 业务接口的公共部分。
  *
  * 拆成几个控制器之后，这些共用的判断只在这里写一份：
- *   - 身份：me()（角色上下文，单请求缓存）
+ *   - 身份：me()（角色上下文，单请求缓存；岗位来自岗位表 RoleStore，可兼岗）
  *   - 准入：isStaff()（成员池且不在信审组）
  *   - 权限：交给 Policy，这里不再散落 scope 判断
  */
@@ -43,6 +44,7 @@ abstract class BaseApiController extends Controller {
 		protected TaskMapper $taskMapper,
 		protected AuditMapper $auditMapper,
 		protected StageLogMapper $stageLogMapper,
+		protected RoleStore $roleStore,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -110,7 +112,7 @@ abstract class BaseApiController extends Controller {
 			return $this->meCache;
 		}
 		$groups = $this->groupManager->getUserGroupIds($user);
-		$role = Role::context($groups, $this->groupManager->isAdmin($user->getUID()));
+		$role = Role::context($groups, $this->groupManager->isAdmin($user->getUID()), $this->roleStore->forUser($user->getUID()));
 		$role['uid'] = $user->getUID();
 		$role['displayName'] = $user->getDisplayName();
 		$role['hint'] = Role::scopeHint($role);
@@ -137,7 +139,7 @@ abstract class BaseApiController extends Controller {
 		if (!$this->inAnyGroup($uid, Settings::staffGroups())) {
 			return null;
 		}
-		$role = Role::context($groups);
+		$role = Role::context($groups, false, $this->roleStore->forUser($uid));
 		$role['uid'] = $uid;
 		return $role;
 	}
@@ -215,7 +217,7 @@ abstract class BaseApiController extends Controller {
 				if (Role::isExcluded($groups) || $this->groupManager->isAdmin($uid)) {
 					continue;
 				}
-				$role = Role::context($groups);
+				$role = Role::context($groups, false, $this->roleStore->forUser($uid));
 				$out[] = [
 					'uid' => $uid,
 					'name' => $user->getDisplayName(),
@@ -227,11 +229,38 @@ abstract class BaseApiController extends Controller {
 					'roleLevel' => $role['level'],
 					'roleLabel' => $role['label'],
 					'scope' => $role['scope'],
+					'roles' => $role['roles'],
+					'depts' => $this->memberDepts($role, $groups),
 				];
 			}
 		}
 		usort($out, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
 		return $out;
+	}
+
+	/**
+	 * 成员所在的部门（兼岗的人在几处都算）：各岗位的范围 + 部门组。
+	 * 给 Policy::canSeeMember 用：主管 B 部能看到「主管 A 部 + 客户经理 B 部」的这个人。
+	 *
+	 * @param string[] $groups
+	 * @return array<int, array{0: string, 1: string}>
+	 */
+	protected function memberDepts(array $role, array $groups): array {
+		$out = [];
+		$add = static function (string $d3, string $d2) use (&$out): void {
+			if ($d3 === '' && $d2 === '') {
+				return;
+			}
+			$out[$d3 . '|' . $d2] = [$d3, $d2];
+		};
+		foreach ($role['roles'] ?? [] as $r) {
+			if (($r['scope'] ?? '') !== 'root') {
+				$add((string)($r['dept3'] ?? ''), (string)($r['dept2'] ?? ''));
+			}
+		}
+		$org = \OCA\MsflReport\Service\Org::fromGroups($groups);
+		$add($org['dept3'], $org['dept3'] !== '' ? \OCA\MsflReport\Service\Org::level2Of($org['dept3']) : $org['dept2']);
+		return array_values($out);
 	}
 
 	/**
