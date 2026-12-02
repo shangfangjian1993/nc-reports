@@ -9,6 +9,11 @@
 # 用法：
 #   scripts/verify.sh
 #   用 SSH 密钥登录 NAS：主机取环境变量 NAS_SSH（默认 qnap，即 ~/.ssh/config 里的别名）
+#
+#   对 fnOS 本机 staging 核对（不连生产）：NAS_SSH=local 时「远端」命令在本机执行，
+#     NAS_SSH=local REMOTE=<staging 挂载的 reports 目录> DOCKER=docker APP_CONTAINER=ncr-staging-app-1 OCC_USER= \
+#       bash scripts/verify.sh
+#   （APP_CONTAINER 默认 nextcloud；OCC_USER 默认 www-data，置空则 docker exec 不带 -u——staging 容器以宿主 uid 运行）
 set -u
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -17,6 +22,8 @@ APPDIR="$APPROOT/reports"
 NAS_SSH="${NAS_SSH:-qnap}"
 REMOTE="${REMOTE:-/share/Container/nextcloud/nextcloud/html/custom_apps/reports}"
 DOCKER="${DOCKER:-/share/ZFS1_DATA/.qpkg/container-station/bin/docker}"
+APP_CONTAINER="${APP_CONTAINER:-nextcloud}"
+OCC_USER="${OCC_USER-www-data}"
 
 PASS=0
 FAIL=0
@@ -25,6 +32,10 @@ ok()  { printf '  \033[32m✓\033[0m %s\n' "$1"; PASS=$((PASS + 1)); }
 bad() { printf '  \033[31m✗\033[0m %s\n' "$1"; FAIL=$((FAIL + 1)); }
 
 nas() {
+  if [ "$NAS_SSH" = "local" ]; then
+    bash -c "$*" < /dev/null
+    return
+  fi
   # 注意：ssh 默认会读 stdin，循环里会把 find 的输出吃掉，所以这里断开 stdin
   ssh -o BatchMode=yes -o ConnectTimeout=15 "$NAS_SSH" "$@" < /dev/null
 }
@@ -93,7 +104,7 @@ if nas "test -f $REMOTE/MANIFEST.md5"; then
 fi
 
 echo "== 5. 应用状态 =="
-LIST="$(nas "$DOCKER exec -u www-data nextcloud php occ app:list 2>/dev/null" | grep -i 'reports:')"
+LIST="$(nas "$DOCKER exec ${OCC_USER:+-u $OCC_USER} $APP_CONTAINER php occ app:list 2>/dev/null" | grep -i 'reports:')"
 if [ -n "$LIST" ]; then
   ok "$LIST"
 else

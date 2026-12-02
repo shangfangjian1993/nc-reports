@@ -30,16 +30,36 @@ use OCP\IUserSession;
  */
 final class TaskAccessTest extends BaseTestCase {
 
-	/** @var array<string, array{groups: string[], admin: bool}> uid => 群组与是否管理员 */
+	/**
+	 * uid => 群组与是否管理员。1.32 起岗位在岗位表（$roles），组只表达成员池 / 部门 / 信审排除；
+	 * 组里故意留着旧岗位组名（总经理 / 业务主管-湖北一部），验证它们不再授予岗位。
+	 *
+	 * @var array<string, array{groups: string[], admin: bool}>
+	 */
 	private array $users = [
 		'gm' => ['groups' => ['staff', '总经理'], 'admin' => false],
 		'chn' => ['groups' => ['staff', '渠道经理'], 'admin' => false],
 		'am1' => ['groups' => ['staff', '客户经理', '湖北一部'], 'admin' => false],
-		'am2' => ['groups' => ['staff', '客户经理', '湖北一部'], 'admin' => false],
+		'am2' => ['groups' => ['staff', '湖北一部'], 'admin' => false],
 		'sup1' => ['groups' => ['staff', '业务主管-湖北一部'], 'admin' => false],
+		'dual' => ['groups' => ['staff', '湖北二部'], 'admin' => false],
+		'dualdc' => ['groups' => ['staff', '江西业务部'], 'admin' => false],
+		'oldgm' => ['groups' => ['staff', '总经理'], 'admin' => false],
 		'credit' => ['groups' => ['staff', '信审经理'], 'admin' => false],
 		'root' => ['groups' => ['staff', 'admin'], 'admin' => true],
 		'outsider' => ['groups' => ['其他'], 'admin' => false],
+	];
+
+	/** 岗位表：[uid, roleId, dept]。am2 / oldgm 没有记录（成员池默认客户经理） */
+	private const ROLES = [
+		['gm', 'gm', ''],
+		['chn', 'channel', ''],
+		['am1', 'am', 'hb1'],
+		['sup1', 'supervisor', 'hb1'],
+		['dual', 'supervisor', 'hb2'],      // 兼岗：主管·湖北二部 + 客户经理·湖北一部
+		['dual', 'am', 'hb1'],
+		['dualdc', 'director', 'jx'],       // 兼岗：总监·江西 + 渠道经理
+		['dualdc', 'channel', ''],
 	];
 
 	/** @var array<int, Project> */
@@ -167,6 +187,38 @@ final class TaskAccessTest extends BaseTestCase {
 		$this->assertNull($r->getData()['task']['assigneeId']);
 	}
 
+	// ---------------------------------------------------------------- 兼岗 / 岗位表
+
+	public function testOldRoleGroupNoLongerGrantsEdit(): void {
+		// oldgm 只在旧「总经理」组里、岗位表没有记录 → 客户经理，改不了别人的项目
+		$this->as('oldgm');
+		$this->assertForbidden($this->controller()->saveTask(10, 0, '改标题', '', ''));
+	}
+
+	public function testDualRoleSupervisorCanEditWithinSupervisedDept(): void {
+		// dual：主管·湖北二部 + 客户经理·湖北一部 → 湖北一部 am1 的项目既不是本人也不归他主管，改不了
+		$this->as('dual');
+		$this->assertForbidden($this->controller()->saveTask(12, 0, '标题12', '', ''));
+		// 但能被指派到自己主办的项目；看不到 am1 的项目 → bad-assignee
+		$this->as('gm');
+		$this->assertBadAssignee($this->controller()->saveTask(0, 2, '新任务', '', 'dual'));
+		$this->projects[3] = $this->project(3, 'dual', 'hb1');
+		$this->assertSame(200, $this->controller()->saveTask(0, 3, '新任务', '', 'dual')->getStatus());
+		$this->projects[4] = $this->project(4, 'gm', 'hb2');
+		$this->assertSame(200, $this->controller()->saveTask(0, 4, '新任务', '', 'dual')->getStatus(), '主管岗看得到湖北二部');
+	}
+
+	public function testDualRoleDirectorAndChannel(): void {
+		// dualdc：总监·江西 + 渠道经理 → 渠道岗全辖可见：可被指派到总经理湖北一部的项目，但改不了它
+		$this->as('gm');
+		$this->assertSame(200, $this->controller()->saveTask(0, 1, '新任务', '', 'dualdc')->getStatus());
+		$this->as('dualdc');
+		$this->assertForbidden($this->controller()->saveTask(10, 0, '改标题', '', ''));
+		$this->projects[5] = $this->project(5, 'gm', 'jx1');
+		$this->tasks[50] = $this->task(50, 5, null);
+		$this->assertSame(200, $this->controller()->saveTask(50, 0, '总监岗改本省', '', '')->getStatus());
+	}
+
 	// ---------------------------------------------------------------- 工具
 
 	private function assertForbidden(JSONResponse $r): void {
@@ -276,6 +328,7 @@ final class TaskAccessTest extends BaseTestCase {
 			$tm,
 			$this->createStub(AuditMapper::class),
 			$this->createStub(StageLogMapper::class),
+			$this->memoryRoleStore(self::ROLES),
 		);
 	}
 }

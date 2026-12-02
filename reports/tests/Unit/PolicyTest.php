@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace OCA\MsflReport\Tests\Unit;
 
 use OCA\MsflReport\Service\Policy;
+use OCA\MsflReport\Service\Role;
 
 /**
  * 权限判定的单元测试。
  *
  * Policy 是全应用唯一的权限出口，这里把它钉死。
+ * 1.32 起可兼岗：每个判定是「任一岗位允许即允许」（下面的兼岗用例）；
+ * 没有 roles 字段的旧式上下文按单岗处理（上面的单岗用例原样保留）。
  */
 final class PolicyTest extends BaseTestCase {
 
@@ -168,5 +171,80 @@ final class PolicyTest extends BaseTestCase {
 		$sup = $this->me(['id' => 'supervisor', 'scope' => 'dept3', 'uid' => 'u3']);
 		$this->assertTrue(Policy::canBeAssigned($sup, $this->project(['ownerId' => 'u2', 'deptId' => 'hb1'])));
 		$this->assertFalse(Policy::canBeAssigned($sup, $this->project(['ownerId' => 'u2', 'deptId' => 'hb2'])));
+	}
+
+	// ---------------------------------------------------------------- 兼岗（岗位表，1.32）
+
+	/** 用 Role::context 从岗位记录造上下文，和线上同一条路径 */
+	private function ctx(string $uid, array $rows): array {
+		$me = Role::context(['staff'], false, array_map(
+			static fn (array $r): array => ['roleId' => $r[0], 'dept' => $r[1] ?? ''],
+			$rows
+		));
+		$me['uid'] = $uid;
+		return $me;
+	}
+
+	public function testDualSupervisorAAndCustomerManagerB(): void {
+		// 业务主管·湖北一部 + 客户经理·湖北二部
+		$me = $this->ctx('u5', [['supervisor', 'hb1'], ['am', 'hb2']]);
+		$this->assertTrue(Policy::canViewProject($me, $this->project(['ownerId' => 'x', 'deptId' => 'hb1'])), '主管岗看本部门');
+		$this->assertFalse(Policy::canViewProject($me, $this->project(['ownerId' => 'x', 'deptId' => 'hb2'])), '客户经理岗只看本人');
+		$this->assertTrue(Policy::canViewProject($me, $this->project(['ownerId' => 'u5', 'deptId' => 'hb2'])));
+		$this->assertTrue(Policy::canEditProject($me, $this->project(['ownerId' => 'x', 'deptId' => 'hb1'])));
+		$this->assertFalse(Policy::canEditProject($me, $this->project(['ownerId' => 'x', 'deptId' => 'hb2'])));
+		$this->assertTrue(Policy::canDeleteProject($me, $this->project(['ownerId' => 'u5', 'deptId' => 'hb2'])));
+		$this->assertTrue(Policy::canSaveProject($me, 'hb1'));
+		$this->assertTrue(Policy::canSaveProject($me, 'hb2'), '客户经理岗可放到本人的三级部门');
+		$this->assertFalse(Policy::canSaveProject($me, 'hb3'));
+		$this->assertTrue(Policy::canSeeMember($me, ['uid' => 'x', 'dept3' => 'hb1', 'dept2' => 'hb']));
+		$this->assertFalse(Policy::canSeeMember($me, ['uid' => 'x', 'dept3' => 'hb2', 'dept2' => 'hb']));
+		$this->assertTrue(Policy::canViewTeam($me));
+		$this->assertTrue(Policy::inScope($me, 'hb1'));
+		$this->assertFalse(Policy::inScope($me, 'hb2'));
+		$this->assertTrue(Policy::hasSelfRole($me));
+		$this->assertSame('hb2', Policy::selfDept($me));
+	}
+
+	public function testDualDirectorAndChannel(): void {
+		// 区域总监·湖北 + 渠道经理（全辖可见、只改自己的、不能删）
+		$me = $this->ctx('u6', [['director', 'hb'], ['channel']]);
+		$this->assertTrue(Policy::canViewProject($me, $this->project(['ownerId' => 'x', 'deptId' => 'jx1'])), '渠道岗全辖可见');
+		$this->assertFalse(Policy::canEditProject($me, $this->project(['ownerId' => 'x', 'deptId' => 'jx1'])), '省外别人的项目改不了');
+		$this->assertTrue(Policy::canEditProject($me, $this->project(['ownerId' => 'x', 'deptId' => 'hb3'])), '总监岗改本省');
+		$this->assertTrue(Policy::canEditProject($me, $this->project(['ownerId' => 'u6', 'deptId' => 'jx1'])), '渠道岗改自己的');
+		$this->assertTrue(Policy::canDeleteProject($me, $this->project(['ownerId' => 'x', 'deptId' => 'hb3'])));
+		$this->assertFalse(Policy::canDeleteProject($me, $this->project(['ownerId' => 'u6', 'deptId' => 'jx1'])),
+			'删除位来自总监岗、编辑权来自渠道岗：同一岗位不同时满足 → 不能删');
+		$this->assertTrue(Policy::canSaveProject($me, 'jx1'));
+		$this->assertTrue(Policy::canSeeMember($me, ['uid' => 'x', 'dept3' => 'jx1', 'dept2' => 'jx']));
+		$this->assertFalse(Policy::canManageReports($me));
+		$this->assertFalse(Policy::canConfigure($me));
+		$this->assertTrue(Policy::seesAll($me));
+	}
+
+	public function testSeeMemberCountsAllDeptsOfDualRoleMember(): void {
+		// 主管·湖北二部 能看到「主管·湖北一部 + 客户经理·湖北二部」的这个人
+		$sup2 = $this->ctx('u7', [['supervisor', 'hb2']]);
+		$m = ['uid' => 'u5', 'dept3' => 'hb1', 'dept2' => 'hb', 'depts' => [['hb1', 'hb'], ['hb2', 'hb']]];
+		$this->assertTrue(Policy::canSeeMember($sup2, $m));
+		$this->assertFalse(Policy::canSeeMember($sup2, ['depts' => [['hb1', 'hb']]] + $m));
+	}
+
+	public function testCanBeAssignedWithAnyRole(): void {
+		// 被指派人兼岗：任一岗位看得到项目即可指派
+		$a = $this->ctx('u5', [['supervisor', 'hb1'], ['am', 'hb2']]);
+		$this->assertTrue(Policy::canBeAssigned($a, $this->project(['ownerId' => 'x', 'deptId' => 'hb1'])));
+		$this->assertFalse(Policy::canBeAssigned($a, $this->project(['ownerId' => 'x', 'deptId' => 'hb2'])));
+		$this->assertTrue(Policy::canBeAssigned($a, $this->project(['ownerId' => 'u5', 'deptId' => 'hb2'])));
+	}
+
+	public function testOnlySysadminCanEditRoles(): void {
+		$admin = Role::context([], true);
+		$gm = $this->ctx('g', [['gm']]);
+		$this->assertTrue(Policy::canEditRoles($admin));
+		$this->assertFalse(Policy::canEditRoles($gm), '总经理能配置组织，但不能改岗位');
+		$this->assertTrue(Policy::canConfigure($gm));
+		$this->assertFalse(Policy::canEditRoles($this->ctx('s', [['supervisor', 'hb1']])));
 	}
 }

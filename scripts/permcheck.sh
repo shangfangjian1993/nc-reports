@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# 接口级权限巡检（1.31 线）：对 reports/appinfo/routes.php 的每条路由，用每个岗位账号各打一遍，
+# 接口级权限巡检（1.32 线）：对 reports/appinfo/routes.php 的每条路由，用每个岗位账号各打一遍，
 # 与「从 Role::CATALOG + Policy 推导出的期望表」逐格比对，输出 符合 / 不符 统计和不符明细。
+# 1.32：岗位来自岗位表（可兼岗，权限取各岗并集），账号的岗位见 staging-seed.sh 的 ROLES；
+# 兼岗账号 supD（主管湖北二部+三部）、dualSA（主管湖北一部+客户经理湖北二部）、dualDC（总监河南+渠道经理）。
 #
 #   flock ~/ncr-staging/.lock -c 'scripts/staging-up.sh <wt>/reports && scripts/staging-seed.sh && scripts/permcheck.sh'
 #   VERBOSE=1 scripts/permcheck.sh      # 额外打印每个不符请求的响应体
@@ -18,7 +20,8 @@
 # - 只动 permcheck-* 前缀的自建项目 / 任务、2020-W10 的周报；跑完硬删除（连同留痕）。
 # - 软删除 / 推进阶段 / 改任务 都在每次请求后用 SQL 复原。
 # - /api/settings 保存与 /api/settings/reset 真的会打：开始前快照 org_config(+_at)，每次后、结束时原样写回。
-# - /api/member/assign 只对 pc_am 做「原样归属」的无操作调整。
+# - /api/member/assign 只对 pc_am 做「原样归属（湖北一部）」的无操作调整。
+# - /api/member/role 增删只动 pc_am 的「客户经理·河南一部」这一条（SQL 预置 / 清理，连同审计）。
 # 所有请求带 OCS-APIRequest: true + requesttoken（cookie 会话），见 scripts/staging_lib.py。
 set -euo pipefail
 
@@ -41,6 +44,7 @@ from staging_lib import Client, die, esc, occ, sql, today, week_key
 
 VERBOSE = os.environ.get("VERBOSE") == "1"
 TAG = "permcheck-"
+ROLE_PROBE = "he1"        # 岗位增删巡检用的那条：pc_am 的「客户经理·河南一部」
 OLD_WEEK = "2020-W10"
 FUTURE_WEEK = week_key(today() + datetime.timedelta(days=14))
 
@@ -60,98 +64,134 @@ CATALOG = {  # reports/lib/Service/Role.php CATALOG（can 字段）
 }
 L2 = {"hb1": "hb", "hb2": "hb", "hb3": "hb", "he1": "he", "he2": "he", "hu1": "hu", "hu2": "hu", "jx1": "jx", "jx2": "jx"}
 
-# 巡检账号：列名, uid, 岗位, dept3, dept2, isStaff（能进应用）。组 → 岗位的推导见 staging-seed.sh。
+# 巡检账号：列名, uid, 岗位列表 [(岗位, dept3, dept2)]（按岗位表记录顺序）, isStaff（能进应用）。
+# 岗位表内容见 staging-seed.sh 的 ROLES；无记录的成员池成员 = 客户经理（部门取部门组）。
 ACCOUNTS = [
-    ("admin",   "admin",     "sysadmin",   "",    "",   True),   # NC 管理员 = 系统管理员
-    ("gm",      "gm",        "gm",         "",    "",   True),
-    ("gma",     "gma",       "gm_assist",  "",    "",   True),
-    ("ops",     "ops",       "ops",        "",    "",   True),
-    ("chn",     "chn",       "channel",    "",    "",   True),
-    ("dirHB",   "dir_hb",    "director",   "",    "hb", True),   # 区域总监-湖北业务部（组合组）
-    ("dirHN",   "dir_hn",    "director",   "",    "he", True),   # 区域总监 + 河南业务部
-    ("sup1",    "sup_hb1",   "supervisor", "hb1", "hb", True),   # 业务主管-湖北一部 + 湖北一部
-    ("sup3",    "sup_hb3",   "supervisor", "hb3", "hb", True),   # 只有 业务主管-湖北三部
-    ("am",      "am",        "am",         "hb1", "hb", True),
-    ("amX",     "am_cross",  "am",         "he2", "he", True),   # 客户经理-河南二部 + 湖北二部 → 河南二部
-    ("am0",     "am_nodept", "am",         "",    "",   True),   # 未归部门（且在 managers 组：不提权）
-    ("cm",      "cm",        "am",         "",    "",   False),  # 信审排除组：组上看是「客户经理·未分配」，但进不了应用
-    ("out",     "outsider",  "none",       "",    "",   False),  # 不在成员池
+    ("admin",  "admin",     [("sysadmin", "", "")],                          True),   # NC 管理员 = 系统管理员
+    ("gm",     "gm",        [("gm", "", "")],                                True),
+    ("gma",    "gma",       [("gm_assist", "", "")],                         True),
+    ("ops",    "ops",       [("ops", "", "")],                               True),
+    ("chn",    "chn",       [("channel", "", "")],                           True),
+    ("dirHB",  "dir_hb",    [("director", "", "hb")],                        True),
+    ("dirHN",  "dir_hn",    [("director", "", "he")],                        True),
+    ("sup1",   "sup_hb1",   [("supervisor", "hb1", "hb")],                   True),
+    ("sup3",   "sup_hb3",   [("supervisor", "hb3", "hb")],                   True),
+    ("supD",   "sup_dual",  [("supervisor", "hb2", "hb"), ("supervisor", "hb3", "hb")], True),  # 兼两部主管
+    ("dualSA", "dual_sa",   [("supervisor", "hb1", "hb"), ("am", "hb2", "hb")],         True),  # 主管 A 部 + 客户经理 B 部
+    ("dualDC", "dual_dc",   [("director", "", "he"), ("channel", "", "")],              True),  # 总监 + 渠道经理
+    ("am",     "am",        [("am", "hb1", "hb")],                           True),
+    ("amX",    "am_cross",  [("am", "he2", "he")],                           True),   # 岗位记录河南二部（部门组是湖北二部）
+    ("am0",    "am_nodept", [("am", "", "")],                                True),   # 无岗位记录、无部门组（且在 managers 组：不提权）
+    ("cm",     "cm",        [("am", "", "")],                                False),  # 信审排除组：进不了应用
+    ("out",    "outsider",  [("none", "", "")],                              False),  # 不在成员池
 ]
 COLS = [a[0] for a in ACCOUNTS]
+RANK = {"sysadmin": 200, "gm": 100, "gm_assist": 90, "ops": 70, "channel": 65, "director": 60, "supervisor": 45, "am": 20, "none": 0}
+EDIT_RANK = {"none": 0, "own": 1, "dept3": 2, "dept2": 3, "all": 4}
 ME = {}
-for col, uid, role, d3, d2, staff in ACCOUNTS:
-    ME[col] = dict(CATALOG[role], id=role, uid=uid, dept3=d3, dept2=d2, staff=staff, col=col)
+for col, uid, rows, staff in ACCOUNTS:
+    roles = [dict(CATALOG[r], id=r, dept3=d3, dept2=d2, uid=uid) for r, d3, d2 in rows]
+    prim = sorted(enumerate(roles), key=lambda x: (-RANK[x[1]["id"]], x[0]))[0][1]
+    me = dict(prim, uid=uid, staff=staff, col=col, roles=roles)
+    for flag in ("team", "create", "delete", "configure", "manage"):
+        me[flag] = any(r[flag] for r in roles)
+    me["edit"] = max((r["edit"] for r in roles), key=lambda e: EDIT_RANK[e])
+    ME[col] = me
 
-# 业务人员名单（成员池 staff 里、非信审、非管理员）的期望岗位 / 部门；sup_dual 两个组合组只取其一，不比对
+# 业务人员名单（成员池 staff 里、非信审、非管理员）：uid → 所在部门 [(dept3, dept2)]（各岗位范围 + 部门组）
 MEMBERS = {
-    "gm": ("gm", "", ""), "gma": ("gm_assist", "", ""), "ops": ("ops", "", ""), "chn": ("channel", "", ""),
-    "dir_hb": ("director", "", "hb"), "dir_hn": ("director", "", "he"),
-    "sup_hb1": ("supervisor", "hb1", "hb"), "sup_hb3": ("supervisor", "hb3", "hb"), "sup_jx1": ("supervisor", "jx1", "jx"),
-    "am": ("am", "hb1", "hb"), "am_hb2": ("am", "hb2", "hb"), "am_hn1": ("am", "he1", "he"), "am_hun1": ("am", "hu1", "hu"),
-    "am_cross": ("am", "he2", "he"), "am_nodept": ("am", "", ""), "pc_am": ("am", "hb1", "hb"),
+    "gm": [], "gma": [], "ops": [], "chn": [],
+    "dir_hb": [("", "hb")], "dir_hn": [("", "he")],
+    "sup_hb1": [("hb1", "hb")], "sup_hb3": [("hb3", "hb")], "sup_jx1": [("jx1", "jx")],
+    "sup_dual": [("hb2", "hb"), ("hb3", "hb")],
+    "dual_sa": [("hb1", "hb"), ("hb2", "hb")], "dual_dc": [("", "he")],
+    "am": [("hb1", "hb")], "am_hb2": [("hb2", "hb")], "am_hn1": [("he1", "he")], "am_hun1": [("hu1", "hu")],
+    "am_cross": [("he2", "he"), ("hb2", "hb")], "am_nodept": [], "pc_am": [("hb1", "hb")],
 }
-FUZZY_MEMBERS = {"sup_dual"}
 
-# ---- Policy 镜像 -------------------------------------------------------
-def in_scope(me, dept):
+# ---- Policy 镜像（1.32：任一岗位允许即允许）-------------------------
+def _in_scope1(r, dept):
     if dept == "":
         return False
-    if me["scope"] == "root":
+    if r["scope"] == "root":
         return True
-    if me["scope"] == "dept2":
-        return L2.get(dept) == me["dept2"]
-    if me["scope"] == "dept3":
-        return dept == me["dept3"]
+    if r["scope"] == "dept2":
+        return L2.get(dept, "") != "" and L2.get(dept) == r["dept2"]
+    if r["scope"] == "dept3":
+        return dept == r["dept3"]
     return False
 
-def can_view(me, p):
-    s = me["scope"]
+def _view1(r, p):
+    s = r["scope"]
     if s == "root":
         return True
     if s == "self":
-        return p["owner"] == me["uid"]
+        return p["owner"] != "" and p["owner"] == r["uid"]
     if p["dept"] == "":
         return False
     if s == "dept3":
-        return p["dept"] == me["dept3"]
+        return p["dept"] == r["dept3"]
     if s == "dept2":
-        return L2.get(p["dept"]) == me["dept2"]
+        return L2.get(p["dept"], "") != "" and L2.get(p["dept"]) == r["dept2"]
     return False
 
-def can_edit(me, p):
-    e = me["edit"]
+def _edit1(r, p):
+    e = r["edit"]
     if e == "all":
         return True
     if e == "own":
-        return p["owner"] == me["uid"]
+        return p["owner"] != "" and p["owner"] == r["uid"]
     if e in ("dept2", "dept3"):
-        return in_scope(me, p["dept"])
+        return _in_scope1(r, p["dept"])
     return False
+
+def _save1(r, dept):
+    s = r["scope"]
+    if s == "root":
+        return True
+    if s == "self":
+        return dept == "" or dept == r["dept3"]
+    if s in ("dept2", "dept3"):
+        return dept != "" and _in_scope1(r, dept)
+    return False
+
+def in_scope(me, dept):
+    return any(_in_scope1(r, dept) for r in me["roles"])
+
+def can_view(me, p):
+    return any(_view1(r, p) for r in me["roles"])
+
+def can_edit(me, p):
+    return any(_edit1(r, p) for r in me["roles"])
 
 def can_delete(me, p):
-    return me["delete"] and can_edit(me, p)
+    return any(r["delete"] and _edit1(r, p) for r in me["roles"])   # 同一岗位既能删又能改
 
 def can_save_dept(me, dept):
-    s = me["scope"]
-    if s == "root":
-        return True
-    if s == "self":
-        return dept == "" or dept == me["dept3"]
-    if s in ("dept2", "dept3"):
-        return dept != "" and in_scope(me, dept)
+    return any(_save1(r, dept) for r in me["roles"])
+
+def has_self(me):
+    return any(r["scope"] == "self" for r in me["roles"])
+
+def self_dept(me):
+    return next((r["dept3"] for r in me["roles"] if r["scope"] == "self"), "")
+
+def can_see_member(me, uid, depts):
+    for r in me["roles"]:
+        s = r["scope"]
+        if s == "root":
+            return True
+        if s == "self" and uid == r["uid"]:
+            return True
+        for d3, d2 in depts:
+            if s == "dept2" and d2 != "" and d2 == r["dept2"]:
+                return True
+            if s == "dept3" and d3 != "" and d3 == r["dept3"]:
+                return True
     return False
 
-def can_see_member(me, m):
-    s = me["scope"]
-    if s == "root":
-        return True
-    if s == "dept2":
-        return m[2] != "" and m[2] == me["dept2"]
-    if s == "dept3":
-        return m[1] != "" and m[1] == me["dept3"]
-    if s == "self":
-        return m[3] == me["uid"]
-    return False
+def is_sys(me):
+    return me["id"] == "sysadmin"
 
 def gate(me, ok, yes=200):
     """isStaff 不过 → 403；否则 ok 决定 yes / 403。"""
@@ -226,6 +266,9 @@ def cleanup():
         il = ",".join(rids)
         sql(f"DELETE FROM oc_msflreport_audit WHERE entity='report' AND entity_id IN ({il});"
             f"DELETE FROM oc_msflreport_reports WHERE id IN ({il});")
+    for (rid,) in sql(f"SELECT id FROM oc_msfl_roles WHERE uid='pc_am' AND role_id='am' AND dept='{ROLE_PROBE}'"):
+        sql(f"DELETE FROM oc_msflreport_audit WHERE entity='role' AND entity_id={int(rid)};"
+            f"DELETE FROM oc_msfl_roles WHERE id={int(rid)};")
     restore_cfg()
 
 cleanup()   # 上次异常退出的残留
@@ -290,8 +333,12 @@ try:
             m = js.get("me", {})
             idt = (m.get("id"), m.get("dept3", ""), m.get("dept2", ""))
             exp = (me["id"], me["dept3"], me["dept2"])
-            record("身份解析 me=(岗位,dept3,dept2)", ("GET", "/api/dashboard"), me["col"],
+            record("身份解析 me=(主岗,dept3,dept2)", ("GET", "/api/dashboard"), me["col"],
                    "ok" if idt == exp else "%s/%s/%s" % idt, "ok", note="期望 %s/%s/%s" % exp)
+            got_roles = sorted((r.get("id"), r.get("dept3", ""), r.get("dept2", "")) for r in m.get("roles", []))
+            exp_roles = sorted((r["id"], r["dept3"], r["dept2"]) for r in me["roles"])
+            record("身份解析 me.roles（兼岗全集）", ("GET", "/api/dashboard"), me["col"],
+                   "ok" if got_roles == exp_roles else "差", "ok", note="实际 %s 期望 %s" % (got_roles, exp_roles))
         return code, js
     run("GET /api/dashboard", ("GET", "/api/dashboard"), lambda me: gate(me, True), dash)
     for col, (ok, diff) in vis_ok.items():
@@ -304,8 +351,8 @@ try:
     def team(me, c, q=""):
         code, js = c.api("GET", "/api/team" + q)
         if code == 200:
-            got = {r["uid"] for r in js.get("rows", [])} - FUZZY_MEMBERS
-            want = {u for u, m in MEMBERS.items() if can_see_member(me, (m[0], m[1], m[2], u))}
+            got = {r["uid"] for r in js.get("rows", [])}
+            want = {u for u, depts in MEMBERS.items() if can_see_member(me, u, depts)}
             known = got & set(MEMBERS)
             team_scope[me["col"]] = "ok" if known == want else \
                 "多:" + ",".join(sorted(known - want)) + " 少:" + ",".join(sorted(want - known))
@@ -375,8 +422,8 @@ try:
         def want(me):
             if not me["staff"]:
                 return 403
-            if not can_save_dept(me, dept) and me["scope"] != "self":
-                return 400          # dept-required：总监 / 主管只能建在自己管辖的部门
+            if not can_save_dept(me, dept) and not has_self(me):
+                return 400          # dept-required：总监 / 主管只能建在自己管辖的部门（有客户经理岗的会被收回本人部门）
             return 200 if me["create"] else 403
         def call(me, c):
             code, js = c.api("POST", "/api/project", {"name": f"{TAG}new-{me['col']}-{dept or 'none'}", "deptId": dept,
@@ -387,10 +434,14 @@ try:
         run(f"POST /api/project 新建 deptId={dept or '（空）'}", ("POST", "/api/project"), want, call)
     create_case("hb1")
     create_case("")
-    # 新建落到的部门：root 按传入（空则空）；客户经理一律落本人三级部门
+    # 新建落到的部门：能放就按传入；放不了且有客户经理岗 → 本人岗位的三级部门；没传 → 主岗部门，再退到本人岗位部门
     for (col, dept), got in created.items():
         me = ME[col]
-        want_dept = me["dept3"] if me["scope"] == "self" else (dept if dept else me["dept3"])
+        want_dept = dept
+        if not can_save_dept(me, want_dept) and has_self(me):
+            want_dept = self_dept(me)
+        if want_dept == "":
+            want_dept = me["dept3"] or self_dept(me)
         record(f"新建项目落到的部门 deptId={dept or '（空）'}", ("POST", "/api/project"), col, got or "（空）", want_dept or "（空）")
 
     for k in FIX_VIEW:
@@ -470,12 +521,40 @@ try:
     run("POST /api/settings/reset（随即写回）", ("POST", "/api/settings/reset"), lambda me: 200 if me["configure"] else 403,
         lambda me, c: c.api("POST", "/api/settings/reset"), after=lambda *a: restore_cfg())
     def assign(me, c):
-        code, js = c.api("POST", "/api/member/assign", {"uids": ["pc_am"], "roleId": "am", "dept": "hb1"})
+        code, js = c.api("POST", "/api/member/assign", {"uids": ["pc_am"], "dept": "hb1"})
         if code == 200 and not js.get("ok"):
             return 299, {"error": "ok=false " + str((js.get("results") or [{}])[0].get("error", ""))}
         return code, js
-    run("POST /api/member/assign pc_am→客户经理·湖北一部（原样）", ("POST", "/api/member/assign"),
+    run("POST /api/member/assign pc_am→湖北一部（原样，只调部门）", ("POST", "/api/member/assign"),
         lambda me: 200 if me["configure"] else 403, assign)
+    run("POST /api/member/assign 带 roleId（1.32 起 400 role-moved）", ("POST", "/api/member/assign"),
+        lambda me: 400 if me["configure"] else 403,
+        lambda me, c: c.api("POST", "/api/member/assign", {"uids": ["pc_am"], "roleId": "supervisor", "dept": "hb1"}))
+    run("GET /api/settings/health（体检）", ("GET", "/api/settings/health"), lambda me: 200 if me["configure"] else 403,
+        lambda me, c: c.api("GET", "/api/settings/health"))
+
+    # 岗位增删：只有系统管理员（NC admin）；总经理等 configure 岗位也 403
+    def role_rows_sql():
+        return sql(f"SELECT id FROM oc_msfl_roles WHERE uid='pc_am' AND role_id='am' AND dept='{ROLE_PROBE}'")
+    def drop_probe(*_):
+        for (rid,) in role_rows_sql():
+            sql(f"DELETE FROM oc_msflreport_audit WHERE entity='role' AND entity_id={int(rid)};"
+                f"DELETE FROM oc_msfl_roles WHERE id={int(rid)};")
+    def add_role(me, c):
+        drop_probe()
+        return c.api("POST", "/api/member/role", {"uid": "pc_am", "roleId": "am", "dept": ROLE_PROBE})
+    run(f"POST /api/member/role pc_am+客户经理·{ROLE_PROBE}（仅系统管理员）", ("POST", "/api/member/role"),
+        lambda me: 200 if is_sys(me) else 403, add_role, after=drop_probe)
+    run("POST /api/member/role 范围不合规（主管·省）", ("POST", "/api/member/role"),
+        lambda me: 400 if is_sys(me) else 403,
+        lambda me, c: c.api("POST", "/api/member/role", {"uid": "pc_am", "roleId": "supervisor", "dept": "hb"}), after=drop_probe)
+    def del_role(me, c):
+        drop_probe()
+        sql(f"INSERT INTO oc_msfl_roles (uid, role_id, dept, created_by, created_at) VALUES ('pc_am','am','{ROLE_PROBE}','permcheck',UNIX_TIMESTAMP())")
+        rid = int(role_rows_sql()[0][0])
+        return c.api("DELETE", f"/api/member/role/{rid}")
+    run(f"DELETE /api/member/role/{{id}}（pc_am 的 客户经理·{ROLE_PROBE}，仅系统管理员）", ("DELETE", "/api/member/role/{id}"),
+        lambda me: 200 if is_sys(me) else 403, del_role, after=drop_probe)
 finally:
     cleanup()
 

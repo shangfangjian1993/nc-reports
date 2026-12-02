@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# 给 staging 造 1.31 线的种子数据：组织配置、群组、各岗位账号、项目 / 阶段留痕 / 任务 / 周报。
+# 给 staging 造 1.32 线的种子数据：组织配置、群组、各岗位账号、岗位表（含兼岗）、项目 / 阶段留痕 / 任务 / 周报。
 # 幂等，可反复执行（第二次跑只校正，不重复插入）。
 #
 #   flock ~/ncr-staging/.lock -c 'scripts/staging-up.sh <wt>/reports && scripts/staging-seed.sh'
 #
 # - 组织配置（appconfig reports/org_config）= 出厂默认部门树（4 省 9 部）+ 信审排除组「信审经理」
 #   （与 reports/tests/Unit/BaseTestCase 一致）；内容一致时不重写。
-# - 群组与人员用 occ（与生产一样靠 Nextcloud 群组表达岗位与部门，组名规则见交接文档 §4）；
-#   种子账号的组会被校正为下方清单：清单外的「应用相关组」（岗位/部门/旧线遗留组）会被移除，
-#   其他组不动。admin 不动。
+# - 群组与人员用 occ：部门仍靠 Nextcloud 部门组；账号上**保留 1.31 的旧岗位组**（模拟生产升级前的样子，
+#   给 occ reports:roles:import 的 dry-run / 实跑与体检「残留旧岗位组」用），1.32 运行时不再看它们。
+#   种子账号的组会被校正为下方清单：清单外的「应用相关组」会被移除，其他组不动。admin 不动。
+# - 岗位表（oc_msfl_roles）= 下方 ROLES，走应用接口（admin 登录 POST/DELETE /api/member/role，顺带验证接口与审计）：
+#   种子账号的岗位被校正为清单（多的删、少的加，不变不调接口）。与旧岗位组按导入规则算出的结果一致，
+#   只有 imp_sup 故意留空（留给导入命令实跑时写入）；兼岗账号：sup_dual / dual_sa / dual_dc。
 # - 项目 / 阶段 / 任务 / 周报走应用自己的 HTTP API（各账号登录，带 OCS-APIRequest + requesttoken），
 #   顺便验证接口；项目按名称、任务按（项目, 标题）找回后覆盖更新；周报只补缺不覆盖
 #   （过了周五 17:00 的周报本人改不了，覆盖会 403）。
@@ -73,12 +76,13 @@ DEPT3 = ["湖北一部", "湖北二部", "湖北三部", "河南一部", "河南
 DEPT2 = ["湖北业务部", "河南业务部", "湖南业务部", "江西业务部"]
 ROLEG = ["总经理", "总经理助理", "运营经理", "渠道经理", "区域总监", "业务主管", "客户经理"]
 COMBO = ["区域总监-湖北业务部", "业务主管-湖北一部", "业务主管-湖北二部", "业务主管-湖北三部",
-         "客户经理-湖北一部", "客户经理-河南一部", "客户经理-河南二部"]
+         "客户经理-湖北一部", "客户经理-河南一部", "客户经理-河南二部",
+         "客户经理-湖北二部", "区域总监-河南业务部", "业务主管-湖南一部"]
 EXCL = ["信审经理"]
 LEGACY = ["managers", "信审主管"]          # 旧线遗留组：1.31 不认，用来验证「不提权」
 GROUPS = ["staff"] + ROLEG + DEPT3 + DEPT2 + COMBO + EXCL + LEGACY
 
-# uid, 显示名, 组, 说明（岗位按 Role::context 推导，期望值见 scripts/permcheck.sh）
+# uid, 显示名, 组, 说明（1.32 岗位看下方 ROLES；组里的旧岗位组只给导入 / 体检用。期望值见 scripts/permcheck.sh）
 USERS = [
     ("gm",        "张总",       ["staff", "总经理"],                                "gm · 全辖"),
     ("gma",       "李助理",     ["staff", "总经理助理"],                            "gm_assist · 全辖"),
@@ -89,7 +93,7 @@ USERS = [
     ("sup_hb1",   "周主管",     ["staff", "业务主管-湖北一部", "湖北一部"],         "supervisor · 湖北一部（组合组 + 部门组）"),
     ("sup_hb3",   "吕主管",     ["staff", "业务主管-湖北三部"],                     "supervisor · 湖北三部（只有组合组，同生产）"),
     ("sup_jx1",   "郑主管",     ["staff", "业务主管", "江西一部"],                  "supervisor · 江西一部（纯岗位组 + 部门组）"),
-    ("sup_dual",  "吴主管",     ["staff", "业务主管-湖北二部", "业务主管-湖北三部"], "supervisor · 两个组合组（边界：只取其一）"),
+    ("sup_dual",  "吴主管",     ["staff", "业务主管-湖北二部", "业务主管-湖北三部"], "supervisor · 湖北二部 + 湖北三部（兼岗，岗位表两条）"),
     ("am",        "冯经理",     ["staff", "客户经理-湖北一部", "湖北一部"],         "am · 湖北一部（主力）"),
     ("am_hb2",    "陈经理",     ["staff", "客户经理", "湖北二部"],                  "am · 湖北二部"),
     ("am_hn1",    "褚经理",     ["staff", "客户经理-河南一部", "河南一部"],         "am · 河南一部"),
@@ -97,6 +101,9 @@ USERS = [
     ("am_cross",  "杨经理",     ["staff", "客户经理-河南二部", "湖北二部"],         "am · 跨部门：组合组河南二部优先于部门组湖北二部"),
     ("am_nodept", "蒋经理",     ["staff", "客户经理", "managers"],                  "am · 未归部门（另在 managers 组，验证不提权）"),
     ("pc_am",     "巡检客户经理", ["staff", "客户经理", "湖北一部"],                "am · 湖北一部（permcheck 专用，可被改归属）"),
+    ("dual_sa",   "许兼岗",     ["staff", "业务主管-湖北一部", "客户经理-湖北二部", "湖北一部"], "兼岗：supervisor·湖北一部 + am·湖北二部"),
+    ("dual_dc",   "何兼岗",     ["staff", "区域总监-河南业务部", "渠道经理"],       "兼岗：director·河南 + channel"),
+    ("imp_sup",   "施导入",     ["staff", "业务主管-湖南一部", "湖南一部"],         "岗位表留空：导入命令实跑后成为 supervisor·湖南一部"),
     ("cm",        "韩信审经理", ["staff", "信审经理"],                              "信审排除组：进不了应用"),
     ("cl",        "沈信审主管", ["staff", "信审经理", "信审主管"],                  "信审排除组（另在旧线「信审主管」组）"),
     ("outsider",  "局外人",     [],                                                 "不在成员池：无岗位"),
@@ -129,6 +136,36 @@ for uid, name, groups, note in USERS:
     for g in (cur & APP_GROUPS) - set(groups):
         occ("group:removeuser", g, uid)
     print(f"   {uid:10s} {name:6s} {' / '.join(groups) or '（无组）':40s} {note}")
+
+# ---------------------------------------------------------------- 岗位表（1.32）
+# uid -> [(岗位, 范围)]；范围：总监 = 省 id，主管 / 客户经理 = 三级部门 id，全辖岗位 = ""。
+# 没列的种子账号岗位表为空（成员池默认客户经理 / 信审排除 / 不在成员池）。
+ROLES = {
+    "gm": [("gm", "")], "gma": [("gm_assist", "")], "ops": [("ops", "")], "chn": [("channel", "")],
+    "dir_hb": [("director", "hb")], "dir_hn": [("director", "he")],
+    "sup_hb1": [("supervisor", "hb1")], "sup_hb3": [("supervisor", "hb3")], "sup_jx1": [("supervisor", "jx1")],
+    "sup_dual": [("supervisor", "hb2"), ("supervisor", "hb3")],
+    "dual_sa": [("supervisor", "hb1"), ("am", "hb2")],
+    "dual_dc": [("director", "he"), ("channel", "")],
+    "am": [("am", "hb1")], "am_hb2": [("am", "hb2")], "am_hn1": [("am", "he1")], "am_hun1": [("am", "hu1")],
+    "am_cross": [("am", "he2")], "pc_am": [("am", "hb1")],
+}
+print("==> 岗位表（admin 走 /api/member/role）")
+adm = None
+for uid, _name, _groups, _note in USERS:
+    want = ROLES.get(uid, [])
+    cur = [(int(r[0]), r[1], r[2]) for r in
+           sql(f"SELECT id, role_id, COALESCE(dept,'') FROM oc_msfl_roles WHERE uid='{esc(uid)}' ORDER BY id")]
+    have = [(r, d) for _, r, d in cur]
+    if have == want:
+        print(f"   {uid:10s} 不变 {want}")
+        continue
+    adm = adm or Client("admin")
+    for rid, r, d in cur:
+        adm.must("DELETE", f"/api/member/role/{rid}")
+    for r, d in want:
+        adm.must("POST", "/api/member/role", {"uid": uid, "roleId": r, "dept": d})
+    print(f"   {uid:10s} 校正为 {want}")
 
 # ---------------------------------------------------------------- 业务数据
 T = today()
@@ -205,10 +242,10 @@ TASKS = [
     ("武汉光谷医疗设备直租", "am",       "收集近三年财报",     "am",       "doing", 2, d(2)),
     ("武汉光谷医疗设备直租", "am",       "设备清单与发票核对", "am",       "todo",  1, d(5)),
     ("鄂州物流车辆售后回租", "am",       "车辆登记证明扫描件", "am",       "todo",  2, d(1)),
-    ("黄石冶金设备融资租赁", "sup_hb1",  "批复条件逐条落实",   "am",       "todo",  1, d(4)),   # am 是被指派人但不能改该项目
+    ("黄石冶金设备融资租赁", "sup_hb1",  "批复条件逐条落实",   "chn",      "todo",  1, d(4)),   # 渠道经理：看得到（全辖）但改不了该项目（1.31.7 起被指派人须看得到项目）
     ("黄石冶金设备融资租赁", "sup_hb1",  "上会纪要归档",       "sup_hb1",  "done",  0, d(-2)),
     ("宜昌港口机械经营租赁", "am_hb2",   "立项报告",           "am_hb2",   "doing", 1, d(3)),
-    ("荆州水务管网直租",     "dir_hb",   "放款前检查清单",     "am_hb2",   "todo",  2, d(2)),
+    ("荆州水务管网直租",     "dir_hb",   "放款前检查清单",     "sup_dual", "todo",  2, d(2)),   # 兼岗主管（湖北二部）
     ("襄阳汽车零部件回租",   "sup_hb3",  "合同用印流程",       "sup_hb3",  "doing", 2, d(1)),
     ("郑州数据中心设备回租", "am_hn1",   "担保人资料",         "am_hn1",   "todo",  2, d(3)),
     ("洛阳农机直租",         "dir_hn",   "投后回访纪要",       "dir_hn",   "done",  0, d(-1)),

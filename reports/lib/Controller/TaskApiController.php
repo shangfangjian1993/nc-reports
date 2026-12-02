@@ -17,6 +17,7 @@ use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\ReportLock;
 use OCA\MsflReport\Service\Role;
+use OCA\MsflReport\Service\RoleStore;
 use OCA\MsflReport\Service\Settings;
 use OCA\MsflReport\Service\Week;
 use OCP\AppFramework\Controller;
@@ -54,6 +55,7 @@ class TaskApiController extends BaseApiController {
 		TaskMapper $taskMapper,
 		AuditMapper $auditMapper,
 		StageLogMapper $stageLogMapper,
+		RoleStore $roleStore,
 
 	) {
 		parent::__construct(
@@ -65,7 +67,8 @@ class TaskApiController extends BaseApiController {
 			$projectMapper,
 			$taskMapper,
 			$auditMapper,
-			$stageLogMapper
+			$stageLogMapper,
+			$roleStore
 		);
 	}
 

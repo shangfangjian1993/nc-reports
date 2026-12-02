@@ -8,6 +8,7 @@ use OCA\MsflReport\AppInfo\Application;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Role;
+use OCA\MsflReport\Service\RoleStore;
 use OCA\MsflReport\Service\Settings;
 use OCA\MsflReport\Service\Week;
 use OCP\AppFramework\Controller;
@@ -29,6 +30,7 @@ class PageController extends Controller {
 		private IGroupManager $groupManager,
 		private IURLGenerator $urlGenerator,
 		private ProjectMapper $projectMapper,
+		private RoleStore $roleStore,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -69,7 +71,7 @@ class PageController extends Controller {
 				'displayName' => '', 'deptLabel' => '', 'hint' => '未登录',
 				'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => false],
 			]
-			: Role::context($groups, $isAdmin);
+			: Role::context($groups, $isAdmin, $this->roleStore->forUser($user->getUID()));
 		$role['uid'] = $user?->getUID() ?? '';
 		$role['displayName'] = $user?->getDisplayName() ?? '';
 		$role['hint'] = Role::scopeHint($role);
@@ -94,6 +96,7 @@ class PageController extends Controller {
 			'canTeam' => !empty($role['can']['team']),
 			'canCreate' => !empty($role['can']['create']),
 			'canConfigure' => !empty($role['can']['configure']),
+			'canEditRoles' => $isAdmin,
 			'isAdmin' => $isAdmin,
 			'creditDept' => Settings::creditDept(),
 			'urls' => [

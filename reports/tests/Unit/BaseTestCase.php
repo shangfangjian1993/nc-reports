@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace OCA\MsflReport\Tests\Unit;
 
+use OCA\MsflReport\Db\RoleAssignment;
+use OCA\MsflReport\Db\RoleAssignmentMapper;
 use OCA\MsflReport\Service\Org;
+use OCA\MsflReport\Service\RoleStore;
 use OCP\IConfig;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
@@ -95,5 +98,62 @@ abstract class BaseTestCase extends TestCase {
 			(string)json_encode($cfg, JSON_UNESCAPED_UNICODE)
 		);
 		Org::flush();
+	}
+
+	/** @var array<int, array{id: int, uid: string, roleId: string, dept: string}> 内存岗位表（id => 行） */
+	protected array $roleRows = [];
+
+	/** 岗位表被整表读取的次数（验证每请求缓存） */
+	protected int $roleLoads = 0;
+
+	/**
+	 * 内存版岗位表：RoleStore + 假的 RoleAssignmentMapper（唯一键 uid+roleId+dept 照样生效）。
+	 *
+	 * @param array<int, array{0: string, 1: string, 2?: string}> $seed [uid, roleId, dept]
+	 */
+	protected function memoryRoleStore(array $seed = []): RoleStore {
+		$this->roleRows = [];
+		$this->roleLoads = 0;
+		$rows = &$this->roleRows;
+		$loads = &$this->roleLoads;
+		foreach ($seed as $i => $r) {
+			$id = $i + 1;
+			$rows[$id] = ['id' => $id, 'uid' => $r[0], 'roleId' => $r[1], 'dept' => $r[2] ?? ''];
+		}
+		$toEntity = static function (array $r): RoleAssignment {
+			$e = new RoleAssignment();
+			$e->setId($r['id']);
+			$e->setUid($r['uid']);
+			$e->setRoleId($r['roleId']);
+			$e->setDept($r['dept']);
+			$e->setCreatedBy('');
+			$e->setCreatedAt(0);
+			return $e;
+		};
+		$m = $this->createStub(RoleAssignmentMapper::class);
+		$m->method('findAllRows')->willReturnCallback(static function () use (&$rows, &$loads, $toEntity): array {
+			$loads++;
+			ksort($rows);
+			return array_map($toEntity, array_values($rows));
+		});
+		$m->method('findOne')->willReturnCallback(static function ($id) use (&$rows, $toEntity): ?RoleAssignment {
+			return isset($rows[(int)$id]) ? $toEntity($rows[(int)$id]) : null;
+		});
+		$m->method('insert')->willReturnCallback(static function (RoleAssignment $e) use (&$rows): RoleAssignment {
+			foreach ($rows as $r) {
+				if ($r['uid'] === $e->getUid() && $r['roleId'] === $e->getRoleId() && $r['dept'] === (string)$e->getDept()) {
+					throw new \RuntimeException('Duplicate entry (msflroles_uniq)');
+				}
+			}
+			$id = ($rows === [] ? 0 : max(array_keys($rows))) + 1;
+			$e->setId($id);
+			$rows[$id] = ['id' => $id, 'uid' => $e->getUid(), 'roleId' => $e->getRoleId(), 'dept' => (string)$e->getDept()];
+			return $e;
+		});
+		$m->method('delete')->willReturnCallback(static function (RoleAssignment $e) use (&$rows): RoleAssignment {
+			unset($rows[(int)$e->getId()]);
+			return $e;
+		});
+		return new RoleStore($m);
 	}
 }

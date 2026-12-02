@@ -14,7 +14,7 @@
 #   - 每次成功后把「迁移文件名 → sha1」记在 appconfig（appid=ncr_staging, key=reports_migrations）。
 #   - 下次 up 时，库里已执行过的迁移只要有一个在挂载目录里不存在、内容变了、或来历不明
 #     （没有记录，比如旧线脚本装的），就判定「库表与代码不是一条线」→ 自动重装：
-#     app:disable → DROP oc_msflreport_* → 删 oc_migrations / oc_appconfig / oc_preferences /
+#     app:disable → DROP oc_msflreport_* 与 oc_msfl_roles（1.32 岗位表）→ 删 oc_migrations / oc_appconfig / oc_preferences /
 #     oc_jobs / oc_notifications 里 reports 的行 → app:enable（按当前代码全新建表）。
 #     重装会清空 staging 的业务数据与组织配置，跑完请再跑 scripts/staging-seed.sh。
 #     Nextcloud 用户与群组不动；容器不 down。
@@ -216,7 +216,7 @@ log "库里 reports：版本 ${INSTALLED:-未安装}，已执行迁移 $(wc -w <
 reset_app() {
 	log "重装 reports：清表 + 清 reports 的 appconfig / 迁移记录 / 后台任务（用户与群组不动）"
 	occ app:disable reports >/dev/null 2>&1 || true
-	tables="$(echo "SELECT table_name FROM information_schema.tables WHERE table_schema='nextcloud' AND table_name LIKE 'oc\\_msflreport\\_%'" | dbq | tr '\n' ' ')"
+	tables="$(echo "SELECT table_name FROM information_schema.tables WHERE table_schema='nextcloud' AND (table_name LIKE 'oc\\_msflreport\\_%' OR table_name='oc_msfl_roles')" | dbq | tr '\n' ' ')"
 	{
 		for t in $tables; do echo "DROP TABLE IF EXISTS \`$t\`;"; done
 		echo "DELETE FROM oc_migrations WHERE app='reports';"
@@ -274,7 +274,7 @@ if miss:
     sys.exit(1)
 PY
 occ config:app:set ncr_staging reports_migrations --value="$CUR_MAP" >/dev/null
-log "reports $(occ config:app:get reports installed_version)；表：$(echo "SELECT GROUP_CONCAT(table_name ORDER BY table_name SEPARATOR ' ') FROM information_schema.tables WHERE table_schema='nextcloud' AND table_name LIKE 'oc\\_msflreport\\_%'" | dbq)"
+log "reports $(occ config:app:get reports installed_version)；表：$(echo "SELECT GROUP_CONCAT(table_name ORDER BY table_name SEPARATOR ' ') FROM information_schema.tables WHERE table_schema='nextcloud' AND (table_name LIKE 'oc\\_msflreport\\_%' OR table_name='oc_msfl_roles')" | dbq)"
 # ---- 5. 系统配置（放在应用迁移之后：needsDbUpgrade 时 occ 只开放少量命令，读回的值会混进提示） -----------------------------------------------------------
 occ config:system:set overwrite.cli.url --value="http://127.0.0.1:$PORT" >/dev/null
 occ config:system:set trusted_domains 0 --value=localhost >/dev/null
