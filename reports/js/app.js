@@ -958,8 +958,9 @@
 			if (d.weekInvest) {
 				parts.push('本周投放 ' + amt(d.weekInvest) + ' 万');
 			}
+			// 1.33：每项一行（卡片栅格里竖排），不再用「 · 」挤成一长串
 			html += '<div class="mrf-deptcard-meta">'
-				+ (parts.length ? '<span>' + parts.join(' · ') + '</span>' : '')
+				+ parts.map(function (t) { return '<span>' + t + '</span>'; }).join('')
 				+ '</div>';
 			// 汇报进度不再在这里出现 —— 已并入「提交进度」板块，避免同一信息三处重复
 			html += '</a>';
