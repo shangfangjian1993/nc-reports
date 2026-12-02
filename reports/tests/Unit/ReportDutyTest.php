@@ -265,12 +265,18 @@ final class ReportDutyTest extends BaseTestCase {
 		$this->assertSame(3, $sent);
 	}
 
-	private function weekReport(string $uid, int $submittedAt, int $lockState = ReportLock::OPEN): Report {
+	private function weekReport(string $uid, int $submittedAt, int $lockState = ReportLock::OPEN, int $invest = 0, int $lease = 0): Report {
 		$r = new Report();
 		$r->setUserId($uid);
 		$r->setWeekKey('2026-W49');
 		$r->setSubmittedAt($submittedAt);
 		$r->setLockState($lockState);
+		$r->setInvestAmount($invest);
+		$r->setLeaseCount($lease);
+		$r->setApproveCount($lease);
+		$r->setVisitCount($lease);
+		$r->setNextLeaseCount($lease);
+		$r->setNextLeaseAmount($invest);
 		return $r;
 	}
 
@@ -282,8 +288,10 @@ final class ReportDutyTest extends BaseTestCase {
 			$this->weekReport('draft', 0),
 			$this->weekReport('locked', 0, ReportLock::LOCKED),
 			$this->weekReport('returned', 1796020000, ReportLock::RETURNED),
+			$this->weekReport('returnedDraft', 0, ReportLock::RETURNED),
 		]);
-		$this->assertSame(['sub', 'locked', 'returned'], $uids);
+		// 12-02 用户决定「现有草稿直接舍弃」：从没正式提交的，被封存 / 退回也不算；提交过再被退回的照样算
+		$this->assertSame(['sub', 'returned'], $uids);
 		$this->assertSame([], ReportDuty::handedInUids([]));
 	}
 
@@ -300,6 +308,71 @@ final class ReportDutyTest extends BaseTestCase {
 		$this->assertSame(3, $t['total']);
 		$this->assertSame(1, $t['submitted']);
 		$this->assertSame(['b', 'c'], array_column($t['pending'], 'uid'), '草稿和没写的人都在未交名单里');
+	}
+
+	public function testDraftNumbersNeverCountInTotals(): void {
+		// 草稿（含被封存 / 过了截止的）业绩数字不进任何合计；退回过的提交照样算
+		$reports = [
+			$this->weekReport('sub', 1796020000, ReportLock::OPEN, 100, 2),
+			$this->weekReport('returned', 1796020000, ReportLock::RETURNED, 30, 1),
+			$this->weekReport('closedSub', 1796020000, ReportLock::LOCKED, 7, 1),
+			$this->weekReport('draft', 0, ReportLock::OPEN, 500, 9),
+			$this->weekReport('lockedDraft', 0, ReportLock::LOCKED, 800, 9),
+			$this->weekReport('returnedDraft', 0, ReportLock::RETURNED, 900, 9),
+		];
+		$kept = ReportDuty::handedInReports($reports);
+		$this->assertSame(['sub', 'returned', 'closedSub'], array_map(static fn (Report $r): string => (string)$r->getUserId(), $kept));
+		$s = ReportDuty::weekStats($reports);
+		$this->assertSame(137, $s['invest']);
+		$this->assertSame(4, $s['lease']);
+		$this->assertSame(4, $s['approve']);
+		$this->assertSame(4, $s['visit']);
+		$this->assertSame(4, $s['nextLease']);
+		$this->assertSame(137, $s['nextLeaseAmount']);
+		$this->assertSame(3, $s['reporters']);
+		$this->assertSame(['invest' => 0, 'lease' => 0, 'approve' => 0, 'visit' => 0, 'nextLease' => 0, 'nextLeaseAmount' => 0, 'reporters' => 0],
+			ReportDuty::weekStats([$this->weekReport('d', 0, ReportLock::LOCKED, 50, 5)]));
+	}
+
+	public function testTargetRateIgnoresDraftInvest(): void {
+		// 目标达成率读部门看板的 weekInvest；部门看板只喂 handedInReports，草稿投放不进达成率
+		$reports = [
+			$this->weekReport('sub', 1796020000, ReportLock::OPEN, 40, 1),
+			$this->weekReport('lockedDraft', 0, ReportLock::LOCKED, 60, 1),
+		];
+		$invest = 0;
+		foreach (ReportDuty::handedInReports($reports) as $r) {
+			$invest += (int)$r->getInvestAmount();
+		}
+		$this->assertSame(40, $invest);
+		$this->assertSame(40, ReportDuty::weekStats($reports)['invest']);
+	}
+
+	public function testWeeklyReminderStillNagsLockedDraft(): void {
+		$duty = new ReportDuty($this->gm, $this->seedPool());
+		$reports = $this->createStub(ReportMapper::class);
+		// am1 的草稿被封存、sup1 的草稿被退回（都没正式提交过）：都算未交，照样催
+		$reports->method('findByWeek')->willReturn([
+			$this->weekReport('am1', 0, ReportLock::LOCKED),
+			$this->weekReport('sup1', 0, ReportLock::RETURNED),
+			$this->weekReport('norow', 1796020000, ReportLock::RETURNED),
+		]);
+		$notified = [];
+		$nm = $this->createStub(INotificationManager::class);
+		$nm->method('createNotification')->willReturnCallback(function () use (&$notified): INotification {
+			$n = $this->createStub(INotification::class);
+			foreach (['setApp', 'setDateTime', 'setObject', 'setSubject'] as $m) {
+				$n->method($m)->willReturnSelf();
+			}
+			$n->method('setUser')->willReturnCallback(static function (string $uid) use (&$notified, $n): INotification {
+				$notified[] = $uid;
+				return $n;
+			});
+			return $n;
+		});
+		$job = new WeeklyReminder($this->createStub(ITimeFactory::class), $reports, $duty, $nm, $this->createStub(IConfig::class));
+		$job->remind('2026-W49');
+		$this->assertSame(['am1', 'dual_da', 'sup1'], $notified, 'norow 提交过再被退回，算已交不催');
 	}
 
 	// ---------------------------------------------------------------- 1.32.2 按部门看：省、部两级不相加

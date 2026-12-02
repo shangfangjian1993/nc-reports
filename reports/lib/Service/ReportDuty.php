@@ -14,7 +14,7 @@ use OCP\IUser;
  *   - dueUsers()  催报名单（WeeklyReminder）：成员池里、不在信审排除组、不是 NC 管理员、mustReport 的人；
  *   - tally()     应交 / 已交 / 未交统计（概览「提交进度」、团队周报页）。
  *   - deptGaps()  概览「按部门看」的差额（1.32.2：省、部两级不再相加，见方法说明）。
- * 「已交」只认 ReportLock::isHandedIn()：只存了草稿不算已交（1.32.2）。
+ * 「已交」只认 ReportLock::isHandedIn()（正式提交过）：草稿不算已交，业绩也不计入合计（handedInReports / weekStats，1.32.2）。
  * 历史周报不受影响：不需要汇报的人以前交过的周报照常显示，只是不再算进应交。
  */
 class ReportDuty {
@@ -101,6 +101,46 @@ class ReportDuty {
 			if (ReportLock::isHandedIn($r)) {
 				$out[] = (string)$r->getUserId();
 			}
+		}
+		return $out;
+	}
+
+	/**
+	 * 只留正式提交过的周报（ReportLock::isHandedIn）。业绩合计（本周投放 / 起租 / 审批 / 拜访、
+	 * 部门看板、目标达成率、环比）都先过这一道：从没提交过的草稿不计入任何合计（1.32.2，草稿作废）。
+	 *
+	 * @param iterable<\OCA\MsflReport\Db\Report> $reports
+	 * @return array<int, \OCA\MsflReport\Db\Report>
+	 */
+	public static function handedInReports(iterable $reports): array {
+		$out = [];
+		foreach ($reports as $r) {
+			if (ReportLock::isHandedIn($r)) {
+				$out[] = $r;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * 本周业绩汇总（概览「本周业绩」与环比）：只加正式提交过的周报，草稿不算。
+	 *
+	 * @param iterable<\OCA\MsflReport\Db\Report> $reports
+	 * @return array{invest: int, lease: int, approve: int, visit: int, nextLease: int, nextLeaseAmount: int, reporters: int}
+	 */
+	public static function weekStats(iterable $reports): array {
+		$out = [
+			'invest' => 0, 'lease' => 0, 'approve' => 0, 'visit' => 0,
+			'nextLease' => 0, 'nextLeaseAmount' => 0, 'reporters' => 0,
+		];
+		foreach (self::handedInReports($reports) as $r) {
+			$out['invest'] += (int)$r->getInvestAmount();
+			$out['lease'] += (int)$r->getLeaseCount();
+			$out['approve'] += (int)$r->getApproveCount();
+			$out['visit'] += (int)$r->getVisitCount();
+			$out['nextLease'] += (int)$r->getNextLeaseCount();
+			$out['nextLeaseAmount'] += (int)$r->getNextLeaseAmount();
+			$out['reporters']++;
 		}
 		return $out;
 	}

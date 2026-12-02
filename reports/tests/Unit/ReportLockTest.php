@@ -106,13 +106,15 @@ final class ReportLockTest extends BaseTestCase {
 		$this->assertSame('已提交', $submitted['label']);
 		$this->assertTrue($submitted['submitted']);
 
-		$locked = ReportLock::describe($this->report(ReportLock::LOCKED, $week), $this->am(), $before);
+		$locked = ReportLock::describe($this->report(ReportLock::LOCKED, $week, 1796020000), $this->am(), $before);
 		$this->assertSame('已封存', $locked['label']);
 		$this->assertTrue($locked['locked']);
+		$this->assertTrue($locked['handedIn']);
 
-		$returned = ReportLock::describe($this->report(ReportLock::RETURNED, $week), $this->am(), $before);
+		$returned = ReportLock::describe($this->report(ReportLock::RETURNED, $week, 1796020000), $this->am(), $before);
 		$this->assertSame('已退回修改', $returned['label']);
 		$this->assertFalse($returned['locked']);
+		$this->assertTrue($returned['handedIn']);
 	}
 
 	public function testDescribeShowsOverdueLabel(): void {
@@ -124,12 +126,58 @@ final class ReportLockTest extends BaseTestCase {
 		$this->assertSame('closed', $out['status']);
 		$this->assertTrue($out['locked']);
 		$this->assertTrue($out['handedIn']);
-		// 只存了草稿、过了截止：仍是草稿（未提交），不算已交
+		// 只存了草稿、过了截止：草稿作废，显示「未提交」，不算已交（12-02 用户决定）
 		$draft = ReportLock::describe($this->report(ReportLock::OPEN, $week), $this->am(), $after);
-		$this->assertSame('草稿（未提交，已截止）', $draft['label']);
-		$this->assertSame('draft', $draft['status']);
+		$this->assertSame('未提交', $draft['label']);
+		$this->assertSame('missing', $draft['status']);
+		$this->assertTrue($draft['discarded']);
 		$this->assertTrue($draft['locked']);
 		$this->assertFalse($draft['handedIn']);
+	}
+
+	public function testLockedDraftShowsNotSubmittedForEveryone(): void {
+		// 从没提交过的草稿被封存：团队页显示「未提交」，管理员看也一样
+		$week = '2026-W48';
+		$before = Week::deadline($week) - 60;
+		$after = Week::deadline($week) + 60;
+		foreach ([$this->am(), $this->gm()] as $me) {
+			foreach ([$before, $after] as $now) {
+				$out = ReportLock::describe($this->report(ReportLock::LOCKED, $week), $me, $now);
+				$this->assertSame('未提交', $out['label']);
+				$this->assertSame('missing', $out['status']);
+				$this->assertTrue($out['discarded']);
+				$this->assertFalse($out['handedIn']);
+				$this->assertSame(ReportLock::LOCKED, $out['state'], '记录与锁状态原样保留，只是口径上忽略');
+			}
+			// 截止后的开放草稿：管理员视角也是作废
+			$this->assertSame('未提交', ReportLock::describe($this->report(ReportLock::OPEN, $week), $me, $after)['label']);
+		}
+	}
+
+	public function testOpenOrReturnedDraftBeforeSubmitIsDraft(): void {
+		$week = '2026-W48';
+		$before = Week::deadline($week) - 60;
+		$after = Week::deadline($week) + 60;
+		$open = ReportLock::describe($this->report(ReportLock::OPEN, $week), $this->am(), $before);
+		$this->assertSame('草稿（未提交）', $open['label']);
+		$this->assertFalse($open['discarded']);
+		// 退回但从没提交过：仍可编辑，算草稿，不算已交
+		$ret = ReportLock::describe($this->report(ReportLock::RETURNED, $week), $this->am(), $after);
+		$this->assertSame('draft', $ret['status']);
+		$this->assertFalse($ret['handedIn']);
+		$this->assertFalse($ret['discarded']);
+	}
+
+	public function testIsDiscardedDraft(): void {
+		$week = '2026-W48';
+		$before = Week::deadline($week) - 60;
+		$after = Week::deadline($week) + 60;
+		$this->assertFalse(ReportLock::isDiscardedDraft(null, $after));
+		$this->assertFalse(ReportLock::isDiscardedDraft($this->report(ReportLock::OPEN, $week), $before));
+		$this->assertTrue(ReportLock::isDiscardedDraft($this->report(ReportLock::OPEN, $week), $after));
+		$this->assertTrue(ReportLock::isDiscardedDraft($this->report(ReportLock::LOCKED, $week), $before));
+		$this->assertFalse(ReportLock::isDiscardedDraft($this->report(ReportLock::RETURNED, $week), $after));
+		$this->assertFalse(ReportLock::isDiscardedDraft($this->report(ReportLock::LOCKED, $week, 1796020000), $after), '提交过的不是草稿');
 	}
 
 	public function testDescribeWithoutReportIsNotSubmittedNotDraft(): void {
@@ -148,15 +196,16 @@ final class ReportLockTest extends BaseTestCase {
 		$this->assertSame('未提交', ReportLock::describe(null, $this->gm())['label']);
 	}
 
-	public function testHandedInCountsSubmittedLockedReturnedButNotDraft(): void {
+	public function testHandedInOnlyCountsFormallySubmitted(): void {
 		$week = '2026-W48';
 		$this->assertFalse(ReportLock::isHandedIn(null), '没有记录 = 未交');
 		$this->assertFalse(ReportLock::isHandedIn($this->report(ReportLock::OPEN, $week)), '草稿 = 未交');
 		$this->assertTrue(ReportLock::isHandedIn($this->report(ReportLock::OPEN, $week, 1796020000)), '已提交');
 		$this->assertTrue(ReportLock::isHandedIn($this->report(ReportLock::LOCKED, $week, 1796020000)), '已封存');
 		$this->assertTrue(ReportLock::isHandedIn($this->report(ReportLock::RETURNED, $week, 1796020000)), '已退回（提交过）');
-		$this->assertTrue(ReportLock::isHandedIn($this->report(ReportLock::LOCKED, $week)), '管理员封存的按原样算已交');
-		$this->assertTrue(ReportLock::isHandedIn($this->report(ReportLock::RETURNED, $week)), '已退回按原样算已交');
+		// 12-02 用户决定：从没正式提交的草稿，被封存 / 退回也不算已交
+		$this->assertFalse(ReportLock::isHandedIn($this->report(ReportLock::LOCKED, $week)), '封存的草稿 = 未交');
+		$this->assertFalse(ReportLock::isHandedIn($this->report(ReportLock::RETURNED, $week)), '退回的草稿（没提交过）= 未交');
 	}
 
 	public function testDeadlineIsFridayAt17(): void {

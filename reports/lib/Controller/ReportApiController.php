@@ -145,7 +145,8 @@ class ReportApiController extends BaseApiController {
 			$team['pending'] = [];
 		}
 
-		$depts = $this->deptBoard($projects, $members, $weekReports);
+		// 业绩合计只算正式提交过的周报：草稿（含被封存 / 过了截止的）不计入（1.32.2）
+		$depts = $this->deptBoard($projects, $members, ReportDuty::handedInReports($weekReports));
 
 		return new JSONResponse([
 			'week' => $this->weekPayloadEnd($week),
@@ -153,8 +154,8 @@ class ReportApiController extends BaseApiController {
 			'myLock' => ReportLock::describe($report, $me),
 			'mustReport' => Role::mustReport($me),
 			'team' => $team,
-			'weekStats' => $this->weekStatsOf($weekReports) + [
-				'prev' => $this->weekStatsOf($prevReports),
+			'weekStats' => ReportDuty::weekStats($weekReports) + [
+				'prev' => ReportDuty::weekStats($prevReports),
 				'prevWeek' => $prevWeek,
 			],
 			'portfolio' => $this->portfolio($projects),
@@ -246,8 +247,12 @@ class ReportApiController extends BaseApiController {
 			if (!isset($rows[$key])) {
 				continue;
 			}
-			// submitted 只数需要写周报的人（与 due 同口径），且草稿不算已交（1.32.2）；业绩数字照常累加历史周报
-			$counts = !empty($isDue[$r->getUserId()]) && ReportLock::isHandedIn($r);
+			// 草稿不算已交，业绩也不计入（1.32.2；调用方已过滤，这里再守一道）
+			if (!ReportLock::isHandedIn($r)) {
+				continue;
+			}
+			// submitted 只数需要写周报的人（与 due 同口径）；业绩数字照常累加历史周报
+			$counts = !empty($isDue[$r->getUserId()]);
 			$rows[$key]['submitted'] += $counts ? 1 : 0;
 			$rows[$key]['weekInvest'] += $r->getInvestAmount();
 			$rows[$key]['weekLease'] += $r->getLeaseCount();
@@ -293,29 +298,6 @@ class ReportApiController extends BaseApiController {
 		}
 
 		return array_values($rows);
-	}
-
-	/**
-	 * 团队本周业绩汇总：由各成员自己填的数字相加。
-	 *
-	 * @param array<int, \OCA\MsflReport\Db\Report> $reports
-	 * @return array{invest: int, lease: int, approve: int, visit: int, nextLease: int, nextLeaseAmount: int, reporters: int}
-	 */
-	protected function weekStatsOf(array $reports): array {
-		$out = [
-			'invest' => 0, 'lease' => 0, 'approve' => 0, 'visit' => 0,
-			'nextLease' => 0, 'nextLeaseAmount' => 0, 'reporters' => 0,
-		];
-		foreach ($reports as $r) {
-			$out['invest'] += $r->getInvestAmount();
-			$out['lease'] += $r->getLeaseCount();
-			$out['approve'] += $r->getApproveCount();
-			$out['visit'] += $r->getVisitCount();
-			$out['nextLease'] += $r->getNextLeaseCount();
-			$out['nextLeaseAmount'] += $r->getNextLeaseAmount();
-			$out['reporters']++;
-		}
-		return $out;
 	}
 
 	/**
@@ -539,9 +521,12 @@ class ReportApiController extends BaseApiController {
 		$rows = [];
 		foreach ($members as $m) {
 			$due = ReportDuty::isDue($m);
-			$has = isset($byUser[$m['uid']]);
-			// 不需要写周报的人：只有这周确实交过（历史数据）才列出来，且不计入应交/已交
-			if (!$due && !$has) {
+			$entity = $entities[$m['uid']] ?? null;
+			$handedIn = ReportLock::isHandedIn($entity);
+			// 作废的草稿（从没提交、已封存或过了截止）按「未提交」处理：不给内容，不算有周报（1.32.2）
+			$has = $entity !== null && !ReportLock::isDiscardedDraft($entity);
+			// 不需要写周报的人：只有这周确实正式交过（历史数据）才列出来，且不计入应交/已交
+			if (!$due && !$handedIn) {
 				continue;
 			}
 			$rows[] = [
@@ -554,10 +539,10 @@ class ReportApiController extends BaseApiController {
 				'roleName' => $m['roleName'],
 				'roleLevel' => $m['roleLevel'],
 				'due' => $due,
-				'submitted' => ReportLock::isHandedIn($entities[$m['uid']] ?? null),
+				'submitted' => $handedIn,
 				'hasReport' => $has,
-				'report' => $byUser[$m['uid']] ?? null,
-				'lock' => ReportLock::describe($entities[$m['uid']] ?? null, $me),
+				'report' => $has ? ($byUser[$m['uid']] ?? null) : null,
+				'lock' => ReportLock::describe($entity, $me),
 			];
 		}
 		return new JSONResponse([

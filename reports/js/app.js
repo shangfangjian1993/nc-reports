@@ -606,10 +606,11 @@
 				}
 				html += '</section>';
 			} else {
-				// 已交只认正式提交 / 封存 / 退回（后端 myLock.handedIn）；只存了草稿仍是「未提交」
+				// 已交只认正式提交过（后端 myLock.handedIn）；只存了草稿仍是「未提交」，
+				// 草稿被封存或过了截止就作废（myLock.status === 'missing'），显示成没写（1.32.2）
 				var myLock = data.myLock || {};
 				var handedIn = myLock.handedIn !== undefined ? !!myLock.handedIn : !!(report && report.submittedAt);
-				var isDraft = !!report && !handedIn;
+				var isDraft = myLock.status ? myLock.status === 'draft' : (!!report && !handedIn);
 				html += '<section class="mrf-hero' + (handedIn ? '' : ' is-todo') + '">';
 				html += '<div class="mrf-hero-text">';
 				html += '<span class="mrf-eyebrow">' + esc(data.week.label) + '</span>';
@@ -2041,7 +2042,7 @@
 				return r.due !== false;
 			});
 			var extra = allRows.filter(function (r) {
-				return r.due === false && (r.hasReport !== undefined ? r.hasReport : r.submitted);
+				return r.due === false && !!r.submitted;
 			});
 			var pct = data.total ? Math.round(data.submitted * 100 / data.total) : 0;
 			var invest = 0;
@@ -2116,7 +2117,7 @@
 					lack.forEach(function (r) {
 						var title = (r.deptName || '') + (r.roleName ? ' · ' + r.roleName : '');
 						// 只存了草稿的人也在未交名单里，名字后标「草稿」以区分没写的人
-						var draft = (r.lock && r.lock.status === 'draft') || (r.hasReport && !r.submitted);
+						var draft = r.lock && r.lock.status ? r.lock.status === 'draft' : (r.hasReport && !r.submitted);
 						html += '<span class="mrf-chip' + (draft ? ' is-draft' : '') + '" title="' + esc(title) + '">' + esc(r.name)
 							+ (draft ? '<small>草稿</small>' : '') + '</span>';
 					});
@@ -2131,7 +2132,8 @@
 						html += '<span class="mrf-teamrow-state is-' + esc(lk.state || 'open')
 							+ (lk.status ? ' is-' + esc(lk.status) : '') + '">'
 							+ esc(lk.label || (r.submitted ? '已提交' : (r.hasReport ? '草稿（未提交）' : '未提交'))) + '</span>';
-						if (lk.state === 1) {
+						// 已封存的、以及作废的草稿（lk.discarded）都可以退回让本人补交
+						if (lk.state === 1 || lk.discarded) {
 							html += '<button type="button" class="mrf-btn ghost sm" data-return="' + esc(r.uid) + '">退回修改</button>';
 						} else if (lk.state === 2) {
 							html += '<span class="mrf-teamrow-note">已退回，等他补交</span>';
