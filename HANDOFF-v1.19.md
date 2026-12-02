@@ -1658,3 +1658,30 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
   两个版本此前都已在 staging 验过；test.sh 照常跑并全过。staging 仍挂 main（1.32.2）。
 - 回滚：1.32.2 → 1.31.7 用 `scripts/deploy.sh --rollback 20261202195911`（降级会自动改回 installed_version；`oc_msfl_roles` 留着无害，但 1.31.7 按组看岗位）；
   再回 1.31.6 用 `--rollback 20261202195251`。数据库可从上面两份 sql 恢复。
+
+### 生产清理（用户 2026-12-02 21:21 批准「该删的删掉该清的清掉」，Hark 执行 21:22–21:35）
+
+> ⚠️ **从此刻起（生产 1.32.2）不可再回滚到 1.31.x。** 1.31.x 按「岗位-部门」组判断岗位，这些组已删除；
+> 上面「回滚」一行里的 `--rollback 20261202195911 / 20261202195251` **作废**（备份目录仍保留在 `backup/reports/`，仅供取文件，不要用来回滚）。
+> 1.32.x 之间的回滚不受影响（岗位在 `oc_msfl_roles`）。万一真要回 1.31.x，必须先按下面的导出文件把组和成员重建。
+
+- **预检**：installed_version=1.32.2；`oc_msfl_roles` 43 行；`occ reports:roles:import --dry-run` 新增 0 / 已有 43 / 跳过 0。
+- **删除前核对**：health `legacyGroups` 22 个（业务主管-×13、区域总监-×4、客户经理、总经理、总经理助理、渠道经理、运营经理）；
+  与受保护组（admin、staff、信审经理、信审主管、managers、org_config 的 root / creditDept / staffGroups / tree 全部部门名）交集为 0；
+  这 22 个组没有组共享、子管理员、groupfolders、circles、talk、其他 app 配置引用。
+  `org_config.roleGroups` 里的「总经理 / 客户经理 …」是**旧组名解析用的别名**（只给导入器和目录展示用），不是功能引用，按可删处理。
+- **导出**：`/share/Container/nextcloud/backup/reports/old-role-groups.20261202212611.txt`（600；组名 + 成员数 + uid(显示名)，成员合计 43，与岗位表一致）。
+- **删除**：`occ group:delete` 22 个全部成功；组总数 36 → 14（admin、staff、信审主管、信审经理 + 10 个部门组）。
+- **删除后**：health `legacyGroups` 0（缺失部门组 9、无部门组 2 人照旧，其余 0）；岗位表仍 43；`--dry-run` 旧岗位组 0 个、0 人。
+  接口抽查（临时令牌 `hark-clean`，用完按名字删除、复核残留 0）：gm（chenfei）、业务主管（zhouchenglin）、客户经理（yaoxi）、信审经理（chenyanfang）
+  各 8 个 GET 接口，删前删后**状态码与返回内容 md5 全部相同**（仅 gm 的 health 因旧组清零而变化）。日志无新 level 3/4。
+- **/tmp**：QNAP 主机 `/tmp/reports.bak.*` 68 份（11-30 ~ 12-02 01:37，旧 deploy 的临时备份）已删；容器内 0 份。
+  `phpunit.phar` 不在 app 目录（发布清单 50 个文件里没有 phar），也不在仓库，实际在**容器** `/tmp/phpunit.phar`（root，12-02 01:37）→ 已删。
+  正式备份目录 `backup/reports/` 未动（两份 db sql、两份 reports.bak、导出文件）。
+- **事故（需知）**：第一次抽查时，清理临时令牌的脚本按「新增前后对比」选 id，对 chenyanfang 取到了空的「新增前」列表，
+  **误删了她账号下原有的 3 个令牌（id 31/32/33，用途未知，可能是浏览器会话或客户端）**，无法恢复；她在对应设备上需要重新登录。
+  之后改为只按名字 `hark-clean` 删除。教训：**删临时令牌一律用 `--name` 起名、按名字筛，不要按前后差集，也不要像 §7.16 的批量写法那样删掉所有 `cli`（会误删别人的）。**
+- **遗留**：容器 `/tmp` 里还有 `pu.phar`（与已删 phpunit.phar md5 相同）和其他历史杂物（mrf*.tgz 等），不在本次范围，未动；
+  appconfig `managed_groups` 里仍记着已删的旧岗位组名（Membership 会跳过旧岗位组名，无影响），未改；
+  chenfei 账号下 id 130 的 cli 令牌（12-01）不是本次创建，未动。
+
