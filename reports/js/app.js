@@ -2808,7 +2808,12 @@
 
 			html += '<section class="mrf-panel">';
 			html += '<div class="mrf-panel-head"><h2>操作记录</h2></div>';
-			html += '<div class="mrf-panel-body">' + auditListHtml(data.audit || [], '还没有操作记录。') + '</div>';
+			// 阶段推进已在「阶段时间线」里（带中文阶段名与原因），操作记录不再重复列（1.32.4）；
+			// 没有时间线的老项目（1.19 以前）仍在这里看阶段推进
+			var auditRows = (data.timeline || []).length
+				? (data.audit || []).filter(function (a) { return a.action !== 'stage'; })
+				: (data.audit || []);
+			html += '<div class="mrf-panel-body">' + auditListHtml(auditRows, '还没有操作记录。') + '</div>';
 			html += '</section>';
 
 			html += '<section class="mrf-panel">';
