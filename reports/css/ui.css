@@ -1476,3 +1476,376 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-team-num {
 	font-variant-numeric: tabular-nums;
 }
+
+/* ---------- 15. 项目详情 ---------- */
+
+#mrf .mrf-projhead {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--ds-4);
+	margin: 0 0 var(--ds-4);
+	padding: 0;
+	border: 0;
+}
+
+#mrf .mrf-projhead h2 {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ds-2);
+	margin: var(--ds-2) 0 var(--ds-1);
+	font-size: var(--ds-fs-title);
+	font-weight: 600;
+	line-height: 28px;
+}
+
+#mrf .mrf-projhead .mrf-desc {
+	margin: 0 0 var(--ds-1);
+	font-size: var(--ds-fs);
+	color: var(--ds-ink-2);
+}
+
+#mrf .mrf-projhead .mrf-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ds-1) var(--ds-3);
+	margin: 0;
+	font-size: var(--ds-fs-aux);
+	color: var(--ds-ink-2);
+}
+
+#mrf .mrf-projhead .mrf-meta span + span::before {
+	content: none;
+}
+
+#mrf .mrf-head-actions {
+	flex: 0 0 auto;
+	gap: var(--ds-2);
+}
+
+/* 要素：描述列表（浅底一块，三列） */
+#mrf .mrf-facts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: 0;
+	margin: 0 0 var(--ds-5);
+	padding: var(--ds-3) 0;
+	border: 0;
+	border-radius: var(--ds-r);
+	background: var(--ds-fill);
+}
+
+#mrf .mrf-fact {
+	background: transparent;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 0 var(--ds-4);
+	border: 0;
+	border-left: 1px solid var(--ds-line);
+}
+
+#mrf .mrf-fact:first-child {
+	border-left: 0;
+}
+
+#mrf .mrf-fact span {
+	font-size: var(--ds-fs-aux);
+	color: var(--ds-ink-2);
+}
+
+#mrf .mrf-fact b {
+	font-size: var(--ds-fs-h);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+/* 阶段：步骤条（圆点 + 连线），已过 = 主色实心、当前 = 主色描边带光圈、未到 = 灰 */
+#mrf .mrf-stagewrap {
+	margin: 0 0 var(--ds-4);
+	padding: 0;
+	border: 0;
+	background: transparent;
+}
+
+#mrf .mrf-stagebar {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 0;
+	padding: 0;
+	margin: 0;
+	border: 0;
+	background: transparent;
+	overflow: visible;
+}
+
+#mrf .mrf-stagebar .mrf-stage {
+	position: relative;
+	flex: 1 1 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--ds-2);
+	min-width: 0;
+	height: auto;
+	min-height: 0;
+	margin: 0;
+	padding: var(--ds-1) 0;
+	border: 0;
+	border-radius: var(--ds-r);
+	background: transparent;
+	box-shadow: none;
+	color: var(--ds-ink-2);
+	cursor: default;
+	opacity: 1;
+}
+
+#mrf .mrf-stagebar .mrf-stage[data-stage] {
+	cursor: pointer;
+}
+
+#mrf .mrf-stagebar .mrf-stage::before {
+	content: "";
+	position: absolute;
+	top: calc(var(--ds-1) + 7px);
+	left: calc(-50% + 12px);
+	right: calc(50% + 12px);
+	height: 2px;
+	border-radius: 1px;
+	background: var(--ds-line-2);
+}
+
+#mrf .mrf-stagebar .mrf-stage:first-child::before {
+	content: none;
+}
+
+#mrf .mrf-stagebar .mrf-stage.is-done::before,
+#mrf .mrf-stagebar .mrf-stage.is-on::before {
+	background: var(--ds-primary);
+}
+
+#mrf .mrf-stagebar .mrf-stage > i {
+	position: relative;
+	z-index: 1;
+	display: block;
+	box-sizing: border-box;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	border: 2px solid var(--ds-line-2);
+	border-radius: 50%;
+	background: var(--ds-card);
+}
+
+#mrf .mrf-stagebar .mrf-stage.is-done > i {
+	border-color: var(--ds-primary);
+	background: var(--ds-primary);
+}
+
+#mrf .mrf-stagebar .mrf-stage.is-on > i {
+	border: 4px solid var(--ds-primary);
+	background: var(--ds-card);
+	box-shadow: var(--ds-ring);
+}
+
+#mrf .mrf-stagebar .mrf-stage > b {
+	font-size: var(--ds-fs);
+	font-weight: 400;
+	line-height: 20px;
+	white-space: nowrap;
+	color: inherit;
+}
+
+#mrf .mrf-stagebar .mrf-stage.is-done {
+	color: var(--ds-ink);
+}
+
+#mrf .mrf-stagebar .mrf-stage.is-on {
+	color: var(--ds-primary-text);
+}
+
+#mrf .mrf-stagebar .mrf-stage.is-on > b {
+	font-weight: 600;
+}
+
+#mrf .mrf-stagebar .mrf-stage[data-stage]:hover {
+	background: var(--ds-hover);
+}
+
+#mrf .mrf-stagebar .mrf-stage:focus-visible {
+	outline: 2px solid var(--ds-primary);
+	outline-offset: 2px;
+}
+
+#mrf .mrf-next {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--ds-1) var(--ds-3);
+	margin: 0;
+	padding: var(--ds-3) var(--ds-4);
+	border: 0;
+	border-radius: var(--ds-r);
+	background: var(--ds-fill);
+}
+
+#mrf .mrf-next span {
+	font-size: var(--ds-fs-aux);
+	color: var(--ds-ink-2);
+}
+
+#mrf .mrf-next b {
+	flex: 1 1 auto;
+	font-size: var(--ds-fs);
+	font-weight: 500;
+}
+
+#mrf .mrf-next em {
+	font-style: normal;
+	font-size: var(--ds-fs-aux);
+	color: var(--ds-ink-2);
+	font-variant-numeric: tabular-nums;
+}
+
+#mrf .mrf-next.is-over em {
+	color: var(--ds-danger);
+}
+
+/* 任务：轻量勾选框 */
+#mrf .mrf-taskgroup + .mrf-taskgroup {
+	margin-top: var(--ds-3);
+}
+
+#mrf .mrf-taskgroup-title {
+	display: flex;
+	align-items: center;
+	gap: var(--ds-2);
+	margin: 0 0 var(--ds-1);
+	font-size: var(--ds-fs-aux);
+	font-weight: 500;
+	color: var(--ds-ink-2);
+}
+
+#mrf .mrf-taskgroup-title em {
+	font-style: normal;
+	font-variant-numeric: tabular-nums;
+}
+
+#mrf .mrf-trow {
+	display: flex;
+	align-items: center;
+	gap: var(--ds-3);
+	min-height: 44px;
+	padding: 0 var(--ds-2);
+	border: 0;
+	border-bottom: 1px solid var(--ds-line);
+	border-radius: 0;
+	background: transparent;
+}
+
+#mrf .mrf-trow:last-child {
+	border-bottom: 0;
+}
+
+#mrf .mrf-trow:hover {
+	background: var(--ds-hover);
+}
+
+#mrf .mrf-tick {
+	display: inline-grid;
+	place-items: center;
+	flex: 0 0 auto;
+	box-sizing: border-box;
+	width: 18px;
+	height: 18px;
+	min-width: 0;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 1.5px solid var(--ds-line-2);
+	border-radius: 4px;
+	background: var(--ds-card);
+	color: transparent;
+	font-size: 12px;
+	line-height: 1;
+}
+
+#mrf .mrf-tick:hover {
+	border-color: var(--ds-primary);
+}
+
+#mrf .mrf-tick.on {
+	border-color: var(--ds-primary);
+	background: var(--ds-primary);
+	color: var(--ds-primary-ink);
+}
+
+#mrf .mrf-trow-main {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+#mrf .mrf-trow-title {
+	font-size: var(--ds-fs);
+}
+
+#mrf .mrf-trow-title.done {
+	color: var(--ds-ink-2);
+	text-decoration: line-through;
+}
+
+#mrf .mrf-trow-meta {
+	flex: 0 0 auto;
+	font-size: var(--ds-fs-aux);
+	color: var(--ds-ink-2);
+	font-variant-numeric: tabular-nums;
+}
+
+#mrf .mrf-trow-meta.is-over {
+	color: var(--ds-danger);
+}
+
+#mrf .mrf-x,
+#mrf .mrf-icon {
+	display: inline-grid;
+	place-items: center;
+	flex: 0 0 auto;
+	width: var(--ds-h-ctl-sm);
+	height: var(--ds-h-ctl-sm);
+	min-width: 0;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--ds-r-sm);
+	background: transparent;
+	color: var(--ds-ink-2);
+	font-size: 15px;
+	font-weight: 400;
+	line-height: 1;
+}
+
+#mrf .mrf-x:hover:not(:disabled),
+#mrf .mrf-icon:hover:not(:disabled) {
+	background: var(--ds-hover);
+	color: var(--ds-ink);
+}
+
+#mrf .mrf-x:hover:not(:disabled),
+#mrf .mrf-icon.is-del:hover:not(:disabled) {
+	background: var(--ds-danger-bg);
+	color: var(--ds-danger);
+}
+
+#mrf .mrf-icon:disabled {
+	opacity: .35;
+	background: transparent;
+}
+
+/* 记录类列表（被写进周报 / 阶段时间线 / 操作记录） */
+#mrf .mrf-auditlist > *,
+#mrf .mrf-timeline > *,
+#mrf .mrf-mentions > * {
+	border-color: var(--ds-line);
+}
