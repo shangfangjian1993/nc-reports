@@ -92,7 +92,6 @@ class PageController extends Controller {
 			'myDeptLabel' => $role['deptLabel'],
 			'myRole' => $role,
 			'roles' => Role::catalog(),
-			'groupPlan' => Role::groupPlan(),
 			'canTeam' => !empty($role['can']['team']),
 			'canCreate' => !empty($role['can']['create']),
 			'canConfigure' => !empty($role['can']['configure']),

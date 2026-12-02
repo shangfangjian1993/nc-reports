@@ -95,6 +95,7 @@ class Membership {
 				'groups' => $state['appGroups'],
 				'isAdmin' => $this->groupManager->isAdmin($user->getUID()),
 			];
+			$rows[count($rows) - 1]['needsDept'] = self::needsDept($rows[count($rows) - 1]);
 		}
 		usort($rows, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
 		return $rows;
@@ -325,6 +326,29 @@ class Membership {
 	}
 
 	/**
+	 * 「未归部门」的唯一口径（1.32.4：设置页向导、人员归属统计与筛选、当前影响、体检原来是三套算法，
+	 * 同一批人显示 4 / 5 不等）：在成员池、不是 Nextcloud 管理员、没有任何部门组，
+	 * 且不是「只担任全辖岗位」（总经理 / 助理 / 运营 / 渠道不需要部门）。
+	 *
+	 * @param array $m roster() 的一行（isAdmin / inPool / dept3 / dept2 / roles）
+	 */
+	public static function needsDept(array $m): bool {
+		if (!empty($m['isAdmin']) || empty($m['inPool'])) {
+			return false;
+		}
+		if (($m['dept3'] ?? '') !== '' || ($m['dept2'] ?? '') !== '') {
+			return false;
+		}
+		$roles = $m['roles'] ?? [];
+		$allRoot = $roles !== [] && array_reduce(
+			$roles,
+			static fn (bool $c, array $r): bool => $c && ($r['scope'] ?? '') === 'root',
+			true
+		);
+		return !$allRoot;
+	}
+
+	/**
 	 * 体检：配置与人员归属里需要人工处理的地方（只读）。
 	 *
 	 * @return array{missingGroups: array, noDept: array, noSupervisor: array, scopeMismatch: array, badRoles: array, legacyGroups: array, total: int}
@@ -358,19 +382,16 @@ class Membership {
 			if (!empty($m['isAdmin']) || empty($m['inPool'])) {
 				continue;
 			}
-			$allRoot = $m['roles'] !== [] && array_reduce(
-				$m['roles'],
-				static fn (bool $c, array $r): bool => $c && $r['scope'] === 'root',
-				true
-			);
-			if ($m['dept3'] === '' && $m['dept2'] === '' && !$allRoot) {
+			$hasDept = $m['dept3'] !== '' || $m['dept2'] !== '';
+			if (self::needsDept($m)) {
 				$noDept[] = ['uid' => $m['uid'], 'name' => $m['name'], 'roleLabel' => $m['roleLabel']];
 			}
 			if ($m['dept3'] !== '') {
 				$leafMembers[$m['dept3']][] = $m['uid'];
 			}
 			foreach ($m['roles'] as $r) {
-				if (!empty($r['implicit']) || $r['scope'] === 'root' || $r['rowId'] === 0) {
+				// 没有部门组的人已经列在「没有部门组」里，这里不重复列（1.32.4）
+				if (!$hasDept || !empty($r['implicit']) || $r['scope'] === 'root' || $r['rowId'] === 0) {
 					continue;
 				}
 				$ok = $r['scope'] === 'dept2'

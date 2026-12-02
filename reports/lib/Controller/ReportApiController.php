@@ -15,6 +15,7 @@ use OCA\MsflReport\Db\Task;
 use OCA\MsflReport\Db\TaskMapper;
 use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
+use OCA\MsflReport\Service\Portfolio;
 use OCA\MsflReport\Service\ReportDuty;
 use OCA\MsflReport\Service\ReportLock;
 use OCA\MsflReport\Service\Role;
@@ -79,21 +80,10 @@ class ReportApiController extends BaseApiController {
 		$report = $this->reportMapper->findByUserAndWeek($uid, $week);
 
 		$allMembers = $this->staffMembers();
-		$memberByUid = [];
-		foreach ($allMembers as $m) {
-			$memberByUid[$m['uid']] = $m;
-		}
 		$members = array_values(array_filter($allMembers, fn (array $m): bool => $this->canSeeMember($me, $m)));
-		$weekReports = array_values(array_filter(
-			$this->reportMapper->findByWeek($week),
-			function (Report $r) use ($me, $memberByUid): bool {
-				if (Policy::seesAll($me) || $r->getUserId() === $me['uid']) {
-					return true;
-				}
-				$m = $memberByUid[$r->getUserId()] ?? null;
-				return $m !== null && $this->canSeeMember($me, $m);
-			}
-		));
+		// 只算「我能看到的成员 + 本人」的周报（1.32.4：与团队周报页同一口径，全辖也不再把名单外的人算进来）
+		$allWeekReports = $this->reportMapper->findByWeek($week);
+		$weekReports = ReportDuty::reportsOf($members, $allWeekReports, $uid);
 		// 已交只认正式提交 / 封存 / 退回，草稿不算（ReportLock::isHandedIn，1.32.2）
 		$submitted = ReportDuty::handedInUids($weekReports);
 		// 应交 / 已交 / 未交只算需要写周报的人（客户经理、业务主管，见 Role::mustReport）
@@ -103,16 +93,7 @@ class ReportApiController extends BaseApiController {
 
 		// 上周同期：用于概览上的环比（涨红跌绿）
 		$prevWeek = Week::previous($week);
-		$prevReports = array_values(array_filter(
-			$this->reportMapper->findByWeek($prevWeek),
-			function (Report $r) use ($me, $memberByUid): bool {
-				if (Policy::seesAll($me) || $r->getUserId() === $me['uid']) {
-					return true;
-				}
-				$m = $memberByUid[$r->getUserId()] ?? null;
-				return $m !== null && $this->canSeeMember($me, $m);
-			}
-		));
+		$prevReports = ReportDuty::reportsOf($members, $this->reportMapper->findByWeek($prevWeek), $uid);
 		$projects = [];
 		foreach ($this->projectMapper->findAllOrdered() as $p) {
 			$payload = $this->projectPayload($p, $stats);
@@ -147,6 +128,9 @@ class ReportApiController extends BaseApiController {
 
 		// 业绩合计只算正式提交过的周报：草稿（含被封存 / 过了截止的）不计入（1.32.2）
 		$depts = $this->deptBoard($projects, $members, ReportDuty::handedInReports($weekReports));
+		// 目标达成率的分子按整个部门算（全部成员，1.32.4）：以前按「我能看到的成员」算，
+		// 客户经理只看得到自己，「我的部门」达成率的分子就只剩本人投放，被严重低估
+		$orgDepts = $this->deptBoard([], $allMembers, ReportDuty::handedInReports($allWeekReports));
 
 		return new JSONResponse([
 			'week' => $this->weekPayloadEnd($week),
@@ -162,14 +146,14 @@ class ReportApiController extends BaseApiController {
 			'depts' => $depts,
 			// 「按部门看」差额：省、部两级不相加，总差额 = 应交 - 已交（1.32.2）
 			'submitGaps' => ReportDuty::deptGaps($depts),
-			'target' => Target::rateFor($me, $depts),
+			'target' => Target::rateFor($me, $orgDepts),
 			'myTasks' => $myTasks,
 			'doneThisWeek' => $doneThisWeek,
 			'projects' => $projects,
 			'isManager' => !!Policy::canViewTeam($me),
 			'myDept' => $this->myDept(),
 			'me' => $me,
-			'roleCounts' => $this->roleCounts($members),
+			'roleCounts' => Role::countByRole($members),
 		]);
 	}
 
@@ -223,13 +207,12 @@ class ReportApiController extends BaseApiController {
 		}
 		$rows[''] = $blank('', Org::unassigned(), 2, '');
 
-		$userDept = [];
-		$isDue = [];
 		foreach ($members as $m) {
 			$key = $m['dept2'] !== '' ? $m['dept2'] : '';
-			$userDept[$m['uid']] = $key;
+			if (!isset($rows[$key])) {
+				continue;
+			}
 			$due = ReportDuty::isDue($m);
-			$isDue[$m['uid']] = $due;
 			$rows[$key]['members']++;
 			$rows[$key]['due'] += $due ? 1 : 0;
 			$leaf = (string)($m['dept3'] ?? '');
@@ -238,30 +221,14 @@ class ReportApiController extends BaseApiController {
 				$rows[$leaf]['due'] += $due ? 1 : 0;
 			}
 		}
-		$memberLeaf = [];
-		foreach ($members as $m) {
-			$memberLeaf[$m['uid']] = (string)($m['dept3'] ?? '');
-		}
-		foreach ($weekReports as $r) {
-			$key = $userDept[$r->getUserId()] ?? '';
-			if (!isset($rows[$key])) {
+		// 已交人数与本周业绩：ReportDuty::deptInvest（只认正式提交；目标达成率用同一函数的结果）
+		foreach (ReportDuty::deptInvest($members, $weekReports) as $id => $agg) {
+			if (!isset($rows[$id])) {
 				continue;
 			}
-			// 草稿不算已交，业绩也不计入（1.32.2；调用方已过滤，这里再守一道）
-			if (!ReportLock::isHandedIn($r)) {
-				continue;
-			}
-			// submitted 只数需要写周报的人（与 due 同口径）；业绩数字照常累加历史周报
-			$counts = !empty($isDue[$r->getUserId()]);
-			$rows[$key]['submitted'] += $counts ? 1 : 0;
-			$rows[$key]['weekInvest'] += $r->getInvestAmount();
-			$rows[$key]['weekLease'] += $r->getLeaseCount();
-			$leaf = $memberLeaf[$r->getUserId()] ?? '';
-			if ($leaf !== '' && isset($rows[$leaf])) {
-				$rows[$leaf]['submitted'] += $counts ? 1 : 0;
-				$rows[$leaf]['weekInvest'] += $r->getInvestAmount();
-				$rows[$leaf]['weekLease'] += $r->getLeaseCount();
-			}
+			$rows[$id]['submitted'] += $agg['submitted'];
+			$rows[$id]['weekInvest'] += $agg['weekInvest'];
+			$rows[$id]['weekLease'] += $agg['weekLease'];
 		}
 
 		foreach ($projects as $p) {
@@ -270,10 +237,10 @@ class ReportApiController extends BaseApiController {
 			if ($key === '') {
 				$key = '';
 			}
-			if (($p['status'] ?? '') === 'done') {
+			if (Portfolio::isClosed($p)) {
 				continue;
 			}
-			$stage = (string)($p['stage'] ?? 'reserve');
+			$bucket = Portfolio::bucket((string)($p['stage'] ?? 'reserve'));
 			$amount = (int)($p['amount'] ?? 0);
 			$targets = [$key];
 			if ($leafId !== '' && isset($rows[$leafId])) {
@@ -284,16 +251,8 @@ class ReportApiController extends BaseApiController {
 					continue;
 				}
 				$rows[$k]['projectCount']++;
-				if ($stage === 'reserve') {
-					$rows[$k]['reserveCount']++;
-					$rows[$k]['reserveAmount'] += $amount;
-				} elseif ($stage === 'post') {
-					$rows[$k]['activeCount']++;
-					$rows[$k]['activeAmount'] += $amount;
-				} else {
-					$rows[$k]['pipelineCount']++;
-					$rows[$k]['pipelineAmount'] += $amount;
-				}
+				$rows[$k][$bucket . 'Count']++;
+				$rows[$k][$bucket . 'Amount'] += $amount;
 			}
 		}
 
@@ -301,41 +260,12 @@ class ReportApiController extends BaseApiController {
 	}
 
 	/**
-	 * 项目组合口径：储备（未立项）、推进中（立项到签约）、在管（已起租）。
+	 * 项目组合口径：储备（未立项）、推进中（立项到签约）、在管（已起租：起租 + 租后），见 Portfolio。
 	 *
 	 * @param array<int, array> $projects
 	 */
 	protected function portfolio(array $projects): array {
-		$out = [
-			'reserveAmount' => 0, 'reserveCount' => 0,
-			'pipelineAmount' => 0, 'pipelineCount' => 0,
-			'activeAmount' => 0, 'activeCount' => 0,
-			'byStage' => [],
-		];
-		foreach ($projects as $p) {
-			$stage = (string)($p['stage'] ?? 'reserve');
-			$amount = (int)($p['amount'] ?? 0);
-			$closed = ($p['status'] ?? '') === 'done';
-			if (!isset($out['byStage'][$stage])) {
-				$out['byStage'][$stage] = ['count' => 0, 'amount' => 0];
-			}
-			$out['byStage'][$stage]['count']++;
-			$out['byStage'][$stage]['amount'] += $amount;
-			if ($closed) {
-				continue;
-			}
-			if ($stage === 'reserve') {
-				$out['reserveAmount'] += $amount;
-				$out['reserveCount']++;
-			} elseif ($stage === 'post') {
-				$out['activeAmount'] += $amount;
-				$out['activeCount']++;
-			} else {
-				$out['pipelineAmount'] += $amount;
-				$out['pipelineCount']++;
-			}
-		}
-		return $out;
+		return Portfolio::summarize($projects);
 	}
 
 	protected function weekPayloadEnd(string $week): array {
@@ -568,6 +498,8 @@ class ReportApiController extends BaseApiController {
 				'weeks' => $weeks,
 			],
 			'rows' => $rows,
+			// 该周业绩：与概览同一函数、同一成员口径（1.32.4 起前端不再自己累加）
+			'weekStats' => ReportDuty::weekStats(ReportDuty::reportsOf($members, $entities)),
 			'total' => $tally['total'],
 			'submitted' => $tally['submitted'],
 			// 范围：各岗位的并集（兼岗时不只看主岗），与 Policy::canSeeMember 一致

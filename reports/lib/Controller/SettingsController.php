@@ -298,11 +298,11 @@ class SettingsController extends Controller {
 		$noPool = 0;
 		$sysadmin = 0;
 		foreach ($members as $m) {
-			$cross = $m['scope'] === 'root';
-			if ($m['dept3'] !== '' || $m['dept2'] !== '' || $cross) {
-				$assigned++;
-			} else {
+			// 未归部门：Membership::needsDept 一处口径（与体检、当前影响、前端筛选一致）
+			if (Membership::needsDept($m)) {
 				$noDept++;
+			} else {
+				$assigned++;
 			}
 			// 未分岗位 = 岗位表里没有记录（成员池默认按客户经理算），管理员除外
 			$explicit = array_filter($m['roles'] ?? [], static fn (array $r): bool => empty($r['implicit']));
@@ -337,31 +337,9 @@ class SettingsController extends Controller {
 	 */
 	private function impact(): array {
 		$members = $this->membership->roster();
-		$byRole = [];
-		$byDept = [];
-		$noDept = 0;
-		$noRole = 0;
-		$noDeptMembers = [];
-
-		foreach ($members as $m) {
-			$byRole[$m['roleId']] = ($byRole[$m['roleId']] ?? 0) + 1;
-			$cross = $m['scope'] === 'root';
-			if ($m['dept3'] !== '') {
-				$byDept[$m['dept3']] = ($byDept[$m['dept3']] ?? 0) + 1;
-			} elseif (!$cross) {
-				$noDept++;
-				$noDeptMembers[] = [
-					'uid' => $m['uid'],
-					'name' => $m['name'],
-					'roleName' => $m['roleName'],
-					'deptLabel' => $m['deptLabel'],
-				];
-			}
-			$explicit = array_filter($m['roles'] ?? [], static fn (array $r): bool => empty($r['implicit']));
-			if (empty($m['isAdmin']) && $explicit === []) {
-				$noRole++;
-			}
-		}
+		// 1.32.4：人数统计与「未归部门」名单只在人员归属 / 体检里出现，这里只留它独有的两项：
+		// 按岗位人数（Role::countByRole，与概览「岗位构成」、组织页同口径）与部门编码失效的项目
+		$byRole = Role::countByRole(array_values(array_filter($members, static fn (array $m): bool => !empty($m['inPool']))));
 
 		$orphans = [];
 		foreach ($this->projectMapper->findAllOrdered() as $p) {
@@ -373,13 +351,8 @@ class SettingsController extends Controller {
 
 		return [
 			'total' => count($members),
-			'assigned' => count($members) - $noDept,
-			'noDept' => $noDept,
-			'noRole' => $noRole,
 			'byRole' => $byRole,
-			'byDept' => $byDept,
 			'orphanProjects' => $orphans,
-			'noDeptMembers' => $noDeptMembers,
 		];
 	}
 

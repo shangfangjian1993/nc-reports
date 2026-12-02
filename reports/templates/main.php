@@ -57,7 +57,6 @@ $icons = [
 	 data-org="<?php p(json_encode($_['org'] ?? [], JSON_UNESCAPED_UNICODE)); ?>"
 	 data-role="<?php p(json_encode($role, JSON_UNESCAPED_UNICODE)); ?>"
 	 data-roles="<?php p(json_encode($_['roles'] ?? [], JSON_UNESCAPED_UNICODE)); ?>"
-	 data-group-plan="<?php p(json_encode($_['groupPlan'] ?? [], JSON_UNESCAPED_UNICODE)); ?>"
 	 data-my-dept="<?php p($_['myDept3'] ?? ''); ?>"
 	 data-my-dept2="<?php p($_['myDept2'] ?? ''); ?>"
 	 data-my-dept-label="<?php p($_['myDeptLabel'] ?? ''); ?>"
@@ -125,7 +124,7 @@ $icons = [
 	<?php if ($excluded): ?>
 	<div class="mrf-empty">
 		<p>这个应用只给业务人员使用，你所在的 <strong><?php p($_['creditDept'] ?? '信审'); ?></strong> 组不参与周报与项目流程。</p>
-		<p class="mrf-hint">如果你实际在做业务，请联系管理员把你移出该组，并加入部门组和岗位组。</p>
+		<p class="mrf-hint">如果你实际在做业务，请联系管理员把你移出该组并归到部门组；岗位由系统管理员在应用设置里添加。</p>
 	</div>
 	<?php elseif (!$allowed): ?>
 		<div class="mrf-empty">

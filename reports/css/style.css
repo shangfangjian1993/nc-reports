@@ -1876,7 +1876,8 @@
    那个技巧要求子元素自己有背景，子元素一透明就整块露灰。 */
 .mrf-facts {
 	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
+	/* 1.32.4：「当前阶段」不再占一格（看阶段条），剩金额 / 期限 / 收益率三格 */
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 0 28px;
 	margin: 16px 0 4px;
 	border-radius: 0;
@@ -6135,4 +6136,13 @@
 	font-size: var(--mrf-fs-1);
 	font-weight: 400;
 	color: var(--mrf-muted);
+}
+
+/* 1.32.4：旧岗位组名默认折叠（只给导入命令与体检用） */
+.mrf-legacyroles {
+	margin: 4px 0 12px;
+}
+
+.mrf-legacyroles > summary code {
+	font-size: 12px;
 }
