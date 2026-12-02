@@ -88,14 +88,27 @@ $icons = [
 		</ul>
 
 		<div class="mrf-nav-foot">
-			<?php if (!empty($role['name'])): ?>
-				<span class="mrf-nav-role" title="<?php p($role['hint'] ?? ''); ?>">
-					<b><?php p($role['name']); ?></b>
-					<em><?php p($role['scopeLabel'] ?? ''); ?></em>
-				</span>
-			<?php endif; ?>
-			<?php if (!empty($role['deptLabel']) && $role['deptLabel'] !== $unassigned): ?>
-				<span class="mrf-nav-dept"><?php p($role['deptLabel']); ?></span>
+			<?php
+			// 1.32.3：兼岗的人每个岗位各列一行（岗位 + 管辖范围），与后端 Policy 的并集一致；单岗位保持原样
+			$navRoles = is_array($role['roles'] ?? null) ? $role['roles'] : [];
+			?>
+			<?php if (count($navRoles) > 1): ?>
+				<?php foreach ($navRoles as $nr): ?>
+					<span class="mrf-nav-role is-multi" title="<?php p($role['hint'] ?? ''); ?>">
+						<b><?php p($nr['name'] ?? ''); ?></b>
+						<em><?php p(($nr['scopeLabel'] ?? '') . ((($nr['deptLabel'] ?? '') !== '' && ($nr['deptLabel'] ?? '') !== $unassigned) ? ' · ' . $nr['deptLabel'] : '')); ?></em>
+					</span>
+				<?php endforeach; ?>
+			<?php else: ?>
+				<?php if (!empty($role['name'])): ?>
+					<span class="mrf-nav-role" title="<?php p($role['hint'] ?? ''); ?>">
+						<b><?php p($role['name']); ?></b>
+						<em><?php p($role['scopeLabel'] ?? ''); ?></em>
+					</span>
+				<?php endif; ?>
+				<?php if (!empty($role['deptLabel']) && $role['deptLabel'] !== $unassigned): ?>
+					<span class="mrf-nav-dept"><?php p($role['deptLabel']); ?></span>
+				<?php endif; ?>
 			<?php endif; ?>
 		</div>
 	</nav>

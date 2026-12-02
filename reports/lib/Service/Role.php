@@ -268,10 +268,99 @@ class Role {
 		$out['can'] = $can;
 		$out['roles'] = array_values($entries);
 		$out['mustReport'] = self::mustReport($out);
+		// 1.32.3 显示层并集：最宽的范围、各岗位范围合起来的说明、全部岗位名（与 Policy 的并集一致）
+		$out['scopeAll'] = self::widestScope($entries);
+		$out['area'] = self::areaOf($entries);
+		$out['areaLabel'] = self::areaLabel($out['area']);
+		$out['names'] = implode(' + ', array_values(array_unique(array_map(static fn (array $e): string => (string)$e['name'], $entries))));
 		if (count($entries) > 1) {
 			$out['label'] = implode('；', array_map(static fn (array $e): string => $e['label'], $entries));
 		}
 		return $out;
+	}
+
+	private const SCOPE_RANK = ['none' => 0, 'self' => 1, 'dept3' => 2, 'dept2' => 3, 'root' => 4];
+
+	/**
+	 * 各岗位里最宽的数据范围（root > dept2 > dept3 > self > none）。
+	 *
+	 * @param array<int, array> $entries
+	 */
+	public static function widestScope(array $entries): string {
+		$best = 'none';
+		foreach ($entries as $e) {
+			$s = (string)($e['scope'] ?? 'none');
+			if ((self::SCOPE_RANK[$s] ?? 0) > (self::SCOPE_RANK[$best] ?? 0)) {
+				$best = $s;
+			}
+		}
+		return $best;
+	}
+
+	/**
+	 * 各岗位的管辖范围并集（显示层用，与 Policy::inScope / canSeeMember 同口径）：
+	 *   all     有全辖岗位
+	 *   dept2   各省 id（区域总监岗位）
+	 *   dept3   各三级部门 id（业务主管岗位；已被所在省覆盖的不重复列）
+	 *   self    有没有「本人」岗位（客户经理），selfDept 是它的三级部门
+	 *
+	 * @param array<int, array> $entries
+	 * @return array{all: bool, dept2: string[], dept3: string[], self: bool, selfDept: string}
+	 */
+	public static function areaOf(array $entries): array {
+		$all = false;
+		$d2 = [];
+		$d3 = [];
+		$self = false;
+		$selfDept = '';
+		foreach ($entries as $e) {
+			$s = (string)($e['scope'] ?? 'none');
+			if ($s === 'root') {
+				$all = true;
+			} elseif ($s === 'dept2' && (string)($e['dept2'] ?? '') !== '') {
+				$d2[(string)$e['dept2']] = true;
+			} elseif ($s === 'dept3' && (string)($e['dept3'] ?? '') !== '') {
+				$d3[(string)$e['dept3']] = true;
+			} elseif ($s === 'self') {
+				$self = true;
+				if ($selfDept === '') {
+					$selfDept = (string)($e['dept3'] ?? '');
+				}
+			}
+		}
+		foreach (array_keys($d3) as $leaf) {
+			if (isset($d2[Org::level2Of((string)$leaf)])) {
+				unset($d3[$leaf]);
+			}
+		}
+		return [
+			'all' => $all,
+			'dept2' => array_map('strval', array_keys($d2)),
+			'dept3' => array_map('strval', array_keys($d3)),
+			'self' => $self,
+			'selfDept' => $selfDept,
+		];
+	}
+
+	/**
+	 * 范围并集的说明：「全辖」「湖北」「湖北二部、湖北三部」「湖北一部 + 本人」。
+	 */
+	public static function areaLabel(array $area): string {
+		if (!empty($area['all'])) {
+			return '全辖';
+		}
+		$parts = [];
+		foreach ($area['dept2'] ?? [] as $id) {
+			$parts[] = Org::level2Name((string)$id) !== '' ? Org::level2Name((string)$id) : (string)$id;
+		}
+		foreach ($area['dept3'] ?? [] as $id) {
+			$parts[] = Org::leafName((string)$id) !== '' ? Org::leafName((string)$id) : (string)$id;
+		}
+		$label = implode('、', $parts);
+		if (!empty($area['self'])) {
+			$label = $label === '' ? '本人' : $label . ' + 本人';
+		}
+		return $label === '' ? '无' : $label;
 	}
 
 	/**
@@ -380,6 +469,10 @@ class Role {
 'can' => ['team' => false, 'create' => false, 'edit' => 'none', 'delete' => false, 'configure' => false, 'manage' => false],
 			'roles' => [],
 			'mustReport' => false,
+			'scopeAll' => 'none',
+			'area' => ['all' => false, 'dept2' => [], 'dept3' => [], 'self' => false, 'selfDept' => ''],
+			'areaLabel' => '无',
+			'names' => '未分配角色',
 		];
 	}
 

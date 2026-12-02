@@ -73,4 +73,31 @@ class Week {
 		[$start] = self::range($weekKey);
 		return self::of($start->modify('-7 days'));
 	}
+
+	public static function next(string $weekKey): string {
+		[$start] = self::range($weekKey);
+		return self::of($start->modify('+7 days'));
+	}
+
+	/**
+	 * 是不是未来的周（晚于本周）。周次格式固定（YYYY-Www），可直接按字符串比较。
+	 */
+	public static function isFuture(string $weekKey): bool {
+		return $weekKey > self::current();
+	}
+
+	/**
+	 * 从 $from（默认本周）往前数 $count 周，新的在前：给团队周报页的「选周」下拉用。
+	 *
+	 * @return array<int, array{key: string, label: string}>
+	 */
+	public static function recent(int $count = 26, string $from = ''): array {
+		$key = $from !== '' ? $from : self::current();
+		$out = [];
+		for ($i = 0; $i < max(1, $count); $i++) {
+			$out[] = ['key' => $key, 'label' => self::label($key)];
+			$key = self::previous($key);
+		}
+		return $out;
+	}
 }
