@@ -1685,3 +1685,60 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
   appconfig `managed_groups` 里仍记着已删的旧岗位组名（Membership 会跳过旧岗位组名，无影响），未改；
   chenfei 账号下 id 130 的 cli 令牌（12-01）不是本次创建，未动。
 
+## 18. 1.32.3 兼岗显示按并集、团队周报切周、截止标签统一、全新安装验证（2026-12-02，未部署）
+
+**用户 12-02 21:21 授权「其他的你决定」**，分支 `feat/v1323`，NAS 分支 + staging，**没有部署、没碰生产**。
+
+### 兼岗显示层（与后端 Policy 一致）
+
+- 1.32.0 起后端权限已是「任一岗位允许即允许」，但前端与部分接口的显示层仍按主岗（rank 最高）：侧栏只写主岗、项目部门筛选只给主岗的省、
+  部门看板只看 `MY_DEPT2`、团队页分组按主岗省过滤、目标达成率只算主岗范围（主管 A 部 + 客户经理 B 部只算 A 部）。
+- `Role::context()` 新增并集字段（兼容字段 id/scope/dept3/dept2… 不变，仍是主岗）：
+  `scopeAll`（最宽范围 root > dept2 > dept3 > self）、`area`（`all` / `dept2[]` / `dept3[]`（已被所在省覆盖的不重复列）/ `self` / `selfDept`）、
+  `areaLabel`（「全辖」「湖北业务部、江西一部」「湖北一部 + 本人」）、`names`（「业务主管 + 客户经理」）。工具函数 `Role::widestScope / areaOf / areaLabel`。
+- 前端 `app.js`：`MY_ROLES / SEES_ALL / AREA_L2 / AREA_L3 / SELF_DEPT`；`SCOPE` = `scopeAll`；`scopeWord()` 兼岗且无全辖时用 `areaLabel`；
+  `scopeTag()`、`roleNames()`。项目页部门筛选 = 各岗位覆盖的省（整省 +「· 全部」）+ 三级部门（主管岗 + 客户经理岗所在部），覆盖 ≥2 个部门就给筛选，
+  「未分配」只给全辖；部门看板 = 全辖看各省、有总监岗看所辖各省的三级部门；团队页分组不再按主岗省过滤（名单由后端按并集给）；
+  新建项目默认部门 主岗部门 → 客户经理岗部门 → 第一个主管岗部门。
+- 侧栏（`templates/main.php`）：兼岗时每个岗位一行「岗位 / 范围 · 部门」（`.mrf-nav-role.is-multi`），单岗位不变。
+- `/api/team` 的 `scope` 改为 `scopeAll`，兼岗时 `scopeLabel` = `areaLabel`，另给 `areaLabel`。
+
+### 目标达成率（`Target::rateFor`）
+
+- 按各岗位覆盖的三级部门并集：全辖岗 → 全部；总监岗 → 所辖省的各部；主管 / 客户经理岗 → 自己那个部；每个三级部门只算一次（`seen`），
+  仍只认三级部门行（省行是下属之和，不混入）。返回新增 `depts`（参与计算的部门 id）；兼岗无全辖时 `label` 列出覆盖的省 / 部，单岗位口径词不变。
+- 例：主管·湖北一部 + 客户经理·湖北二部 = 一部 + 二部；总监·湖北 + 主管·湖北二部 = 湖北三个部各一次；主管 + 客户经理同一部只算一次。
+- 业绩分子仍按 deptBoard 的行（每个人的投放只计在其主岗 / 部门组所在部，不会因兼岗重复）。
+
+### 团队周报切周
+
+- `GET /api/team?weekKey=` 复用原参数；1.32.3 起格式不对 400 `bad-week`（以前静默回到本周）、未来周 400 `future-week`；
+  返回新增 `nav`：`current` / `prev` / `next`（本周为空）/ `isCurrent` / `weeks`（最近 26 周，新的在前；更早的周被请求时追加在末尾）。
+  没有记录的人按**所看那一周**的截止时间描述（`ReportLock::describe(..., $weekKey)`）。`Week::next / isFuture / recent`。
+- 前端：团队提交面板顶部「‹ 上一周 / 选周下拉 / 下一周 ›（本周时禁用）/ 回到本周」，URL 参数 `?week=2026-W48`（`history.replaceState`，本周时去掉参数）；
+  URL 带未来周 / 非法周 → toast 后回到本周；历史周文案「该周…投放」、提示「正在看 …（历史周）」；不写周报的岗位工具栏副标题跟着周走。
+  需要写周报的人（主管）侧栏里的团队面板同样可切周（只影响团队面板，左侧填写表单仍是本周）。
+
+### 截止后已提交的标签（`ReportLock::describe`）
+
+- 以前：本人（无 manage）过了截止看到「已截止」，总经理看到「已提交」（`locked` 跟看的人有关，标签跟着 `locked` 走）。
+- 现在 status / label 与看的人无关：已提交且过了周五 17:00（状态开放）→ `status=closed`、`label`「已提交」、`closed=true`、`closedLabel`「已截止」，
+  前端在标签后附「已截止」小字（`.mrf-closed`，团队行与本人表单的锁定提示都这样）；只有 `locked`（还能不能改）仍跟看的人有关。
+  封存「已封存」、退回「已退回修改」、草稿口径（1.32.2）不变。
+
+### 全新安装验证（staging 旁另起临时实例 `ncr-fresh`，已删）
+
+- Nextcloud 35.0.3 全新安装后 `occ app:enable reports`（1.32.3）：8 个迁移全部执行（安装走「Migrating schema only」，本应用迁移都没有 postSchemaChange 数据步骤，
+  不受影响），6 张表（含空的 `oc_msfl_roles`），`installed_version=1.32.3`。
+- **AutoImportRoles 在安装路径不执行（安全跳过）**：它注册在 `repair-steps/post-migration`，Nextcloud 只在升级时跑；安装后岗位表为空，
+  admin 视为系统管理员、成员池成员视为客户经理，与 1.32 设计一致。没有改成 `<install>` 步骤（全新环境没有旧岗位组，导入 0 条，没必要）。
+- 空表 / 空组织配置下：admin 5 个页面 + 7 个读接口全部 200（含 `/api/settings/health`、`/api/roster`）；staff 成员 u1 页面 200、团队 / 设置类 403、settings 303；
+  `occ reports:roles:import --dry-run`：旧岗位组 0 个、将新增 0 条；`/api/team?weekKey=2030-W01` 400 future-week。
+- 把 installed_version 改回 1.32.2 再 `occ upgrade`：AutoImportRoles 执行，「岗位表为空，已自动导入旧岗位组：新增 0 条…」，无报错，回到 1.32.3。
+- nextcloud.log 里没有 reports 的 warning 以上错误（唯一 error 是离线连不上 app store，与本应用无关）。临时实例 `down -v`、目录删除，卷 / 网络 / 容器均无残留。
+
+### 测试与 staging
+
+- 单测 200 个（1.32.2 是 181 个）：新增 `DualDisplayTest`（并集字段、目标达成率兼岗 6 种、切周工具）、`ReportLockTest` 两个（截止标签两视角一致、无记录按给定周算截止）。
+- `permcheck.sh` 新增：`me.scopeAll/area`、`target.depts`、侧栏兼岗行数、`/api/team` nav、标签各视角一致（本周 / 上周 / 2019-W01）、截止后标签、未来周 / 非法周 400。
+- 上线（若做）：纯代码，无迁移、无数据变更；info.xml 1.32.3（JS/CSS 改了）；回滚到 1.32.2 直接换目录即可。

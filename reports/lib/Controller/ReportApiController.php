@@ -508,7 +508,14 @@ class ReportApiController extends BaseApiController {
 		if (!Policy::canViewTeam($me)) {
 			return $this->denied();
 		}
-		$weekKey = $weekKey !== '' && Week::isValid($weekKey) ? $weekKey : Week::current();
+		// 1.32.3：团队周报页可以切换周次；格式不对 400，未来周不可选（400 future-week）
+		if ($weekKey !== '' && !Week::isValid($weekKey)) {
+			return new JSONResponse(['error' => 'bad-week', 'message' => '周次格式应为 2026-W48'], Http::STATUS_BAD_REQUEST);
+		}
+		$weekKey = $weekKey !== '' ? $weekKey : Week::current();
+		if (Week::isFuture($weekKey)) {
+			return new JSONResponse(['error' => 'future-week', 'message' => '不能查看未来的周'], Http::STATUS_BAD_REQUEST);
+		}
 		$byUser = [];
 		$entities = [];
 		foreach ($this->reportMapper->findByWeek($weekKey) as $r) {
@@ -542,16 +549,31 @@ class ReportApiController extends BaseApiController {
 				'submitted' => $handedIn,
 				'hasReport' => $has,
 				'report' => $has ? ($byUser[$m['uid']] ?? null) : null,
-				'lock' => ReportLock::describe($entity, $me),
+				'lock' => ReportLock::describe($entity, $me, 0, $weekKey),
 			];
+		}
+		$current = Week::current();
+		$weeks = Week::recent(26, $current);
+		if (!in_array($weekKey, array_column($weeks, 'key'), true)) {
+			$weeks[] = ['key' => $weekKey, 'label' => Week::label($weekKey)];
 		}
 		return new JSONResponse([
 			'week' => $this->weekPayloadEnd($weekKey),
+			// 切周：上一周 / 下一周（未来周不给）/ 本周 / 最近 26 周可选
+			'nav' => [
+				'current' => $current,
+				'prev' => Week::previous($weekKey),
+				'next' => $weekKey < $current ? Week::next($weekKey) : '',
+				'isCurrent' => $weekKey === $current,
+				'weeks' => $weeks,
+			],
 			'rows' => $rows,
 			'total' => $tally['total'],
 			'submitted' => $tally['submitted'],
-			'scope' => $me['scope'],
-			'scopeLabel' => $me['scopeLabel'],
+			// 范围：各岗位的并集（兼岗时不只看主岗），与 Policy::canSeeMember 一致
+			'scope' => $me['scopeAll'] ?? $me['scope'],
+			'scopeLabel' => (count($me['roles'] ?? []) > 1 ? ($me['areaLabel'] ?? $me['scopeLabel']) : $me['scopeLabel']),
+			'areaLabel' => $me['areaLabel'] ?? '',
 		]);
 	}
 

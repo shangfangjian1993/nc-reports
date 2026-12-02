@@ -80,7 +80,37 @@
 	}
 	ME.can = ME.can || {};
 
-	var SCOPE = ME.scope || 'self';
+	// 1.32.3 显示层并集：兼岗的人按各岗位范围的并集显示入口与范围（与后端 Policy「任一岗位允许即允许」一致），
+	// 不再只看主岗。MY_ROLES 是各岗位；AREA_L2 / AREA_L3 是各岗位覆盖的省 / 三级部门；SEES_ALL = 有全辖岗位。
+	var MY_ROLES = (ME.roles && ME.roles.length) ? ME.roles : [ME];
+	var MULTI = MY_ROLES.length > 1;
+	var SEES_ALL = false;
+	var AREA_L2 = {};
+	var AREA_L3 = {};
+	var SELF_DEPT = '';
+	var HAS_SELF = false;
+	var SCOPE_RANK = { none: 0, self: 1, dept3: 2, dept2: 3, root: 4 };
+	var widest = 'none';
+	MY_ROLES.forEach(function (r) {
+		var sc = r.scope || 'none';
+		if ((SCOPE_RANK[sc] || 0) > (SCOPE_RANK[widest] || 0)) {
+			widest = sc;
+		}
+		if (sc === 'root') {
+			SEES_ALL = true;
+		} else if (sc === 'dept2' && r.dept2) {
+			AREA_L2[r.dept2] = true;
+		} else if (sc === 'dept3' && r.dept3) {
+			AREA_L3[r.dept3] = true;
+		} else if (sc === 'self') {
+			HAS_SELF = true;
+			if (!SELF_DEPT && r.dept3) {
+				SELF_DEPT = r.dept3;
+			}
+		}
+	});
+	// SCOPE = 各岗位里最宽的范围（决定「全辖 / 本省 / 本部门 / 本人」这类版式）；具体覆盖哪些省、部看 AREA_*
+	var SCOPE = ME.scopeAll || (widest !== 'none' ? widest : (ME.scope || 'self'));
 	var IS_SYSADMIN = ME.id === 'sysadmin';
 	var CAN = {
 		team: !!ME.can.team,
@@ -111,7 +141,24 @@
 	var SCOPE_WORD = { root: '全辖', dept2: '本省', dept3: '本部门', self: '我', none: '无' };
 
 	function scopeWord() {
+		// 兼岗且没有全辖岗位：说清楚覆盖了哪些省 / 部（如「湖北一部 + 本人」），而不是只说主岗的「本部门」
+		if (MULTI && !SEES_ALL && ME.areaLabel) {
+			return ME.areaLabel;
+		}
 		return SCOPE_WORD[SCOPE] || '';
+	}
+
+	/** 范围标签（面板角标）：单岗位用原来的「本部门」等，兼岗用范围并集 */
+	function scopeTag() {
+		if (MULTI && ME.areaLabel) {
+			return ME.areaLabel;
+		}
+		return ME.scopeLabel || '';
+	}
+
+	/** 岗位名：兼岗时全部列出（「业务主管 + 客户经理」） */
+	function roleNames() {
+		return ME.names || ME.name || '未分配角色';
 	}
 
 	function roleName(id) {
@@ -626,7 +673,7 @@
 			var businessUser = !IS_SYSADMIN;
 
 			var mine = SCOPE === 'self';
-			if (ME.id === 'am' && !ME.dept3) {
+			if (MY_ROLES.every(function (r) { return r.id === 'am' && !r.dept3; })) {
 				html += '<div class="mrf-notice">你还没有被分配到部门，当前只显示你本人主办的项目和周报。'
 					+ '联系管理员把你的账号加入部门组（如「湖北一部」）和岗位组后即可看到本部门数据。</div>';
 			}
@@ -645,8 +692,10 @@
 					+ '</span>' + (stats.lease ? '<em>起租 ' + num(stats.lease) + ' 笔</em>' : '')
 					+ (tg.hasTarget ? '<div class="mrf-target-rate' + (tg.rate >= 100 ? ' is-ok' : '') + '">'
 						+ '<span class="mrf-tr-top"><b>目标达成 ' + tg.rate + '%</b>'
-						+ '<em>目标 ' + num(tg.target) + ' 万</em></span>'
+						+ '<em' + (tg.label ? ' title="达成率口径：' + esc(tg.label) + '"' : '') + '>目标 ' + num(tg.target) + ' 万</em></span>'
 						+ '<i style="--mrf-rate:' + Math.min(100, Math.max(0, tg.rate)) + '%"></i>'
+						// 兼岗（无全辖岗）：在进度条下单独一行写清口径覆盖哪些部门，避免和标题挤在一行
+						+ (MULTI && !SEES_ALL && tg.label ? '<span class="mrf-tr-scope">口径：' + esc(tg.label) + '</span>' : '')
 						+ '</div>' : '')
 					+ '</div>';
 			}
@@ -796,7 +845,7 @@
 		html += '<p class="mrf-hint mrf-sp-hint">' + (done === total
 			? '全部已提交，本周汇报收齐了。'
 			: (SCOPE === 'self' ? '你还没提交本周汇报。'
-				: SCOPE_WORD[SCOPE] + '范围内已提交 ' + done + ' 人，还有 ' + pending.length + ' 人没交。')) + '</p>';
+				: scopeWord() + '范围内已提交 ' + done + ' 人，还有 ' + pending.length + ' 人没交。')) + '</p>';
 
 		// 部门维度：谁没交，按省分组、省下列三级部门（1.32.2）。
 		// 省行就是本省合计（已含下属各部），三级部门只是明细，两层不相加；
@@ -855,16 +904,18 @@
 		var rows = [];
 		var title = '部门看板';
 		var badge = ORG_ROOT;
-		if (SCOPE === 'root') {
+		var myL2 = Object.keys(AREA_L2);
+		if (SEES_ALL) {
 			rows = depts.filter(function (d) {
 				return d.level === 2 && d.id !== '';
 			});
-		} else if (SCOPE === 'dept2') {
+		} else if (myL2.length) {
+			// 区域总监（含兼岗）：所辖各省的三级部门
 			rows = depts.filter(function (d) {
-				return d.level === 3 && d.parent === MY_DEPT2;
+				return d.level === 3 && !!AREA_L2[d.parent];
 			});
 			title = '部门看板';
-			badge = dept2Name(MY_DEPT2) || ORG_ROOT;
+			badge = myL2.map(dept2Name).filter(Boolean).join('、') || ORG_ROOT;
 		} else {
 			// 三级部门、客户经理没有向下看的必要
 			return '';
@@ -908,7 +959,7 @@
 		var un = depts.filter(function (d) {
 			return !d.id;
 		})[0];
-		if (SCOPE === 'root' && un && un.projectCount) {
+		if (SEES_ALL && un && un.projectCount) {
 			html += '<div class="mrf-deptboard-foot"><span>还有 ' + un.projectCount + ' 个项目没归部门 · '
 				+ amt(un.reserveAmount + un.pipelineAmount + un.activeAmount) + ' 万元</span>'
 				+ '<a href="' + url('/projects') + '?dept=none">去分配</a></div>';
@@ -1175,10 +1226,12 @@
 
 			html += '<div class="mrf-form-head">';
 			html += '<div><h2>' + esc(week.label)
-				+ (MY_DEPT_LABEL && MY_DEPT_LABEL !== '未分配'
-					? '<span class="mrf-deptchip" title="' + esc(myDeptPath()) + '">' + esc(MY_DEPT_LABEL) + '</span>'
-					: '')
-				+ (ME.name ? '<span class="mrf-deptchip is-role" title="' + esc(ME.hint || '') + '">' + esc(ME.name) + '</span>' : '')
+				+ (MULTI && ME.areaLabel
+					? '<span class="mrf-deptchip" title="' + esc(ME.label || '') + '">' + esc(ME.areaLabel) + '</span>'
+					: (MY_DEPT_LABEL && MY_DEPT_LABEL !== '未分配'
+						? '<span class="mrf-deptchip" title="' + esc(myDeptPath()) + '">' + esc(MY_DEPT_LABEL) + '</span>'
+						: ''))
+				+ (ME.name ? '<span class="mrf-deptchip is-role" title="' + esc(ME.hint || '') + '">' + esc(roleNames()) + '</span>' : '')
 				+ '</h2>'
 + '<p>按板块填，明细一行一条、可增删；周五 17:00 截止，草稿随时可存，提交后仍可改。</p></div>';
 			html += '<div class="mrf-moods" id="mrf-moods">';
@@ -1268,13 +1321,13 @@
 
 			if (CAN.team) {
 				html += '<section class="mrf-panel">';
-				html += '<div class="mrf-panel-head"><h2>团队提交</h2><span class="mrf-count">' + esc(ME.scopeLabel || '') + '</span></div>';
+				html += '<div class="mrf-panel-head"><h2>团队提交</h2><span class="mrf-count">' + esc(scopeTag()) + '</span></div>';
 				html += '<div class="mrf-panel-body"><div id="mrf-team"><span class="mrf-muted">加载中…</span></div></div></section>';
 			} else {
 				html += '<section class="mrf-panel">';
 				html += '<div class="mrf-panel-head"><h2>我的权限</h2></div>';
 				html += '<div class="mrf-panel-body"><p class="mrf-rolecap">'
-					+ '<b>' + esc(ME.name || '未分配角色') + '</b>'
+					+ '<b>' + esc(roleNames()) + '</b>'
 					+ (ME.label ? '<span>' + esc(ME.label) + '</span>' : '')
 					+ '</p><p class="mrf-hint">' + esc(ME.hint || '') + '</p>'
 					+ '<p class="mrf-hint">'
@@ -1313,7 +1366,7 @@
 			+ (CAN.team ? '，这里汇总' + esc(scopeWord()) + '的提交情况' : '') + '。</div>';
 		if (CAN.team) {
 			html += '<section class="mrf-panel">';
-			html += '<div class="mrf-panel-head"><h2>团队提交</h2><span class="mrf-count">' + esc(ME.scopeLabel || '') + '</span></div>';
+			html += '<div class="mrf-panel-head"><h2>团队提交</h2><span class="mrf-count">' + esc(scopeTag()) + '</span></div>';
 			html += '<div class="mrf-panel-body"><div id="mrf-team"><span class="mrf-muted">加载中…</span></div></div></section>';
 		}
 		html += '</div>';
@@ -1325,7 +1378,7 @@
 		html += '<section class="mrf-panel">';
 		html += '<div class="mrf-panel-head"><h2>我的权限</h2></div>';
 		html += '<div class="mrf-panel-body"><p class="mrf-rolecap">'
-			+ '<b>' + esc(ME.name || '未分配角色') + '</b>'
+			+ '<b>' + esc(roleNames()) + '</b>'
 			+ (ME.label ? '<span>' + esc(ME.label) + '</span>' : '')
 			+ '</p><p class="mrf-hint">' + esc(ME.hint || '') + '</p></div></section>';
 		html += '</aside></div>';
@@ -1908,6 +1961,7 @@
 			var holder = document.getElementById('mrf-report-locked');
 			if (holder) {
 				holder.innerHTML = '<div class="mrf-notice is-lock"><b>' + esc(lock.label || '已锁定')
+					+ (lock.closed ? '<small class="mrf-closed">' + esc(lock.closedLabel || '已截止') + '</small>' : '')
 					+ '</b><span>' + esc(lock.hint || '') + '</span></div>';
 			}
 			form.querySelectorAll('input, select, textarea, button').forEach(function (el) {
@@ -1957,6 +2011,7 @@
 					var holder = document.getElementById('mrf-report-locked');
 					if (holder) {
 						holder.innerHTML = '<div class="mrf-notice is-lock"><b>' + esc(res.lock.label)
+							+ (res.lock.closed ? '<small class="mrf-closed">' + esc(res.lock.closedLabel || '已截止') + '</small>' : '')
 							+ '</b><span>' + esc(res.lock.hint) + '</span></div>';
 					}
 				}
@@ -2030,11 +2085,61 @@
 		});
 	}
 
-	function loadTeam() {
-		api('/api/team').then(function (data) {
+	/* 团队周报切周（1.32.3）：URL 参数 ?week=2026-W48，复用 /api/team 的 weekKey；未来周后端 400，这里也不给选 */
+	state.teamWeek = (function () {
+		var w = new URLSearchParams(window.location.search).get('week') || '';
+		return /^\d{4}-W\d{2}$/.test(w) ? w : '';
+	})();
+
+	function syncWeekUrl(key, isCurrent) {
+		if (!window.history || !window.history.replaceState) {
+			return;
+		}
+		var u = new URL(window.location.href);
+		if (isCurrent || !key) {
+			u.searchParams.delete('week');
+		} else {
+			u.searchParams.set('week', key);
+		}
+		window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+	}
+
+	function weekNav(data) {
+		var nav = data.nav || {};
+		var cur = data.week ? data.week.key : '';
+		var html = '<div class="mrf-weeknav" role="group" aria-label="切换周次">';
+		html += '<button type="button" class="mrf-btn ghost sm" data-teamweek="' + esc(nav.prev || '') + '"'
+			+ (nav.prev ? '' : ' disabled') + ' title="上一周">‹ 上一周</button>';
+		html += '<select class="mrf-tb-select mrf-weeknav-sel" id="mrf-team-week" aria-label="选择周次">';
+		(nav.weeks || []).forEach(function (w) {
+			html += '<option value="' + esc(w.key) + '"' + (w.key === cur ? ' selected' : '') + '>'
+				+ esc(w.label) + (w.key === nav.current ? '（本周）' : '') + '</option>';
+		});
+		html += '</select>';
+		html += '<button type="button" class="mrf-btn ghost sm" data-teamweek="' + esc(nav.next || '') + '"'
+			+ (nav.next ? '' : ' disabled') + ' title="' + (nav.next ? '下一周' : '已经是本周，不能看未来的周') + '">下一周 ›</button>';
+		if (nav.current && !nav.isCurrent) {
+			html += '<button type="button" class="mrf-btn ghost sm" data-teamweek="' + esc(nav.current) + '">回到本周</button>';
+		}
+		html += '</div>';
+		return html;
+	}
+
+	function loadTeam(weekKey) {
+		if (weekKey !== undefined) {
+			state.teamWeek = weekKey;
+		}
+		var q = state.teamWeek ? '?weekKey=' + encodeURIComponent(state.teamWeek) : '';
+		api('/api/team' + q).then(function (data) {
 			var box = document.getElementById('mrf-team');
 			if (!box) {
 				return;
+			}
+			var nav = data.nav || {};
+			var isCur = nav.isCurrent !== false;
+			syncWeekUrl(data.week ? data.week.key : '', isCur);
+			if (!MUST_REPORT && data.week) {
+				setToolbar(CAN.team ? '团队周报' : '每周汇报', data.week.label);
 			}
 			var allRows = data.rows || [];
 			// 应交名单只含需要写周报的人（r.due）；不需要写但这周交过的人单独列一行，不计入统计
@@ -2054,20 +2159,21 @@
 				}
 			});
 
-			var html = '<div class="mrf-team-num"><b>' + data.submitted + '</b>'
+			var html = weekNav(data);
+			if (!isCur && data.week) {
+				html += '<p class="mrf-hint mrf-weeknav-hint">正在看 ' + esc(data.week.label) + '（历史周）</p>';
+			}
+			html += '<div class="mrf-team-num"><b>' + data.submitted + '</b>'
 				+ '<span>/ ' + data.total + ' 人已提交</span></div>';
 			html += '<div class="mrf-bar"><i style="width:' + pct + '%"></i></div>';
-			html += '<p class="mrf-hint" style="margin:8px 0 10px">本周' + esc(scopeWord() === '我' ? '' : scopeWord())
+			html += '<p class="mrf-hint" style="margin:8px 0 10px">' + (isCur ? '本周' : '该周') + esc(scopeWord() === '我' ? '' : scopeWord())
 				+ '投放 ' + num(invest) + ' 万元 · 起租 ' + num(lease) + ' 笔</p>';
 
-			// 全辖按二级部门分组；区域总监、业务主管按三级部门分组
-			var byLeaf = SCOPE !== 'root';
+			// 全辖按二级部门分组；区域总监、业务主管按三级部门分组（兼岗：各岗位覆盖的部门都列，名单由后端按并集给出）
+			var byLeaf = !SEES_ALL;
 			var keys = [];
 			if (byLeaf) {
 				DEPT2.forEach(function (l2) {
-					if (MY_DEPT2 && l2.id !== MY_DEPT2) {
-						return;
-					}
 					(l2.children || []).forEach(function (l3) {
 						if (rows.some(function (r) {
 							return (r.dept3 || '') === l3.id;
@@ -2131,7 +2237,8 @@
 						html += '<span class="mrf-teamrow-name">' + esc(r.name) + '</span>';
 						html += '<span class="mrf-teamrow-state is-' + esc(lk.state || 'open')
 							+ (lk.status ? ' is-' + esc(lk.status) : '') + '">'
-							+ esc(lk.label || (r.submitted ? '已提交' : (r.hasReport ? '草稿（未提交）' : '未提交'))) + '</span>';
+							+ esc(lk.label || (r.submitted ? '已提交' : (r.hasReport ? '草稿（未提交）' : '未提交')))
+							+ (lk.closed ? '<small class="mrf-closed">' + esc(lk.closedLabel || '已截止') + '</small>' : '') + '</span>';
 						// 已封存的、以及作废的草稿（lk.discarded）都可以退回让本人补交
 						if (lk.state === 1 || lk.discarded) {
 							html += '<button type="button" class="mrf-btn ghost sm" data-return="' + esc(r.uid) + '">退回修改</button>';
@@ -2158,6 +2265,22 @@
 			}
 
 			box.innerHTML = html;
+			box.querySelectorAll('[data-teamweek]').forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					var k = btn.getAttribute('data-teamweek');
+					if (k) {
+						box.querySelectorAll('[data-teamweek], #mrf-team-week').forEach(function (el) { el.disabled = true; });
+						loadTeam(k === nav.current ? '' : k);
+					}
+				});
+			});
+			var wkSel = document.getElementById('mrf-team-week');
+			if (wkSel) {
+				wkSel.addEventListener('change', function () {
+					wkSel.disabled = true;
+					loadTeam(wkSel.value === nav.current ? '' : wkSel.value);
+				});
+			}
 			box.querySelectorAll('[data-return]').forEach(function (btn) {
 				btn.addEventListener('click', function () {
 					btn.disabled = true;
@@ -2170,7 +2293,14 @@
 					});
 				});
 			});
-		}).catch(function () {
+		}).catch(function (err) {
+			// URL 里带了未来周 / 非法周：提示后回到本周
+			if (state.teamWeek) {
+				toast('不能查看这一周（' + err.message + '），已回到本周', true);
+				syncWeekUrl('', true);
+				loadTeam('');
+				return;
+			}
 			var box = document.getElementById('mrf-team');
 			if (box) {
 				box.innerHTML = '<span class="mrf-muted">加载失败</span>';
@@ -2193,21 +2323,41 @@
 
 			// 部门下拉：二级部门用 optgroup 分组，三级部门缩进在组内。
 			// 值直接用部门 id —— matchDept 里靠 LEAVES 判断哪一级。
-			var canFilter = SCOPE !== 'self' && SCOPE !== 'dept3';
+			// 部门筛选按各岗位范围的并集（1.32.3）：全辖看全部；区域总监看所辖省；
+			// 兼两个以上三级部门（主管 A 部 + 主管 B 部 / 客户经理 B 部）也给筛选，只列这些部门
+			var leafSet = {};
+			Object.keys(AREA_L3).forEach(function (k) { leafSet[k] = true; });
+			if (SELF_DEPT) {
+				leafSet[SELF_DEPT] = true;
+			}
+			var l2Groups = DEPT2.map(function (l2) {
+				var whole = SEES_ALL || !!AREA_L2[l2.id];
+				return {
+					l2: l2,
+					whole: whole,
+					children: (l2.children || []).filter(function (l3) {
+						return whole || !!leafSet[l3.id];
+					})
+				};
+			}).filter(function (g) {
+				return g.children.length > 0;
+			});
+			var leafCount = 0;
+			l2Groups.forEach(function (g) { leafCount += g.children.length; });
+			var canFilter = SEES_ALL || Object.keys(AREA_L2).length > 0 || leafCount > 1;
 			var deptOpts = '<option value="all">全部部门</option>';
 			if (canFilter) {
-				var l2list = (SCOPE === 'dept2')
-					? DEPT2.filter(function (l2) { return l2.id === MY_DEPT2; })
-					: DEPT2;
-				l2list.forEach(function (l2) {
-					deptOpts += '<optgroup label="' + esc(l2.name) + '">';
-					deptOpts += '<option value="' + esc(l2.id) + '">' + esc(l2.name) + ' · 全部</option>';
-					(l2.children || []).forEach(function (l3) {
+				l2Groups.forEach(function (g) {
+					deptOpts += '<optgroup label="' + esc(g.l2.name) + '">';
+					if (g.whole) {
+						deptOpts += '<option value="' + esc(g.l2.id) + '">' + esc(g.l2.name) + ' · 全部</option>';
+					}
+					g.children.forEach(function (l3) {
 						deptOpts += '<option value="' + esc(l3.id) + '">' + esc(l3.name) + '</option>';
 					});
 					deptOpts += '</optgroup>';
 				});
-				if (SCOPE !== 'dept2') {
+				if (SEES_ALL) {
 					deptOpts += '<option value="none">未分配</option>';
 				}
 			}
@@ -2223,7 +2373,7 @@
 				'',
 				(CAN.create
 					? '<button type="button" class="mrf-btn sm" id="mrf-new-project">新建项目</button>'
-					: '<span class="mrf-scopetag">' + esc(ME.scopeLabel || '') + '</span>'),
+					: '<span class="mrf-scopetag">' + esc(scopeTag()) + '</span>'),
 				'<span class="mrf-toolbar-meta" id="mrf-proj-count">' + projects.length + '</span>',
 				'<input type="search" id="mrf-proj-q" class="mrf-tb-search" placeholder="搜索项目和客户"'
 					+ ' value="' + esc(state.projQuery) + '" aria-label="搜索项目">'
@@ -2422,7 +2572,7 @@
 		var p = project || {};
 		var html = '<div class="mrf-formbox"><form class="mrf-form" id="mrf-project-edit">';
 		// 新建时默认带出自己所在的三级部门；编辑时保留原值（可能确实未分配）
-		var dept = project ? (p.deptId || '') : (MY_DEPT3 || '');
+		var dept = project ? (p.deptId || '') : (MY_DEPT3 || SELF_DEPT || Object.keys(AREA_L3)[0] || '');
 		html += '<div class="mrf-three">';
 		html += textInput('clientName', '客户名称', p.clientName, '例如：华远重工股份有限公司');
 		html += textInput('name', '项目名称', p.name, '例如：数控设备直租 5000 万元');

@@ -255,6 +255,10 @@
 	color: var(--mrf-muted);
 }
 
+.mrf-nav-role.is-multi + .mrf-nav-role.is-multi {
+	padding-top: 6px;
+}
+
 .mrf-nav-dept {
 	display: block;
 	padding: 0 10px;
@@ -5450,6 +5454,18 @@
 	white-space: nowrap;
 }
 
+.mrf-kpi .mrf-target-rate .mrf-tr-top b {
+	white-space: nowrap;
+}
+
+/* 1.32.3 兼岗：达成率口径（覆盖哪些部门）单独一行 */
+.mrf-target-rate .mrf-tr-scope {
+	display: block;
+	margin-top: 5px;
+	color: var(--mrf-muted);
+	font-size: 12px;
+}
+
 /* 轨道 + 填充：填充条用一个 ::after，不依赖 background 简写，
    也不用嵌套 <b>（那会继承 .mrf-kpi b 的 25px 大数字样式）。 */
 /* 轨道色用 --mrf-ink 混透明，不要用 --mrf-line：
@@ -6092,4 +6108,31 @@
 	margin: 6px 0;
 	white-space: normal;
 	word-break: break-word;
+}
+
+/* —— 1.32.3 团队周报切周 —— */
+.mrf-weeknav {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 10px;
+}
+
+.mrf-weeknav .mrf-weeknav-sel {
+	flex: 1 1 180px;
+	min-width: 0;
+	max-width: 260px;
+}
+
+.mrf-weeknav-hint {
+	margin: -4px 0 8px;
+}
+
+/* 截止后已提交：标签统一「已提交」，后面附「已截止」小字（本人与总经理一致） */
+.mrf-closed {
+	margin-left: 6px;
+	font-size: var(--mrf-fs-1);
+	font-weight: 400;
+	color: var(--mrf-muted);
 }

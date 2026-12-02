@@ -120,10 +120,12 @@ final class ReportLockTest extends BaseTestCase {
 	public function testDescribeShowsOverdueLabel(): void {
 		$week = '2026-W48';
 		$after = Week::deadline($week) + 60;
-		// 已提交、过了截止：已截止（算已交）
+		// 已提交、过了截止：标签仍是「已提交」，附「已截止」小字（1.32.3，算已交）
 		$out = ReportLock::describe($this->report(ReportLock::OPEN, $week, 1796020000), $this->am(), $after);
-		$this->assertSame('已截止', $out['label']);
+		$this->assertSame('已提交', $out['label']);
 		$this->assertSame('closed', $out['status']);
+		$this->assertTrue($out['closed']);
+		$this->assertSame('已截止', $out['closedLabel']);
 		$this->assertTrue($out['locked']);
 		$this->assertTrue($out['handedIn']);
 		// 只存了草稿、过了截止：草稿作废，显示「未提交」，不算已交（12-02 用户决定）
@@ -216,5 +218,39 @@ final class ReportLockTest extends BaseTestCase {
 		$this->assertSame('Friday', $d->format('l'));
 		$this->assertSame(17, (int)$d->format('G'));
 		$this->assertSame(0, (int)$d->format('i'));
+	}
+
+	public function testClosedLabelSameForSelfAndManager(): void {
+		// 1.32.3：截止后已提交的周报，本人和总经理看到同一个标签（「已提交」+「已截止」小字）
+		$week = '2026-W48';
+		$after = Week::deadline($week) + 60;
+		$r = $this->report(ReportLock::OPEN, $week, 1796020000);
+		$self = ReportLock::describe($r, $this->am(), $after);
+		$gm = ReportLock::describe($r, $this->gm(), $after);
+		foreach (['status', 'label', 'closed', 'closedLabel', 'handedIn', 'submitted', 'discarded'] as $k) {
+			$this->assertSame($self[$k], $gm[$k], $k);
+		}
+		$this->assertSame('已提交', $gm['label']);
+		$this->assertSame('已截止', $gm['closedLabel']);
+		// 只有「还能不能改」跟看的人有关
+		$this->assertTrue($self['locked']);
+		$this->assertFalse($gm['locked']);
+
+		// 截止前：两边都是「已提交」，不带「已截止」
+		$before = Week::deadline($week) - 60;
+		$s2 = ReportLock::describe($r, $this->am(), $before);
+		$g2 = ReportLock::describe($r, $this->gm(), $before);
+		$this->assertSame('submitted', $s2['status']);
+		$this->assertSame($s2['label'], $g2['label']);
+		$this->assertFalse($g2['closed']);
+		$this->assertSame('', $g2['closedLabel']);
+	}
+
+	public function testDescribeNullReportUsesGivenWeekDeadline(): void {
+		// 团队页看历史周：没有记录的人按那一周的截止时间算
+		$out = ReportLock::describe(null, $this->gm(), 0, '2020-W10');
+		$this->assertSame(Week::deadline('2020-W10'), $out['deadline']);
+		$this->assertSame('未提交', $out['label']);
+		$this->assertFalse($out['closed']);
 	}
 }

@@ -94,12 +94,18 @@ class ReportLock {
 	 *         submitted 已提交 / closed 已提交且已截止 / returned 已退回 / locked 已封存。
 	 *         handedIn 与 isHandedIn() 一致。
 	 *
-	 * @return array{state: int, status: string, locked: bool, label: string, hint: string, deadline: int, submitted: bool, handedIn: bool, discarded: bool}
+	 * 1.32.3：status / label / closed 与看的人是谁无关（本人与总经理看到同一个标签）：
+	 * 已提交且过了截止 → status=closed、label「已提交」、closed=true、closedLabel「已截止」（前端作小字附在后面）。
+	 * 只有 locked（本人还能不能改）跟看的人有关：有 manage 权限的人永远能改。
+	 *
+	 * $weekKey：没有记录时按哪一周算截止（团队页看历史周时传入），默认本周。
+	 *
+	 * @return array{state: int, status: string, locked: bool, label: string, hint: string, deadline: int, submitted: bool, handedIn: bool, discarded: bool, closed: bool, closedLabel: string}
 	 */
-	public static function describe(?Report $report, array $me, int $now = 0): array {
+	public static function describe(?Report $report, array $me, int $now = 0, string $weekKey = ''): array {
 		$now = $now > 0 ? $now : time();
 		$state = $report === null ? self::OPEN : (int)$report->getLockState();
-		$weekKey = $report === null ? Week::current() : (string)$report->getWeekKey();
+		$weekKey = $report !== null ? (string)$report->getWeekKey() : ($weekKey !== '' ? $weekKey : Week::current());
 		$deadline = Week::deadline($weekKey);
 		$locked = self::isLocked($report, $me, $now);
 		$submitted = $report !== null && (int)$report->getSubmittedAt() > 0;
@@ -127,10 +133,11 @@ class ReportLock {
 			$status = 'returned';
 			$label = '已退回修改';
 			$hint = '管理员退回了这份周报，请在截止时间后补上。';
-		} elseif ($locked) {
+		} elseif ($now > $deadline) {
+			// 已提交、过了截止：本人与管理员看到同一个标签「已提交」，附「已截止」小字（1.32.3）
 			$status = 'closed';
-			$label = '已截止';
-			$hint = '本周提交已于周五 17:00 截止，如需修改请联系总经理退回。';
+			$label = '已提交';
+			$hint = '已正式提交；本周提交已于周五 17:00 截止，如需修改请联系总经理退回。';
 		} else {
 			$status = 'submitted';
 			$label = '已提交';
@@ -147,6 +154,8 @@ class ReportLock {
 			'submitted' => $submitted,
 			'handedIn' => self::isHandedIn($report),
 			'discarded' => $discarded,
+			'closed' => $status === 'closed',
+			'closedLabel' => $status === 'closed' ? '已截止' : '',
 		];
 	}
 }
