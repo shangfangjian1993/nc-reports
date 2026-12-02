@@ -328,6 +328,32 @@ for target, action, state in (("am_hn1", "lock", 1), ("am_hun1", "return", 2)):
         cli("gm").must("POST", f"/api/report/{action}", {"uid": target, "weekKey": LAST})
     print(f"   {target:10s} {LAST} lock_state={state}（{'封存' if state == 1 else '退回'}）")
 
+# 1.32.2 草稿样本（从没正式提交，只是口径上忽略，记录保留）：
+#   - am_hb2 本周只存草稿（投放 300）：团队页「草稿（未提交）」，不算已交，投放不进本周业绩 / 部门看板 / 达成率；
+#   - am_cross 上周只存草稿（投放 500）后被总经理封存：团队页（上周）显示「未提交」，同样不计入任何合计。
+for uid, wkey, inv, lock in (("am_hb2", THIS, 300, False), ("am_cross", LAST, 500, True)):
+    r = sql(f"SELECT submitted_at, lock_state FROM oc_msflreport_reports WHERE user_id='{uid}' AND week_key='{wkey}'")
+    if not r:
+        if wkey == THIS:
+            cli(uid).must("POST", "/api/report", dict(
+                weekKey=wkey, doneText="草稿样本（未提交）", planText="", riskText="", needText="", mood="正常",
+                investAmount=inv, leaseCount=1, approveCount=0, visitCount=0, visitText="", leaseText="",
+                nextLeaseCount=0, nextLeaseAmount=0, nextLeaseText="", submit=False))
+        else:
+            # 上周已过截止，本人接口写不进去：直接入库一份 submitted_at=0 的草稿
+            sql("INSERT INTO oc_msflreport_reports (user_id, week_key, done_text, plan_text, risk_text, need_text, mood, "
+                "invest_amount, lease_count, approve_count, visit_count, visit_text, lease_text, next_lease_count, "
+                "next_lease_amount, next_lease_text, created_at, updated_at, submitted_at, lock_state) VALUES ("
+                f"'{uid}','{wkey}','草稿样本（未提交，已封存）','','','','正常',{int(inv)},1,0,0,'','',0,0,'',"
+                "UNIX_TIMESTAMP(),UNIX_TIMESTAMP(),0,0)")
+        r = sql(f"SELECT submitted_at, lock_state FROM oc_msflreport_reports WHERE user_id='{uid}' AND week_key='{wkey}'")
+    if int(r[0][0] or 0) > 0:
+        print(f"   {uid:10s} {wkey} 已正式提交，不作草稿样本")
+        continue
+    if lock and int(r[0][1]) != 1:
+        cli("gm").must("POST", "/api/report/lock", {"uid": uid, "weekKey": wkey})
+    print(f"   {uid:10s} {wkey} 草稿样本（投放 {inv}{'，已封存' if lock else ''}）")
+
 cnt = sql("SELECT (SELECT COUNT(*) FROM oc_msflreport_projects WHERE deleted_at=0),"
           "(SELECT COUNT(*) FROM oc_msflreport_tasks),(SELECT COUNT(*) FROM oc_msflreport_reports),"
           "(SELECT COUNT(*) FROM oc_msflreport_stage_log)")[0]
