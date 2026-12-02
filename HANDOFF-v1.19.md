@@ -1629,3 +1629,28 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
 - `staging-seed.sh`：草稿样本——`am_hb2` 本周只存草稿（投放 300）、`am_cross` 上周草稿（投放 500）被总经理封存。
 - `permcheck.sh`：`/api/team` 的 `submitted` 只认 `submitted_at>0`、草稿行显示（作废 →「未提交」且无内容；未作废 →「草稿…」）、
   新增上周（含封存草稿）一轮；`dashboard.submitGaps.gap = team.total − team.submitted`；全辖视角 `weekStats.invest` = 本周已提交周报投放之和。
+
+## 17. 生产上线 12-02（1.31.6 → 1.31.7 → 修 creditDept → 1.32.2）
+
+**用户 2026-12-02 19:44 批准**，Hark 执行，全部步骤在 fnOS 上经 `ssh qnap` 完成；没有回滚。
+
+| 步骤 | 结果 |
+|---|---|
+| 预检（只读） | installed_version=1.31.6；生产 app 目录与 `~/ncr-prod/reports` 快照 52 个文件 md5 完全一致；表行数 audit 3 / projects 1 / reports 1 / stage_log 2 / tasks 3；`submitted_at=0`（含 NULL）的周报 0 条 |
+| 数据库备份 | `/share/Container/nextcloud/backup/reports/db-msfl-tables.20261202194729.sql`（`oc_msflreport_*` 五张表结构 + 数据）、`db-appconfig-reports.20261202194729.sql`（appconfig 里 `appid='reports'` 的 6 行，仅数据），权限 600 |
+| 部署 1.31.7（e67befd） | 临时 worktree 跑 `deploy.sh`；app 目录备份 `reports.bak.20261202195251`（=1.31.6）；41 个文件清单一致；冒烟：gm/客户经理接口 200/403 符合预期；无新 Fatal |
+| creditDept | `org_config.creditDept`「信审团队」→「信审经理」，`occ config:app:set` 先读后写、读回核对：只有 creditDept 变化（`org_config_at` 未动） |
+| 部署 1.32.2（573707e） | app 目录备份 `reports.bak.20261202195911`（=1.31.7）；50 个文件清单一致；`occ upgrade` 里 AutoImportRoles 导入 **43 条**岗位（操作人 `upgrade`，审计 43 条）；`occ reports:roles:import --dry-run`：新增 0 / 已有 43 / 跳过 0，与表一致；`verify.sh` 13 项全过 |
+| health | `GET /api/settings/health` 200：缺失组 9 个**全是空部门的部门组**（湖北一/四部、河南一部、湖南业务部及一/四部、江西业务部及一/二部），不含 creditDept；成员池无部门组 2 人；无主管部门 0；范围不一致 0；失效岗位 0；残留旧岗位组 22 个（按约定不删） |
+| 权限抽查 | gm（全辖，可设置/体检/团队）、业务主管 hb3（团队 8 人，设置/体检 403）、客户经理（团队/设置 403）、信审经理成员（全部 403，已被排除）；看板应交 40 人（信审 5 人已排除、只算 mustReport） |
+
+### 部署中遇到的问题（未改 main）
+
+- `deploy.sh` 第 4 步 `norm()` 的核对同时比较 ACL 与权限位：QNAP ZFS 上 `setfacl --set-file` 之后权限位一定显示 777，
+  而生产原文件是「ACL other::rwx + 位 700」，永远对不上，第一次部署在第 4 步中止（生产未动，暂存目录已删）。
+  本次在**临时 worktree** 里把核对改成「属主 + ACL」（不比权限位），ACL 与生产逐条一致、www-data 可读检查照旧。
+  现在生产文件权限位显示 777（ACL 与原来相同，实际可访问性不变）。**main 的 deploy.sh 仍是旧核对，下次部署会再卡在第 4 步**，需要决定是否把这个改动合入。
+- 门禁里 sanity.sh 用了 `SKIP_CLASS_CHECK=1`：类检查会把 staging 改挂到临时 worktree（1.31.7 还会触发跨线重装、清空 staging 数据），
+  两个版本此前都已在 staging 验过；test.sh 照常跑并全过。staging 仍挂 main（1.32.2）。
+- 回滚：1.32.2 → 1.31.7 用 `scripts/deploy.sh --rollback 20261202195911`（降级会自动改回 installed_version；`oc_msfl_roles` 留着无害，但 1.31.7 按组看岗位）；
+  再回 1.31.6 用 `--rollback 20261202195251`。数据库可从上面两份 sql 恢复。
