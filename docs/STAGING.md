@@ -123,6 +123,8 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
   并集、每部一次，镜像 `TARGETS` = 种子 `org_config.targets`）；侧栏 `/overview` 里 `mrf-nav-role is-multi` 行数 = 兼岗岗位数（单岗位 0）；
   `/api/team` 的 `nav`（prev / next / current / isCurrent，本周 next 为空）；同一份周报各视角标签一致（以 gm 为准，本周 / 上周 / 2019-W01 各一轮），
   截止后已提交 =「已提交」+ `closed`；`/api/team?weekKey=<下周>` → 400 `future-week`、非法周次 → 400 `bad-week`（无团队权仍 403）。
+- 1.32.4 口径：dashboard `portfolio`（在管 = 起租 + 租后、推进中 = 立项…签约、已结束不计；`byStage` 合计 = 三项合计）；
+  `/api/team` 的 `weekStats.invest` = 已交行投放之和，且本周与 dashboard `weekStats.invest` 相等（同一函数、同一成员口径）。
 - 明细 JSON：`~/ncr-staging/permcheck-last.json`。
 
 ## 全新安装验证（1.32.3 做过一次，临时实例已删）
