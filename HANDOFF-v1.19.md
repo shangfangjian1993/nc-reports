@@ -1589,3 +1589,43 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
 - `permcheck.sh`：写周报四个用例改按 `mustReport` 期望，新增「不需要汇报 → error=no-report-duty」「me.mustReport」「提交进度只算应交」
   三类核对，`/api/team` 成员范围核对改为「应交 + 本周交过的」并核对 `due` 与统计。
 - `staging-seed.sh`：总监 / 渠道 / 总经理的种子周报改为直接 SQL 入库（当历史数据），因为接口已不让他们写。
+
+## 16. 1.32.2 团队周报「未提交 / 草稿」与「按部门看」差额；草稿作废口径（2026-12-02）
+
+**用户决定（2026-12-02 19:18）**：「现有草稿直接舍弃」——从没正式提交过（`submitted_at` 为空）的草稿，
+不管有没有被封存、过没过截止，一律不算已交，业绩数字也不进任何合计。**只是口径上忽略，数据库记录不删。**
+已退回的周报是提交过的（退回不清 `submitted_at`），照样算已交。
+
+### 口径（唯一一处：`Service/ReportLock`）
+
+- `isHandedIn($r)`：`$r !== null && submitted_at > 0`。没有记录、草稿、被封存的草稿、被退回但没提交过的草稿都不算。
+- `isDiscardedDraft($r, $now)`：没提交过且（`lock_state=封存` 或 `OPEN` 且过了周五 17:00 截止）→ 作废。与看的人是谁无关。
+- `describe()` 新增 `status`（`missing` / `draft` / `submitted` / `closed` / `returned` / `locked`）、`handedIn`、`discarded`：
+  没有记录或作废草稿 →「未提交」（`status=missing`，作废的 `discarded=true`）；截止前的草稿（含退回后没提交过的）→「草稿（未提交）」；
+  提交过的按原样（已提交 / 已截止 / 已封存 / 已退回修改）。
+
+### 用到口径的地方
+
+| 位置 | 1.32.2 行为 |
+|---|---|
+| `ReportDuty::handedInUids / handedInReports / weekStats` | 已交名单、过滤后的周报、本周业绩汇总都只认 `isHandedIn` |
+| `ReportApiController::dashboard` | 提交进度走 `handedInUids`；`weekStats`（含环比 `prev`）走 `ReportDuty::weekStats`；部门看板只喂 `handedInReports`（`weekInvest/weekLease` 与目标达成率因此不含草稿）；新增 `submitGaps`（见下） |
+| `ReportApiController::deptBoard` | 再守一道：草稿直接跳过（不加已交、不加业绩） |
+| `ReportApiController::teamWeek`（`GET /api/team`） | `submitted` = `isHandedIn`；作废草稿 `hasReport=false`、`report=null`（不给内容）；不需要汇报的人只有正式交过才列出 |
+| `BackgroundJob/WeeklyReminder` | 已交走 `handedInUids`：只存草稿 / 草稿被封存的人照样催 |
+| 前端 `js/app.js` | 概览 hero 按 `myLock.status` 区分草稿 / 未提交；团队页标签用后端 `lock.label`，未交名单里只有 `status=draft` 的人带「草稿」小标；作废草稿行也给「退回修改」按钮（让本人补交） |
+
+### 「按部门看」差额不再双计
+
+- 部门看板的省级行本身就是本省合计（下属各部的人也计在省行里）。1.32.1 前端把省、部两层的差都加进总数（staging 显示差 15 人，实际 8 人）。
+- `ReportDuty::deptGaps($depts)`：每个省（含「未分配部门」）各自独立：差 = 本省应交 − 本省已交；三级部门只作省下明细、不与省相加；
+  总差额只按省一层累加 = 应交 − 已交（`mustReport` 口径）。`dashboard.submitGaps` 下发，前端直接用。
+- 其他汇总核对过：目标达成率（`Target::rateFor`）本来就只认三级部门行，没有双计；项目组合 `portfolio` 按项目算一次。
+
+### 测试与 staging
+
+- 单测：`ReportLockTest`（作废草稿各视角显示「未提交」、退回草稿仍是草稿且不算已交、`isDiscardedDraft`、`isHandedIn` 只认提交）、
+  `ReportDutyTest`（`handedInUids` 跳过封存 / 退回的草稿、`weekStats` / 达成率不含草稿业绩、封存草稿照样催、`deptGaps` 与 `tally` 一致）。
+- `staging-seed.sh`：草稿样本——`am_hb2` 本周只存草稿（投放 300）、`am_cross` 上周草稿（投放 500）被总经理封存。
+- `permcheck.sh`：`/api/team` 的 `submitted` 只认 `submitted_at>0`、草稿行显示（作废 →「未提交」且无内容；未作废 →「草稿…」）、
+  新增上周（含封存草稿）一轮；`dashboard.submitGaps.gap = team.total − team.submitted`；全辖视角 `weekStats.invest` = 本周已提交周报投放之和。
