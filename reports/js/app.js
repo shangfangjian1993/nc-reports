@@ -542,18 +542,23 @@
 		return Number(value).toLocaleString('zh-CN');
 	}
 
+	/** 带单位的数字：空值只写「—」，不再出现「— 万」「— 笔」（1.33 空值统一） */
+	function numUnit(value, unit) {
+		return value ? num(value) + unit : '—';
+	}
+
 	function wan(value) {
 		return num(value) === '—' ? '—' : num(value);
 	}
 
 	/**
-	 * KPI 主数字。有真实数据才用大字号；空值降级成「暂无」。
+	 * KPI 主数字。有真实数据才用大字号；空值统一写「—」（1.33：全站空值只有这一种写法）。
 	 * 满屏的 0 和「—」会把真正有数的项淹掉，这是概览页最大的噪音源。
 	 */
 	function kpiNum(value, unit) {
 		var v = Number(value || 0);
 		if (!v) {
-			return '<b class="is-empty">暂无</b>';
+			return '<b class="is-empty">—</b>';
 		}
 		return '<b>' + num(v) + (unit ? '<small>' + unit + '</small>' : '') + '</b>';
 	}
@@ -984,7 +989,7 @@
 			if (!counts[id]) {
 				return;
 			}
-			rows += '<div class="mrf-dist-row"><span>' + esc(roleName(id) || id) + '</span>'
+			rows += '<div class="mrf-dist-row is-unit"><span>' + esc(roleName(id) || id) + '</span>'
 				+ '<b>' + counts[id] + '</b><em>人</em></div>';
 		});
 		if (!rows) {
@@ -1012,7 +1017,7 @@
 			if (!item || !item.count) {
 				return;
 			}
-			html += '<div class="mrf-dist-row"><span>' + s.label + '</span>'
+			html += '<div class="mrf-dist-row is-stage-' + s.key + '"><span>' + s.label + '</span>'
 				+ '<b>' + item.count + '</b>'
 				+ '<em>' + num(item.amount) + ' 万</em></div>';
 		});
@@ -1583,9 +1588,9 @@
 		var fill = box.querySelector('.mrf-rowfill');
 		if (stat) {
 			if (name === 'leaseText') {
-				stat.textContent = '明细 ' + st.n + ' 笔 · 合计 ' + num(st.sum) + ' 万';
+				stat.textContent = '明细 ' + st.n + ' 笔 · 合计 ' + numUnit(st.sum, ' 万');
 			} else if (name === 'nextLeaseText') {
-				stat.textContent = '预计 ' + st.n + ' 笔 · 合计 ' + num(st.sum) + ' 万';
+				stat.textContent = '预计 ' + st.n + ' 笔 · 合计 ' + numUnit(st.sum, ' 万');
 			} else {
 				stat.textContent = st.n ? '已填 ' + st.n + ' 行' : '';
 			}
@@ -2161,7 +2166,7 @@
 				+ '<span>/ ' + data.total + ' 人已提交</span></div>';
 			html += '<div class="mrf-bar"><i style="width:' + pct + '%"></i></div>';
 			html += '<p class="mrf-hint" style="margin:8px 0 10px">' + (isCur ? '本周' : '该周') + esc(scopeWord() === '我' ? '' : scopeWord())
-				+ '投放 ' + num(invest) + ' 万元 · 起租 ' + num(lease) + ' 笔</p>';
+				+ '投放 ' + numUnit(invest, ' 万元') + ' · 起租 ' + numUnit(lease, ' 笔') + '</p>';
 
 			// 全辖按二级部门分组；区域总监、业务主管按三级部门分组（兼岗：各岗位覆盖的部门都列，名单由后端按并集给出）
 			var byLeaf = !SEES_ALL;
@@ -2382,9 +2387,9 @@
 
 			var html = '<section class="mrf-panel">';
 			html += '<div class="mrf-sumbar">';
-			html += '<div class="mrf-sum"><span>储备</span><b>' + num(port.reserveCount) + ' 个</b><em>' + num(port.reserveAmount) + ' 万元</em></div>';
-			html += '<div class="mrf-sum"><span>推进中</span><b>' + num(port.pipelineCount) + ' 个</b><em>' + num(port.pipelineAmount) + ' 万元</em></div>';
-			html += '<div class="mrf-sum"><span>在管</span><b>' + num(port.activeCount) + ' 个</b><em>' + num(port.activeAmount) + ' 万元</em></div>';
+			html += '<div class="mrf-sum"><span>储备</span><b>' + numUnit(port.reserveCount, ' 个') + '</b><em>' + numUnit(port.reserveAmount, ' 万元') + '</em></div>';
+			html += '<div class="mrf-sum"><span>推进中</span><b>' + numUnit(port.pipelineCount, ' 个') + '</b><em>' + numUnit(port.pipelineAmount, ' 万元') + '</em></div>';
+			html += '<div class="mrf-sum"><span>在管</span><b>' + numUnit(port.activeCount, ' 个') + '</b><em>' + numUnit(port.activeAmount, ' 万元') + '</em></div>';
 			html += '</div>';
 
 			html += '<div id="mrf-project-form"></div>';
