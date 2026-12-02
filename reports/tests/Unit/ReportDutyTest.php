@@ -302,7 +302,7 @@ final class ReportDutyTest extends BaseTestCase {
 		$store = $this->memoryRoleStore();
 		$logged = [];
 		$logger = $this->createStub(LoggerInterface::class);
-		$logger->method('info')->willReturnCallback(static function ($msg) use (&$logged): void {
+		$logger->method('warning')->willReturnCallback(static function ($msg) use (&$logged): void {
 			$logged[] = (string)$msg;
 		});
 		[$out, $lines] = $this->fakeOutput();
@@ -322,6 +322,7 @@ final class ReportDutyTest extends BaseTestCase {
 		$this->legacyPeople();
 		$store = $this->memoryRoleStore([['sup_a', 'am', 'hb1']]);
 		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->never())->method('warning');
 		$logger->expects($this->never())->method('info');
 		[$out, $lines] = $this->fakeOutput();
 		(new AutoImportRoles($store, $this->importer($store), $logger))->run($out);

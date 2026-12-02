@@ -1547,3 +1547,45 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
   `MembershipTest`（部门组 / 岗位增删 / 审计 / 体检）、`TaskAccessTest`（兼岗被指派与编辑）、`SettingsControllerTest`（新：岗位仅 sysadmin、配置校验）。
 - staging：种子写岗位表（兼岗账号 `sup_dual` / `dual_sa` / `dual_dc`；`imp_sup` 留空给导入实跑），账号上保留旧岗位组；
   `permcheck.sh` 的期望表改为多岗并集，覆盖岗位增删与体检路由。详见 `docs/STAGING.md`。
+
+## 15. 1.32.1 周报只由客户经理、业务主管填写；岗位表为空时升级自动导入（2026-12-02）
+
+**用户决定（2026-12-02）**：「汇报只有客户经理跟业务主管两个岗位需要，其他的岗位均不需要汇报」。
+
+### 口径（唯一一处）
+
+- `Role::CATALOG` 每个岗位多一个 `reports` 字段：只有 `am`、`supervisor` 为 `true`。
+- `Role::mustReport($me)`：任一岗位 `reports=true` 就要写（兼岗：总监 + 客户经理 → 要写；总监 + 渠道经理 → 不用）；
+  无岗位记录、按客户经理算的成员池用户（`implicit` am）→ 要写；sysadmin、未分配角色 → 不用。
+  `Role::context()` 的结果直接带 `mustReport`（随 `data-role` 下发给前端 `ME.mustReport`），`staffMembers()` 每行也带 `mustReport`。
+- `Service/ReportDuty`：`dueUsers()`（催报名单：成员池、非信审、非 NC 管理员、mustReport）与 `tally($members, $submittedUids)`（应交 / 已交 / 未交）。
+
+### 用到口径的地方（改「应交」时一起看）
+
+| 位置 | 1.32.1 行为 |
+|---|---|
+| `BackgroundJob/WeeklyReminder` | 名单走 `ReportDuty::dueUsers()`；发送逻辑抽成 `remind($week)`（可单测） |
+| `ReportApiController::dashboard` | `team.total/submitted/pending` 走 `tally`（只算要写的人）；新增顶层 `mustReport` |
+| `ReportApiController::deptBoard` | 每行新增 `due`（应交人数）；`submitted` 只数要写的人；`members` 仍是人头数；`weekInvest/weekLease` 照常累加所有可见周报（历史数据不丢） |
+| `ReportApiController::teamWeek`（`GET /api/team`） | `rows` = 要写的人 + 不需要写但该周交过的人（`due=false`，不计入）；`total/submitted` 只算 `due` |
+| `ReportApiController::saveReport`（`POST /api/report`） | 不需要汇报的人 **403 `{error: "no-report-duty"}`**（含 sysadmin，原来就 403）；读他人周报、退回 / 封存权限不变 |
+| 前端 `js/app.js` | `MUST_REPORT`；概览 hero 对不需要汇报的人改为「本周团队汇报 x / y」+「查看团队周报」；「提交进度」部门差额用 `d.due`；「每周汇报」页对他们不出表单（`renderTeamReports`：提示 + 团队提交 + 只读的「我以前的周报」）；团队提交面板只按 `due` 行统计，`due=false` 的单列「无需汇报但本周有周报」 |
+| `templates/main.php` | 不需要汇报且有 team 权限的人，导航「每周汇报」显示为「团队周报」 |
+
+历史周报不删：总监 / 渠道 / 总经理以前交的周报照常在团队页、业绩数字里显示，只是不进应交 / 已交。
+
+### 升级时自动导入（消除 1.32.0 的空窗）
+
+- `info.xml` → `<repair-steps><post-migration>` → `Migration\AutoImportRoles`：`oc_msfl_roles` 为空时执行与
+  `occ reports:roles:import` **同一份**逻辑（抽到 `Service\RoleImporter`，命令也改为调用它），审计操作人记 `upgrade`；
+  非空直接跳过（输出「岗位表已有 N 条记录，跳过自动导入」）。导入摘要（新增 / 已有 / 跳过 / 失败、旧岗位组与人数）写升级输出（`occ upgrade -v` 可见 `Repair info:` 行）与 Nextcloud 日志（`app=reports`，warning 级，默认日志级别下也会落盘）。
+- 幂等：表一旦非空，以后每次升级都跳过。注意：若有人故意把岗位表清空，下一次升级会按旧岗位组重新填回来（旧组删掉后就不会了）。
+- 生产从 1.31.x 直接升 1.32.1 时，岗位表会在 `occ upgrade` 里自动填好；仍建议升级后跑一次 `--dry-run` 核对「跳过」的人。
+
+### 测试
+
+- `tests/Unit/ReportDutyTest`（新）：各岗位 / 兼岗 / 无记录成员 / sysadmin 的 `mustReport`、目录 `reports` 字段、`tally`、
+  `dueUsers` 与 `WeeklyReminder::remind` 催报名单、`AutoImportRoles` 空表导入 / 非空不动 / 幂等、导入 dry-run 与实跑一致。
+- `permcheck.sh`：写周报四个用例改按 `mustReport` 期望，新增「不需要汇报 → error=no-report-duty」「me.mustReport」「提交进度只算应交」
+  三类核对，`/api/team` 成员范围核对改为「应交 + 本周交过的」并核对 `due` 与统计。
+- `staging-seed.sh`：总监 / 渠道 / 总经理的种子周报改为直接 SQL 入库（当历史数据），因为接口已不让他们写。
