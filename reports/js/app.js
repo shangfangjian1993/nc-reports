@@ -2369,16 +2369,45 @@
 
 	/** 归属部门：按管理幅度给选项 */
 	function deptSelect(current) {
-		// 业务主管、客户经理：项目固定在自己部门
-		if ((SCOPE === 'dept3' || SCOPE === 'self') && MY_DEPT3) {
-			return '<div class="mrf-field"><label>归属部门</label>'
-				+ '<input type="text" value="' + esc(leafNameOf(MY_DEPT3)) + '" disabled>'
-				+ '<input type="hidden" name="deptId" value="' + esc(MY_DEPT3) + '"></div>';
-		}
-		var allowed = DEPT2.filter(function (l2) {
-			return SCOPE === 'root' || (MY_DEPT2 && l2.id === MY_DEPT2);
+		// 可选部门 = 各岗位能放项目的部门的并集（兼岗时多个岗位一起算）
+		var roles = (ME.roles && ME.roles.length) ? ME.roles : [ME];
+		var all = false;
+		var leafOk = {};
+		var allowNone = false;
+		roles.forEach(function (r) {
+			if (r.scope === 'root') {
+				all = true;
+				allowNone = true;
+			} else if (r.scope === 'dept2' && r.dept2) {
+				DEPT2.forEach(function (l2) {
+					if (l2.id === r.dept2) {
+						(l2.children || []).forEach(function (l3) {
+							leafOk[l3.id] = true;
+						});
+					}
+				});
+			} else if (r.scope === 'dept3' && r.dept3) {
+				leafOk[r.dept3] = true;
+			} else if (r.scope === 'self') {
+				if (r.dept3) {
+					leafOk[r.dept3] = true;
+				} else {
+					allowNone = true;
+				}
+			}
 		});
-		var allowNone = SCOPE === 'root' || !MY_DEPT3;
+		var leafIds = Object.keys(leafOk);
+		// 只有一个可选部门：固定显示
+		if (!all && !allowNone && leafIds.length === 1) {
+			return '<div class="mrf-field"><label>归属部门</label>'
+				+ '<input type="text" value="' + esc(leafNameOf(leafIds[0])) + '" disabled>'
+				+ '<input type="hidden" name="deptId" value="' + esc(leafIds[0]) + '"></div>';
+		}
+		var allowed = DEPT2.map(function (l2) {
+			return {id: l2.id, name: l2.name, children: (l2.children || []).filter(function (l3) {
+				return all || leafOk[l3.id];
+			})};
+		});
 		var html = '<div class="mrf-field"><label>归属部门<span class="mrf-tip">三级部门</span></label>'
 			+ '<select name="deptId">' + (allowNone ? '<option value=""' + (current ? '' : ' selected') + '>未分配</option>' : '');
 		allowed.forEach(function (l2) {
@@ -2919,12 +2948,10 @@
 		var cfg = SET.config || {};
 		var tree = cfg.tree || [];
 		var hasDept = tree.length > 0 && leafTotal(tree) > 0;
-		var roleGroups = cfg.roleGroups || {};
-		var roleOk = ROLES.every(function (r) {
-			return r.fixed || (roleGroups[r.id] || []).length > 0;
-		});
 		var st = memStats();
-		var peopleOk = (st.total || 0) > 0 && !st.noDept && !st.noRole;
+		// 1.32：岗位存表，第二步改为「至少有人分了岗位」
+		var roleOk = (st.total || 0) > (st.noRole || 0);
+		var peopleOk = (st.total || 0) > 0 && !st.noDept;
 		if (hasDept && roleOk && peopleOk) {
 			return '';
 		}
@@ -2937,21 +2964,21 @@
 			},
 			{
 				ok: roleOk,
-				title: '核对岗位组名',
-				desc: roleOk ? '每个岗位都认得上组名' : '让岗位名对上 Nextcloud 里真实的组',
-				tab: 'structure'
+				title: '分配岗位',
+				desc: roleOk ? '已有人分了岗位（可兼岗）' : '由系统管理员在「人员归属」里给人加岗位',
+				tab: 'members'
 			},
 			{
 				ok: peopleOk,
 				title: '归位人员',
-				desc: peopleOk ? '每个人都已归部门、定岗位'
-					: ((st.noDept || 0) + ' 人未归部门 · ' + (st.noRole || 0) + ' 人未定岗位'),
+				desc: peopleOk ? '每个人都已归部门'
+					: ((st.noDept || 0) + ' 人未归部门'),
 				tab: 'members'
 			}
 		];
 		var html = '<div class="mrf-wizard">';
 		html += '<div class="mrf-wizard-head"><b>三步把应用用起来</b>'
-			+ '<span class="mrf-hint">前两步在这里改，第三步逐条归位人员。</span></div>';
+			+ '<span class="mrf-hint">第一步在这里改，后两步在「人员归属」里逐人处理。</span></div>';
 		html += '<ol class="mrf-wizard-steps">';
 		steps.forEach(function (s) {
 			html += '<li class="' + (s.ok ? 'is-ok' : '') + '">';
@@ -2983,6 +3010,10 @@
 	};
 
 	var CAN_CONFIGURE = root.dataset.canConfigure === '1';
+	/** 岗位（岗位表，可兼岗）只有系统管理员能增删；后端同样 403 把关 */
+	var CAN_EDIT_ROLES = root.dataset.canEditRoles === '1';
+	/** 体检结果（/api/settings/health） */
+	var HEALTH = null;
 
 	function renderSettings() {
 		view.innerHTML = '<div class="mrf-loading">正在读取配置…</div>';
@@ -2990,12 +3021,16 @@
 			api('/api/settings'),
 			api('/api/roster').catch(function () {
 				return null;
+			}),
+			api('/api/settings/health').catch(function () {
+				return null;
 			})
 		]).then(function (res) {
 			SET = res[0];
 			if (res[1]) {
 				ROSTER = res[1];
 			}
+			HEALTH = res[2];
 			MEM.tab = settingsTab();
 			paintSettings();
 		}).catch(function (err) {
@@ -3044,12 +3079,11 @@
 		html += '</div></section>';
 
 		html += '<section class="mrf-panel">';
-		html += '<div class="mrf-panel-head"><h2>岗位与组名</h2>'
-			+ '<span class="mrf-scopetag">左边是你现在用的组名</span></div>';
+		html += '<div class="mrf-panel-head"><h2>成员池、信审组与旧岗位组名</h2>'
+			+ '<span class="mrf-scopetag">岗位已改存岗位表</span></div>';
 		html += '<div class="mrf-panel-body">';
-		html += '<p class="mrf-hint">Nextcloud 组名对上这里任意一个别名，这个人就被认成对应岗位；'
-			+ '「区域总监」「业务主管」后面加 <code>-湖北业务部</code>、<code>-湖北一部</code> 可指定部门。'
-			+ '英文 id（如 <code>director-hb1</code>）也能识别。</p>';
+		html += '<p class="mrf-hint">1.32 起<b>岗位不再看组名</b>：岗位在「人员归属」里逐条增删（可兼岗，只有系统管理员能改）。'
+			+ '下面的旧岗位组名只用于一次性导入（<code>occ reports:roles:import</code>）和体检里识别残留的旧岗位组。</p>';
 		html += '<div class="mrf-rolelines">';
 		ROLES.forEach(function (r) {
 			html += roleLine(r);
@@ -3089,10 +3123,11 @@
 		   和可编辑配置平级摆放会让用户分不清哪些能改。
 		   收进 <details>：默认折叠（标题行直接写清「只读诊断」），
 		   有问题时自动展开提示。放在主栏是因为它体检的就是上面这些配置。 */
-		var diagBad = warnings.length > 0 || (SET.missingGroups || []).length > 0;
+		var healthN = HEALTH ? (HEALTH.total || 0) : 0;
+		var diagBad = warnings.length > 0 || (SET.missingGroups || []).length > 0 || healthN > 0;
 		html += '<details class="mrf-panel mrf-diagbox"' + (diagBad ? ' open' : '') + '>';
 		html += '<summary class="mrf-diagbox-sum"><h2>配置体检'
-			+ (diagBad ? '<span class="mrf-scopetag is-warn">' + warnings.length + ' 项待处理</span>'
+			+ (diagBad ? '<span class="mrf-scopetag is-warn">' + (warnings.length + healthN) + ' 项待处理</span>'
 				: '<span class="mrf-scopetag">通过</span>')
 			+ '</h2><span class="mrf-diagbox-note">只读诊断，不影响编辑</span></summary>';
 
@@ -3103,9 +3138,10 @@
 				html += '<li>' + esc(w) + '</li>';
 			});
 			html += '</ul>';
-		} else {
+		} else if (!healthN) {
 			html += '<p class="mrf-hint">部门、组名都没问题。</p>';
 		}
+		html += healthHtml(HEALTH);
 		html += '</div>';
 
 		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>当前影响</h2>'
@@ -3114,7 +3150,7 @@
 		html += '</div></section>';
 
 		var missing = SET.missingGroups || [];
-		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>建议建的组</h2>'
+		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>建议建的部门组</h2>'
 			+ (missing.length ? '<span class="mrf-scopetag is-warn">缺 ' + missing.length + ' 个</span>' : '<span class="mrf-scopetag">齐全</span>')
 			+ '</div>'
 			+ '<div class="mrf-panel-body"><details class="mrf-groupplan"><summary>按当前配置应当建 '
@@ -3231,9 +3267,11 @@
 		html += '<div class="mrf-panel-head"><h2>人员归属<span class="mrf-count">谁能看到谁的数据，就靠这里定</span></h2>'
 			+ '<span class="mrf-scopetag">' + num(st.total || 0) + ' 人</span></div>';
 		html += '<div class="mrf-panel-body">';
-		html += '<p class="mrf-hint">这里只动<b>部门组</b>和<b>岗位组</b>：成员池、信审组、管理员组和其他应用建的组都不会被改。'
-			+ '「区域总监」只到省，「业务主管 / 客户经理」要到具体三级部门；「总经理 / 助理」是跨部门岗位，不需要选部门。'
-			+ '系统管理员由 Nextcloud 管理员账号决定，不在这里调。</p>';
+		html += '<p class="mrf-hint"><b>部门</b>写 Nextcloud 部门组（成员池、信审组、管理员组、旧岗位组都不会被改）；'
+			+ '<b>岗位</b>存在应用的岗位表，一个人可以<b>兼任多个岗位</b>，每条岗位自带范围，权限取并集：'
+			+ '「区域总监」范围是省，「业务主管 / 客户经理」范围是三级部门，「总经理 / 助理 / 运营 / 渠道」全辖。'
+			+ (CAN_EDIT_ROLES ? '' : '<b>岗位只有系统管理员能改</b>，这里只能调部门。')
+			+ '没有岗位记录的成员按客户经理算。系统管理员由 Nextcloud 管理员账号决定。</p>';
 
 		html += '<div class="mrf-setstats is-mem" id="mem-stats">' + memStatsHtml() + '</div>';
 
@@ -3243,7 +3281,7 @@
 			+ '<div class="mrf-memfilters">'
 			+ memChip('all', '全部')
 			+ memChip('nodept', '未归部门')
-			+ memChip('norole', '未分岗位')
+			+ memChip('norole', '未分岗位（默认客户经理）')
 			+ memChip('nopool', '不在成员池')
 			+ '</div>'
 			+ sortBarHtml([
@@ -3280,7 +3318,7 @@
 		if (MEM.filter === 'nodept' && (m.dept3 !== '' || m.dept2 !== '' || cross)) {
 			return false;
 		}
-		if (MEM.filter === 'norole' && m.roleId !== 'none') {
+		if (MEM.filter === 'norole' && (m.isAdmin || explicitRoles(m).length > 0)) {
 			return false;
 		}
 		if (MEM.filter === 'nopool' && m.inPool) {
@@ -3338,19 +3376,114 @@
 		if (editing) {
 			html += '<td data-label="部门"><select class="mrf-mselect" data-dept>'
 				+ deptOptions(m.dept3 || m.dept2 || '', false) + '</select></td>';
-			html += '<td data-label="岗位"><select class="mrf-mselect" data-role>'
-				+ roleOptions(m.roleId, false) + '</select></td>';
+			html += '<td data-label="岗位">' + roleChips(m, true)
+				+ (CAN_EDIT_ROLES ? roleAddForm() : '<p class="mrf-hint">岗位只有系统管理员能改</p>') + '</td>';
 		} else {
 			html += '<td data-label="部门">' + deptCell(m) + '</td>';
-			html += '<td data-label="岗位"><span class="mrf-mrole">' + esc(m.roleName) + '</span></td>';
+			html += '<td data-label="岗位">' + roleChips(m, false) + '</td>';
 		}
 		html += '<td data-label="范围"><span class="mrf-scopetag">' + esc(m.scopeLabel || '无') + '</span></td>';
 		html += '<td class="mrf-rowact">' + (editing
-			? '<button type="button" class="mrf-btn sm" data-save>保存</button>'
+			? '<button type="button" class="mrf-btn sm" data-save title="只保存部门；岗位增删即时生效">保存部门</button>'
 			+ '<button type="button" class="mrf-icon" data-cancel title="取消">×</button>'
 			: (fixed ? '<span class="mrf-muted" title="岗位由 Nextcloud 管理员身份决定">固定</span>'
 				: '<button type="button" class="mrf-btn ghost sm" data-edit>调整</button>')) + '</td>';
 		return html + '</tr>';
+	}
+
+	/** 岗位表里真实的岗位条目（不含成员池默认的客户经理、系统管理员） */
+	function explicitRoles(m) {
+		return (m.roles || []).filter(function (r) {
+			return !r.implicit && r.rowId;
+		});
+	}
+
+	/** 岗位条目：每条一个小标签；编辑态且有权限时带删除按钮 */
+	function roleChips(m, editable) {
+		var list = m.roles || [];
+		if (!list.length) {
+			return '<span class="mrf-muted is-warn">' + esc(m.roleName || '未分配角色') + '</span>';
+		}
+		return '<span class="mrf-rolechips">' + list.map(function (r) {
+			var del = editable && CAN_EDIT_ROLES && !r.implicit && r.rowId
+				? '<button type="button" class="mrf-rolechip-x" data-delrole="' + esc(String(r.rowId)) + '" title="删除这条岗位" aria-label="删除 '
+					+ esc(r.label) + '">×</button>'
+				: '';
+			return '<span class="mrf-rolechip' + (r.implicit ? ' is-implicit' : '') + '">' + esc(r.label) + del + '</span>';
+		}).join('') + '</span>';
+	}
+
+	/** 加岗位：岗位 + 范围（范围选项随岗位变化） */
+	function roleAddForm() {
+		return '<div class="mrf-roleadd">'
+			+ '<select class="mrf-mselect" data-newrole aria-label="岗位">' + roleOptions('am', false) + '</select>'
+			+ '<select class="mrf-mselect" data-newscope aria-label="范围">' + scopeOptions('am') + '</select>'
+			+ '<button type="button" class="mrf-btn ghost sm" data-addrole>加岗位</button>'
+			+ '</div>';
+	}
+
+	function scopeOptions(roleId) {
+		var sc = roleScope(roleId);
+		if (sc === 'root') {
+			return '<option value="">全辖</option>';
+		}
+		var html = '';
+		DEPT2.forEach(function (l2) {
+			if (sc === 'dept2') {
+				html += '<option value="' + esc(l2.id) + '">' + esc(l2.name) + '</option>';
+				return;
+			}
+			html += '<optgroup label="' + esc(l2.name) + '">';
+			(l2.children || []).forEach(function (l3) {
+				html += '<option value="' + esc(l3.id) + '">' + esc(l3.name) + '</option>';
+			});
+			html += '</optgroup>';
+		});
+		return html;
+	}
+
+	/** 岗位增删后用接口带回的名单刷新 */
+	function applyRoster(res) {
+		if (res && res.roster) {
+			ROSTER = {
+				members: res.roster,
+				stats: res.stats || {},
+				creditDept: (ROSTER || {}).creditDept,
+				unassigned: (ROSTER || {}).unassigned,
+				canEditRoles: (ROSTER || {}).canEditRoles
+			};
+		}
+		if (res && res.impact && SET) {
+			SET.impact = res.impact;
+		}
+	}
+
+	/** 体检块：六类问题，每类一个可折叠清单 */
+	function healthHtml(h) {
+		if (!h) {
+			return '';
+		}
+		var blocks = [
+			['missingGroups', '配置里写了、Nextcloud 里不存在的组', function (x) { return x.group + '（' + x.kind + '）'; }],
+			['noDept', '成员池里没有部门组的人', function (x) { return x.name + '（' + x.roleLabel + '）'; }],
+			['noSupervisor', '有成员但没有业务主管的三级部门', function (x) { return x.name + '（' + x.members + ' 人）'; }],
+			['scopeMismatch', '岗位范围与部门组不一致（兼岗时属正常，请核对）', function (x) { return x.name + '：' + x.role + ' / 部门组 ' + x.deptLabel; }],
+			['badRoles', '失效的岗位记录（账号不存在或范围已失效）', function (x) { return x.uid + '：' + x.role + '（' + x.reason + '）'; }],
+			['legacyGroups', '残留的旧岗位组（确认导入无误、不再回滚后可在 Nextcloud 里删除）', function (x) { return x.group + '（' + x.members + ' 人）'; }]
+		];
+		var html = '<div class="mrf-health">';
+		blocks.forEach(function (b) {
+			var list = h[b[0]] || [];
+			html += '<details class="mrf-setdetails"' + (list.length && b[0] !== 'legacyGroups' ? ' open' : '') + '>'
+				+ '<summary>' + esc(b[1]) + ' <span class="mrf-scopetag' + (list.length ? ' is-warn' : '') + '">' + list.length + '</span></summary>';
+			if (list.length) {
+				html += '<div class="mrf-chips">' + list.slice(0, 60).map(function (x) {
+					return '<span class="mrf-chip">' + esc(b[2](x)) + '</span>';
+				}).join('') + (list.length > 60 ? '<span class="mrf-chip">… 共 ' + list.length + ' 项</span>' : '') + '</div>';
+			}
+			html += '</details>';
+		});
+		return html + '</div>';
 	}
 
 	function deptCell(m) {
@@ -3409,7 +3542,6 @@
 		return '<div class="mrf-bulkbar"' + (n ? '' : ' hidden') + '>'
 			+ '<b>已选 <span id="bulk-n">' + n + '</span> 人</b>'
 			+ '<label class="mrf-bulklabel">部门<select id="bulk-dept" class="mrf-mselect">' + deptOptions('', true) + '</select></label>'
-			+ '<label class="mrf-bulklabel">岗位<select id="bulk-role" class="mrf-mselect">' + roleOptions('', true) + '</select></label>'
 			+ '<button type="button" class="mrf-btn" id="bulk-apply">应用调整</button>'
 			+ '<button type="button" class="mrf-btn ghost sm" id="bulk-clear">取消选择</button>'
 			+ '</div>';
@@ -3586,26 +3718,24 @@
 				syncBulk();
 			});
 
-			// 换岗位时联动部门：跨部门岗位不需要选部门
+			// 加岗位时：范围选项跟着岗位变（全辖 / 省 / 三级部门）
 			body.addEventListener('change', function (e) {
-				if (!e.target.classList.contains('mrf-mselect') || !e.target.hasAttribute('data-role')) {
+				if (!e.target.hasAttribute('data-newrole')) {
 					return;
 				}
 				var tr = e.target.closest('tr');
-				var deptSel = tr ? tr.querySelector('[data-dept]') : null;
-				if (!deptSel) {
+				var scopeSel = tr ? tr.querySelector('[data-newscope]') : null;
+				if (!scopeSel) {
 					return;
 				}
-				var scope = roleScope(e.target.value);
-				var cross = scope === 'root';
-				deptSel.disabled = cross;
-				if (cross) {
-					deptSel.value = '';
-				} else if (scope === 'dept2') {
-					var cur = deptSel.value;
-					if (cur && LEAVES[cur]) {
-						deptSel.value = LEAVES[cur].dept2;
-					}
+				scopeSel.innerHTML = scopeOptions(e.target.value);
+				var row = ((ROSTER && ROSTER.members) || []).filter(function (m) {
+					return m.uid === tr.dataset.uid;
+				})[0];
+				// 默认选此人的部门（或其所在省）
+				var want = row ? (roleScope(e.target.value) === 'dept2' ? row.dept2 : row.dept3) : '';
+				if (want && scopeSel.querySelector('option[value="' + want + '"]')) {
+					scopeSel.value = want;
 				}
 			});
 
@@ -3618,7 +3748,7 @@
 				if (e.target.hasAttribute('data-edit')) {
 					MEM.editing = uid;
 					refreshMem();
-					var sel = view.querySelector('tr[data-uid="' + uid + '"] [data-role]');
+					var sel = view.querySelector('tr[data-uid="' + uid + '"] [data-dept]');
 					if (sel) {
 						sel.focus();
 					}
@@ -3628,19 +3758,47 @@
 					closeEdit();
 					return;
 				}
+				if (e.target.hasAttribute('data-addrole')) {
+					var nr = tr.querySelector('[data-newrole]');
+					var ns = tr.querySelector('[data-newscope]');
+					e.target.disabled = true;
+					api('/api/member/role', 'POST', {uid: uid, roleId: nr ? nr.value : '', dept: ns ? ns.value : ''}).then(function (res) {
+						applyRoster(res);
+						refreshMem();
+						memMsg(uid + ' + ' + ((res.result || {}).label || ''));
+						toast('已加岗位');
+					}).catch(function (err) {
+						e.target.disabled = false;
+						toast(err.message, true);
+						memMsg('加岗位失败：' + err.message);
+					});
+					return;
+				}
+				if (e.target.hasAttribute('data-delrole')) {
+					var rid = e.target.getAttribute('data-delrole');
+					if (window.confirm && !window.confirm('删除这条岗位？')) {
+						return;
+					}
+					e.target.disabled = true;
+					api('/api/member/role/' + encodeURIComponent(rid), 'DELETE').then(function (res) {
+						applyRoster(res);
+						refreshMem();
+						memMsg(uid + ' − ' + ((res.result || {}).label || ''));
+						toast('已删除岗位');
+					}).catch(function (err) {
+						e.target.disabled = false;
+						toast(err.message, true);
+						memMsg('删除岗位失败：' + err.message);
+					});
+					return;
+				}
 				if (!e.target.hasAttribute('data-save')) {
 					return;
 				}
-				var roleSel = tr.querySelector('[data-role]');
 				var deptSel = tr.querySelector('[data-dept]');
-				var roleId = roleSel ? roleSel.value : '';
-				var dept = deptSel && !deptSel.disabled ? deptSel.value : '';
-				if (!roleId) {
-					toast('先选一个岗位', true);
-					return;
-				}
+				var dept = deptSel ? deptSel.value : '';
 				e.target.disabled = true;
-				assignMembers([uid], roleId, dept).then(function (out) {
+				assignMembers([uid], null, dept).then(function (out) {
 					var res = out.res || {};
 					var bad = (res.results || []).filter(function (r) {
 						return !r.ok;
@@ -3654,7 +3812,6 @@
 					}
 					var name = (res.results && res.results[0] && res.results[0].name) || '已保存';
 					memMsg(name + ' → ' + ((res.results[0] || {}).deptLabel || '')
-						+ ' · ' + ((res.results[0] || {}).roleName || '')
 						+ (out.notes.length ? '（' + out.notes.join('；') + '）' : ''));
 					toast('已保存');
 				}).catch(function (err) {
@@ -3669,11 +3826,9 @@
 		if (apply) {
 			apply.addEventListener('click', function () {
 				var deptSel = document.getElementById('bulk-dept');
-				var roleSel = document.getElementById('bulk-role');
 				var dept = deptSel ? deptSel.value : '__keep';
-				var roleId = roleSel ? roleSel.value : '__keep';
-				if (dept === '__keep' && roleId === '__keep') {
-					toast('部门和岗位至少选一项', true);
+				if (dept === '__keep') {
+					toast('先选部门', true);
 					return;
 				}
 				var uids = Object.keys(MEM.sel);
@@ -3682,7 +3837,7 @@
 				}
 				apply.disabled = true;
 				memMsg('正在调整 ' + uids.length + ' 人…');
-				assignMembers(uids, roleId === '__keep' ? null : roleId, dept === '__keep' ? null : dept)
+				assignMembers(uids, null, dept)
 					.then(function (out) {
 						apply.disabled = false;
 						var res = out.res || {};
@@ -3692,9 +3847,6 @@
 						MEM.sel = {};
 						if (deptSel) {
 							deptSel.value = '__keep';
-						}
-						if (roleSel) {
-							roleSel.value = '__keep';
 						}
 						refreshMem();
 						if (bad.length) {
@@ -3828,7 +3980,7 @@
 			html += '<div class="mrf-dist">' + rows + '</div>';
 		}
 		if (imp.noRole) {
-			html += '<p class="mrf-warnline">有 ' + imp.noRole + ' 人没匹配到任何岗位，会按「未分配角色」处理。</p>';
+			html += '<p class="mrf-warnline">有 ' + imp.noRole + ' 人在岗位表里没有岗位，按「客户经理」处理（不在成员池的为「未分配角色」）。</p>';
 		}
 		if (imp.orphanProjects && imp.orphanProjects.length) {
 			html += '<p class="mrf-warnline">有 ' + imp.orphanProjects.length + ' 个项目的部门编码已不在配置里，'

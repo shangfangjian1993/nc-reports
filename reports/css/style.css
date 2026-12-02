@@ -3425,6 +3425,67 @@
 	white-space: nowrap;
 }
 
+/* 1.32 岗位条目（可兼岗）：每条一个小标签，编辑态可删 */
+.mrf-rolechips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.mrf-rolechip {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	padding: 1px 8px;
+	border-radius: var(--mrf-r-1);
+	background: var(--mrf-soft);
+	font-size: var(--mrf-fs-1);
+	line-height: 1.7;
+	white-space: nowrap;
+}
+
+.mrf-rolechip.is-implicit {
+	color: var(--mrf-muted);
+	background: transparent;
+	border: 1px dashed var(--mrf-line);
+}
+
+.mrf-rolechip-x {
+	min-width: 0;
+	min-height: 0;
+	margin: 0 -4px 0 2px;
+	padding: 0 4px;
+	border: 0;
+	background: transparent;
+	color: var(--mrf-muted);
+	font-size: 14px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.mrf-rolechip-x:hover,
+.mrf-rolechip-x:focus-visible {
+	color: var(--mrf-warn-text);
+}
+
+.mrf-roleadd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.mrf-roleadd .mrf-mselect {
+	max-width: 11em;
+}
+
+.mrf-health {
+	display: grid;
+	gap: 6px;
+	margin-top: 8px;
+}
+
 .mrf-rowact {
 	text-align: right;
 	white-space: nowrap;
