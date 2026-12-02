@@ -13,7 +13,7 @@
 #   2. 门禁：scripts/sanity.sh + scripts/test.sh（都在 fnOS 本机 / staging 跑，不碰生产）
 #   3. 打包：排除 tests/，生成 MANIFEST.md5（包内全部文件的 md5，随包部署），自检包内容 = 清单
 #   4. 上传到 $BK_ROOT，解压到暂存目录 $BK_ROOT/.stage-<ts>/reports，
-#      属主 / 权限位 / ACL 按生产现有目录与文件对齐，并按清单核对一遍
+#      属主 / 权限位 / ACL 按生产现有目录与文件对齐（核对只比属主 + ACL），并按清单核对一遍
 #   5. 整目录替换：生产 reports 整体 mv 成 $BK_ROOT/reports.bak.<ts>，暂存目录 mv 成 reports；
 #      容器里 www-data 读不到任何文件就立即换回
 #   6. occ upgrade → docker restart（opcache 不校验时间戳，必须重启）→ 等待 occ status 恢复
@@ -78,9 +78,22 @@ ver_lt() { ver_gt "$2" "$1"; }
 remote_ver() { ro "grep -o '<version>[^<]*' '$1/appinfo/info.xml' 2>/dev/null | head -1 | sed 's/<version>//'" || true; }
 
 # 暂存目录对齐属主 / 权限 / ACL 的 sh 片段：以生产现有 reports/（目录）与 appinfo/info.xml（文件）为准。
-# QNAP 的 ZFS ACL 与权限位相互独立（ls 显示 700 的文件 ACL 里 other 仍可读），所以两样都对齐。
+# QNAP 的 ZFS ACL 与权限位相互独立（ls 显示 700 的文件 ACL 里 other 仍可读），所以两样都对齐；
+# 但 ZFS 上 setfacl 之后权限位一定显示 777（生产原文件是「ACL other::rwx + 位 700」），权限位永远对不上，
+# 所以核对只比「属主 + ACL」（目录、文件各取一个样本），不比权限位（HANDOFF §17）。实际可读性由第 5 步 www-data 检查兜底。
 # $1 = 要对齐的目录，$2 = 参照目录（生产现有的 reports）
 NORMALIZE_SH='
+# 只读核对：样本目录（根）与样本文件（appinfo/info.xml）的属主 + ACL 与参照一致；不比权限位
+norm_check() {
+	tgt="$1"; ref="$2"
+	for p in "" /appinfo/info.xml; do
+		ra="$(getfacl -c "$ref$p" 2>/dev/null)"
+		printf "%s\n" "$ra" | grep -q "^user::" || { echo "读不到参照 ACL：$ref$p" >&2; return 1; }
+		a="$(stat -c %u:%g "$ref$p"; printf "%s\n" "$ra")"
+		b="$(stat -c %u:%g "$tgt$p" 2>/dev/null; getfacl -c "$tgt$p" 2>/dev/null)"
+		[ "$a" = "$b" ] || { echo "属主/ACL 与参照不一致：${p:-/}" >&2; return 1; }
+	done
+}
 norm() {
 	tgt="$1"; ref="$2"
 	[ -d "$ref" ] && [ -f "$ref/appinfo/info.xml" ] || { echo "参照目录不完整：$ref" >&2; return 1; }
@@ -95,12 +108,9 @@ norm() {
 	getfacl -c "$ref/appinfo/info.xml" 2>/dev/null >"$facl"
 	find "$tgt" -type d -exec setfacl --set-file="$dacl" {} +
 	find "$tgt" -type f -exec setfacl --set-file="$facl" {} +
-	# 核对：样本文件 / 目录与参照一致
-	a="$(getfacl -c "$ref/appinfo/info.xml" 2>/dev/null; stat -c "%u:%g %a" "$ref/appinfo/info.xml")"
-	b="$(getfacl -c "$tgt/appinfo/info.xml" 2>/dev/null; stat -c "%u:%g %a" "$tgt/appinfo/info.xml")"
 	rm -f "$dacl" "$facl"
-	[ "$a" = "$b" ] || { echo "属主/权限/ACL 与参照不一致" >&2; return 1; }
-	echo "  属主 $own，目录 $dmode，文件 $fmode，ACL 与生产一致"
+	norm_check "$tgt" "$ref" || return 1
+	echo "  属主 $own、ACL 与生产一致（目录、文件样本；权限位 ZFS 上会显示 777，不参与核对）"
 }'
 
 # 等容器恢复：occ status 里 installed=true 且 needsDbUpgrade=false

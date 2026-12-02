@@ -1348,7 +1348,8 @@ bash scripts/deploy.sh             # 真实部署
 3. 打包：**排除 `tests/`**，生成 `MANIFEST.md5`（包内全部文件的 md5，随包部署），解包自检包内容 = 清单
 4. 上传到 `/share/Container/nextcloud/backup/reports/`，解压到暂存目录 `.stage-<ts>/reports`，
    按生产现有目录对齐**属主 / 权限位 / ACL**（以现有 `reports/` 与 `appinfo/info.xml` 为参照；
-   QNAP 的 ZFS ACL 与权限位相互独立，两样都对齐），再按清单核对一遍
+   QNAP 的 ZFS ACL 与权限位相互独立，两样都对齐）；对齐后的核对**只比属主 + ACL**（根目录、`appinfo/info.xml` 各一个样本，
+   不比权限位：ZFS 上 setfacl 之后权限位一定显示 777，见 §17），再按清单核对一遍
 5. **整目录替换**：生产 `custom_apps/reports` 整体 `mv` 成 `backup/reports/reports.bak.<ts>`，暂存目录 `mv` 成
    `reports`（同一文件系统内 rename）。换完检查容器里 www-data 能读全部文件，读不了立即换回。
    旧版本残留的文件（比如 1.31.6 生产里的 `lib/Controller/ApiController.php` 和 `tests/`）随之消失
@@ -1649,7 +1650,10 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
 - `deploy.sh` 第 4 步 `norm()` 的核对同时比较 ACL 与权限位：QNAP ZFS 上 `setfacl --set-file` 之后权限位一定显示 777，
   而生产原文件是「ACL other::rwx + 位 700」，永远对不上，第一次部署在第 4 步中止（生产未动，暂存目录已删）。
   本次在**临时 worktree** 里把核对改成「属主 + ACL」（不比权限位），ACL 与生产逐条一致、www-data 可读检查照旧。
-  现在生产文件权限位显示 777（ACL 与原来相同，实际可访问性不变）。**main 的 deploy.sh 仍是旧核对，下次部署会再卡在第 4 步**，需要决定是否把这个改动合入。
+  现在生产文件权限位显示 777（ACL 与原来相同，实际可访问性不变）。~~main 的 deploy.sh 仍是旧核对，下次部署会再卡在第 4 步~~
+  **已合入 main（用户 12-02 20:28 批准，分支 `fix/deploy-acl-check`）**：`norm()` 仍对齐属主 / 权限位 / ACL，核对改由 `norm_check()` 只比属主 + ACL
+  （根目录与 `appinfo/info.xml` 两个样本；读不到参照 ACL 也算失败），属主或 ACL 不一致照旧中止，www-data 不可读照旧换回。
+  已在 QNAP 只读验证：两份备份 vs 现生产新核对都通过（1.31.6 备份位 700、生产位 777，旧核对会失败）。
 - 门禁里 sanity.sh 用了 `SKIP_CLASS_CHECK=1`：类检查会把 staging 改挂到临时 worktree（1.31.7 还会触发跨线重装、清空 staging 数据），
   两个版本此前都已在 staging 验过；test.sh 照常跑并全过。staging 仍挂 main（1.32.2）。
 - 回滚：1.32.2 → 1.31.7 用 `scripts/deploy.sh --rollback 20261202195911`（降级会自动改回 installed_version；`oc_msfl_roles` 留着无害，但 1.31.7 按组看岗位）；
