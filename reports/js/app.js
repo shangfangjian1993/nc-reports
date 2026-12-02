@@ -692,9 +692,10 @@
 					+ '</span>' + (stats.lease ? '<em>起租 ' + num(stats.lease) + ' 笔</em>' : '')
 					+ (tg.hasTarget ? '<div class="mrf-target-rate' + (tg.rate >= 100 ? ' is-ok' : '') + '">'
 						+ '<span class="mrf-tr-top"><b>目标达成 ' + tg.rate + '%</b>'
-						+ '<em' + (tg.label ? ' title="达成率口径：' + esc(tg.label) + '"' : '') + '>目标 ' + num(tg.target) + ' 万'
-						+ (MULTI && !SEES_ALL && tg.label ? ' · ' + esc(tg.label) : '') + '</em></span>'
+						+ '<em' + (tg.label ? ' title="达成率口径：' + esc(tg.label) + '"' : '') + '>目标 ' + num(tg.target) + ' 万</em></span>'
 						+ '<i style="--mrf-rate:' + Math.min(100, Math.max(0, tg.rate)) + '%"></i>'
+						// 兼岗（无全辖岗）：在进度条下单独一行写清口径覆盖哪些部门，避免和标题挤在一行
+						+ (MULTI && !SEES_ALL && tg.label ? '<span class="mrf-tr-scope">口径：' + esc(tg.label) + '</span>' : '')
 						+ '</div>' : '')
 					+ '</div>';
 			}

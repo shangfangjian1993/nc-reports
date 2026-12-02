@@ -5454,6 +5454,18 @@
 	white-space: nowrap;
 }
 
+.mrf-kpi .mrf-target-rate .mrf-tr-top b {
+	white-space: nowrap;
+}
+
+/* 1.32.3 兼岗：达成率口径（覆盖哪些部门）单独一行 */
+.mrf-target-rate .mrf-tr-scope {
+	display: block;
+	margin-top: 5px;
+	color: var(--mrf-muted);
+	font-size: 12px;
+}
+
 /* 轨道 + 填充：填充条用一个 ::after，不依赖 background 简写，
    也不用嵌套 <b>（那会继承 .mrf-kpi b 的 25px 大数字样式）。 */
 /* 轨道色用 --mrf-ink 混透明，不要用 --mrf-line：
