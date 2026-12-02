@@ -119,7 +119,17 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
   另核对 `me.mustReport`、dashboard `team.total/pending` 只算应交、`/api/team` 的 `rows`（应交 + 本周交过的）与 `due` / `total` / `submitted`。
 - 1.32.2 已交口径：`/api/team` 的 `submitted` 只认 `submitted_at>0`，草稿行显示核对（作废 →「未提交」且不给内容）、另跑上周一轮；
   `dashboard.submitGaps.gap = team.total − team.submitted`；全辖视角 `weekStats.invest` = 本周已提交周报投放之和。
+- 1.32.3 兼岗显示层与切周：每个账号核对 `me.scopeAll / me.area`（各岗位范围并集）与 `dashboard.target.depts`（目标达成率覆盖的三级部门，
+  并集、每部一次，镜像 `TARGETS` = 种子 `org_config.targets`）；侧栏 `/overview` 里 `mrf-nav-role is-multi` 行数 = 兼岗岗位数（单岗位 0）；
+  `/api/team` 的 `nav`（prev / next / current / isCurrent，本周 next 为空）；同一份周报各视角标签一致（以 gm 为准，本周 / 上周 / 2019-W01 各一轮），
+  截止后已提交 =「已提交」+ `closed`；`/api/team?weekKey=<下周>` → 400 `future-week`、非法周次 → 400 `bad-week`（无团队权仍 403）。
 - 明细 JSON：`~/ncr-staging/permcheck-last.json`。
+
+## 全新安装验证（1.32.3 做过一次，临时实例已删）
+
+需要验证「全新安装」时不要动 `~/ncr-staging`，另起一个临时实例（compose 项目名 `ncr-fresh`、端口 18089、目录 `~/ncr-fresh`，
+同样的 nextcloud:35-apache + mariadb:10.11 镜像，worktree 的 `reports/` 只读挂到 `custom_apps/reports`），
+`occ app:enable reports` 后核对表 / 迁移 / 接口，最后 `docker compose -p ncr-fresh … down -v` 并删目录。结论见 HANDOFF §18。
 
 ## 截图 `staging-shots-v131.sh`
 
