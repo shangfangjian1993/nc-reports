@@ -187,8 +187,11 @@ body[data-themes*="dark"] #mrf {
 	letter-spacing: 0;
 }
 
+/* 空值「—」：比真数字小一号，但行高与真数字一致，指标名不掉行 */
 #mrf .mrf-kpi > b.is-empty {
+	font-size: var(--ds-fs-title);
 	font-weight: 400;
+	line-height: 32px;
 	color: var(--ds-ink-3);
 	opacity: 1;
 }
@@ -636,6 +639,22 @@ body[data-themes*="dark"] #mrf {
 	font-size: var(--ds-fs-aux);
 	font-weight: 400;
 	color: var(--ds-ink-2);
+}
+
+/* 周报数字输入：输入框本身已有 1.33 的边框，去掉 1.32.4 下划线式外框的底线与聚焦光晕，避免双线（排布不变） */
+#mrf .mrf-metric,
+#mrf .mrf-blk .mrf-metric {
+	border-bottom-color: transparent;
+}
+
+#mrf .mrf-metric:focus-within {
+	border-color: transparent;
+	box-shadow: none;
+}
+
+#mrf .mrf-metric-input input {
+	font-size: var(--ds-fs);
+	font-weight: 400;
 }
 
 #mrf .mrf-metric-input em {
@@ -1170,6 +1189,11 @@ body[data-themes*="dark"] #mrf {
 		font-size: 22px;
 	}
 
+	#mrf .mrf-kpi > b.is-empty {
+		font-size: 18px;
+		line-height: 25px;
+	}
+
 	#mrf .mrf-deptcard-main b {
 		font-size: 18px;
 	}
@@ -1211,8 +1235,16 @@ body[data-themes*="dark"] #mrf {
 	}
 
 	#mrf .mrf-nav-link {
-		gap: 3px;
+		gap: 0;
 		padding: 0 6px 0 2px;
 		white-space: nowrap;
+	}
+
+	/* 图标容器 34 → 26（图形 18px），省出的宽度留给项与项之间 */
+	#mrf .mrf-nav-icon {
+		flex: 0 0 26px;
+		width: 26px;
+		height: 26px;
+		padding: 4px;
 	}
 }
