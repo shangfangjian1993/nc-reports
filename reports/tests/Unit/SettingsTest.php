@@ -59,9 +59,12 @@ final class SettingsTest extends BaseTestCase {
 	/* ---------- 整份覆盖前留备份 org_config_prev ---------- */
 
 	public function testSaveBacksUpPreviousConfig(): void {
-		// 第一次保存：覆盖前没有旧值，org_config_prev 为空
-		$this->save(['root' => '华中业务部']);
+		// 第一次保存：覆盖前没有旧值，org_config_prev 保持为空（1.33.1 起不再写空串，也就不会冲掉已有备份）
 		$cfg = \OCP\Server::get(\OCP\IConfig::class);
+		$cfg->deleteAppValue('reports', 'org_config_prev'); // 内存版 appconfig 跨用例共享，先清掉别的用例留下的备份
+		$cfg->deleteAppValue('reports', 'org_config');
+		Settings::flush();
+		$this->save(['root' => '华中业务部']);
 		$this->assertSame('', $cfg->getAppValue('reports', 'org_config_prev', ''), '首次保存前没有旧配置可备份');
 
 		// 第二次保存：org_config_prev 应是「覆盖前那份完整配置」
@@ -71,6 +74,24 @@ final class SettingsTest extends BaseTestCase {
 		$this->assertSame('华中业务部', $prev['root'] ?? null, 'org_config_prev 应保留覆盖前的 root');
 		// 当前 org_config 已是新值
 		$this->assertSame('新本部', Settings::config()['root']);
+	}
+
+	public function testResetThenSaveKeepsBackupOfLastRealConfig(): void {
+		// 恢复出厂会把当前配置存进 org_config_prev 再删 org_config；
+		// 之后的第一次保存不能用空串把这份备份冲掉（1.33.1）
+		$this->save(['root' => '甲本部']);
+		$this->save(['root' => '乙本部']);
+		Settings::reset();
+		Settings::flush();
+		$cfg = \OCP\Server::get(\OCP\IConfig::class);
+		$prev = json_decode($cfg->getAppValue('reports', 'org_config_prev', ''), true);
+		$this->assertSame('乙本部', $prev['root'] ?? null, 'reset 前应把当前配置备份到 org_config_prev');
+
+		$this->save(['root' => '丙本部']);
+		$prev = json_decode($cfg->getAppValue('reports', 'org_config_prev', ''), true);
+		$this->assertIsArray($prev, 'reset 后第一次保存不能把 org_config_prev 写成空串');
+		$this->assertSame('乙本部', $prev['root'] ?? null);
+		$this->assertSame('丙本部', Settings::config()['root']);
 	}
 
 	/* ---------- 乐观锁 expectedAt ---------- */

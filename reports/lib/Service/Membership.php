@@ -21,7 +21,8 @@ use OCP\IUserManager;
  *           每次增删都写审计；不再创建、加入或删除任何「岗位-部门」组。
  *
  * 其他组（成员池、信审组、管理员组、旧岗位组、别的应用的组）一律不动。
- * 旧岗位组留着，等用户确认后再删（回滚到 1.31.7 时还要用），体检里会列出来。
+ * 1.32.5 起体检不再列「残留的旧岗位组」（生产已于 12-02 删除，岗位组名配置与导入命令已删）。
+ * 注意：managed_groups 里若记着旧岗位组名，isDeptGroup 会把它当老部门组（1.32.5 去掉了排除），调部门时会被退出。
  * 改过的部门组名记在 appconfig 的 managed_groups 里，改名后还能把老部门组清理掉。
  */
 class Membership {
@@ -351,7 +352,7 @@ class Membership {
 	/**
 	 * 体检：配置与人员归属里需要人工处理的地方（只读）。
 	 *
-	 * @return array{missingGroups: array, noDept: array, noSupervisor: array, scopeMismatch: array, badRoles: array, legacyGroups: array, total: int}
+	 * @return array{missingGroups: array, noDept: array, noSupervisor: array, scopeMismatch: array, badRoles: array, total: int}
 	 */
 	public function health(): array {
 		// 1. 配置里写了、Nextcloud 里不存在的组

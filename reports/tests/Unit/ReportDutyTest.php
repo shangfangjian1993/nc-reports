@@ -5,15 +5,12 @@ declare(strict_types=1);
 namespace OCA\MsflReport\Tests\Unit;
 
 use OCA\MsflReport\BackgroundJob\WeeklyReminder;
-use OCA\MsflReport\Db\AuditMapper;
 use OCA\MsflReport\Db\Report;
 use OCA\MsflReport\Db\ReportMapper;
-use OCA\MsflReport\Migration\AutoImportRoles;
 use OCA\MsflReport\Service\Membership;
 use OCA\MsflReport\Service\ReportDuty;
 use OCA\MsflReport\Service\ReportLock;
 use OCA\MsflReport\Service\Role;
-use OCA\MsflReport\Service\RoleImporter;
 use OCA\MsflReport\Service\RoleStore;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IConfig;
@@ -21,10 +18,8 @@ use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
-use OCP\Migration\IOutput;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\Notification\INotification;
-use Psr\Log\LoggerInterface;
 
 /**
  * 1.32.1「只有客户经理、业务主管需要写周报」与「岗位表为空时升级自动导入」。
@@ -32,7 +27,6 @@ use Psr\Log\LoggerInterface;
  *   - Role::mustReport：各岗位、兼岗、无岗位记录的成员池用户、系统管理员；
  *   - ReportDuty::tally：应交 / 已交 / 未交只算需要写周报的人；
  *   - ReportDuty::dueUsers + WeeklyReminder::remind：催报名单；
- *   - AutoImportRoles：空表 → 导入；非空 → 不动；幂等。
  */
 final class ReportDutyTest extends BaseTestCase {
 

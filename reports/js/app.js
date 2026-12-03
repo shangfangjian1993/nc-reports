@@ -3771,7 +3771,7 @@
 		}
 	}
 
-	/** 体检块：六类问题，每类一个可折叠清单 */
+	/** 体检块：五类问题，每类一个可折叠清单（1.32.5 起后端不再返回 legacyGroups） */
 	function healthHtml(h) {
 		if (!h) {
 			return '';
@@ -3781,13 +3781,12 @@
 			['noDept', '成员池里没有部门组的人', function (x) { return x.name + '（' + x.roleLabel + '）'; }],
 			['noSupervisor', '有成员但没有业务主管的三级部门', function (x) { return x.name + '（' + x.members + ' 人）'; }],
 			['scopeMismatch', '岗位范围与部门组不一致（兼岗时属正常，请核对）', function (x) { return x.name + '：' + x.role + ' / 部门组 ' + x.deptLabel; }],
-			['badRoles', '失效的岗位记录（账号不存在或范围已失效）', function (x) { return x.uid + '：' + x.role + '（' + x.reason + '）'; }],
-			['legacyGroups', '残留的旧岗位组（确认导入无误、不再回滚后可在 Nextcloud 里删除）', function (x) { return x.group + '（' + x.members + ' 人）'; }]
+			['badRoles', '失效的岗位记录（账号不存在或范围已失效）', function (x) { return x.uid + '：' + x.role + '（' + x.reason + '）'; }]
 		];
 		var html = '<div class="mrf-health">';
 		blocks.forEach(function (b) {
 			var list = h[b[0]] || [];
-			html += '<details class="mrf-setdetails"' + (list.length && b[0] !== 'legacyGroups' ? ' open' : '') + '>'
+			html += '<details class="mrf-setdetails"' + (list.length ? ' open' : '') + '>'
 				+ '<summary>' + esc(b[1]) + ' <span class="mrf-scopetag' + (list.length ? ' is-warn' : '') + '">' + list.length + '</span></summary>';
 			if (list.length) {
 				html += '<div class="mrf-chips">' + list.slice(0, 60).map(function (x) {
@@ -4550,7 +4549,7 @@
 			reset.addEventListener('click', function () {
 				confirmDialog({
 					title: '恢复出厂配置',
-					body: '当前的部门结构与组名映射会被覆盖，项目数据不受影响。',
+					body: '当前的部门结构、成员池与信审组会恢复为出厂值（当前配置会留一份备份），项目数据与岗位不受影响。',
 					okText: '恢复默认',
 					danger: true
 				}).then(function (ok) {

@@ -245,9 +245,13 @@ class Settings {
 		}
 
 		$config = Server::get(IConfig::class);
-		// 整份覆盖前，先把当前那份备份到 org_config_prev（可恢复）；再写新值
+		// 整份覆盖前，先把当前那份备份到 org_config_prev（可恢复）；再写新值。
+		// 当前没有已存配置（全新安装，或刚「恢复出厂」删掉了 org_config）时不动 org_config_prev：
+		// 1.32.5 原写法会用空串覆盖它，「恢复出厂 → 保存」后 reset 时留的那份备份就没了（1.33.1 修）
 		$prevRaw = (string)$config->getAppValue(Application::APP_ID, self::KEY, '');
-		$config->setAppValue(Application::APP_ID, self::KEY_PREV, $prevRaw);
+		if ($prevRaw !== '') {
+			$config->setAppValue(Application::APP_ID, self::KEY_PREV, $prevRaw);
+		}
 		$config->setAppValue(
 			Application::APP_ID,
 			self::KEY,
