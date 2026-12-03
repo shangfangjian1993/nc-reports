@@ -673,12 +673,6 @@
 	border: 0;
 }
 
-.mrf-hero.is-todo {
-	background: var(--mrf-warn-soft);
-	background: color-mix(in srgb, var(--mrf-warn) 12%, var(--mrf-bg));
-	border-color: var(--mrf-warn-line);
-}
-
 .mrf-hero-text {
 	min-width: 0;
 }
@@ -3463,7 +3457,7 @@
 	border: 0;
 	background: transparent;
 	color: var(--mrf-muted);
-	font-size: 14px;
+	font-size: 12px;
 	line-height: 1;
 	cursor: pointer;
 }
@@ -5970,14 +5964,14 @@
 
 /* 1.32.2：省行是本省合计，三级部门作为省下明细缩进显示（两层不相加） */
 .mrf-dist-gap .mrf-dist-row.is-l2 span {
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .mrf-dist-gap .mrf-dist-row.is-l2 small,
 .mrf-chip.is-draft small {
 	margin-left: 6px;
 	color: var(--mrf-muted);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 400;
 }
 
@@ -6102,7 +6096,7 @@
 
 #mrf-history-view h3 {
 	margin: 12px 0 4px;
-	font-size: 14px;
+	font-size: 15px;
 }
 
 #mrf-history-view p {

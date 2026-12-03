@@ -82,15 +82,6 @@ abstract class BaseTestCase extends TestCase {
 					['id' => 'jx1', 'name' => '江西一部'],
 				]],
 			],
-			'roleGroups' => [
-				'gm' => ['总经理'],
-				'gm_assist' => ['总经理助理'],
-				'channel' => ['渠道经理'],
-				'ops' => ['运营经理'],
-				'director' => ['区域总监'],
-				'supervisor' => ['业务主管'],
-				'am' => ['客户经理'],
-			],
 		];
 		Server::get(IConfig::class)->setAppValue(
 			'reports',

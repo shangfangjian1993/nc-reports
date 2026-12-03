@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OCA\MsflReport\Tests\Unit;
 
-use OCA\MsflReport\Service\LegacyRoleGroups;
 use OCA\MsflReport\Service\Role;
 
 /**
@@ -177,41 +176,4 @@ final class RoleTest extends BaseTestCase {
 		$this->assertNotContains('业务主管-湖北一部', $names, '1.32 不再建议建岗位组');
 	}
 
-	// ---------------------------------------------------------------- 旧岗位组解析（只给导入器 / 体检用）
-
-	public function testLegacyImportEachRecognizedGroupBecomesARow(): void {
-		$this->useConfig();
-		$plan = LegacyRoleGroups::rowsFor(['staff', '业务主管-湖北二部', '业务主管-湖北三部', '湖北一部']);
-		$this->assertSame([
-			['roleId' => 'supervisor', 'dept' => 'hb2', 'group' => '业务主管-湖北二部'],
-			['roleId' => 'supervisor', 'dept' => 'hb3', 'group' => '业务主管-湖北三部'],
-		], $plan['rows'], '两个组合组 → 两条（兼岗），不再只取其一');
-	}
-
-	public function testLegacyImportUsesDeptGroupWhenNoHint(): void {
-		$this->useConfig();
-		$map = static fn (array $plan): array => array_map(static fn (array $r): array => [$r['roleId'], $r['dept']], $plan['rows']);
-		$this->assertSame([['am', 'hb2']], $map(LegacyRoleGroups::rowsFor(['客户经理', '湖北二部'])));
-		$this->assertSame([['director', 'jx']], $map(LegacyRoleGroups::rowsFor(['区域总监', '江西业务部'])));
-	}
-
-	public function testLegacyImportSkipsRowWithoutValidScope(): void {
-		$this->useConfig();
-		$plan = LegacyRoleGroups::rowsFor(['staff', '业务主管', '总经理', 'managers']);
-		$this->assertSame([['gm', '']], array_map(static fn (array $r): array => [$r['roleId'], $r['dept']], $plan['rows']));
-		$this->assertCount(1, $plan['skipped'], '「业务主管」没有部门组 → 跳过并给原因');
-		$this->assertStringContainsString('三级部门', $plan['skipped'][0]['reason']);
-	}
-
-	public function testLegacyAliasWithSpacesAndFullWidthDash(): void {
-		$this->useConfig();
-		$this->assertTrue(LegacyRoleGroups::isRoleGroup('业务主管 － 湖北一部'));
-		$this->assertFalse(LegacyRoleGroups::isRoleGroup('湖北一部'));
-		$this->assertFalse(LegacyRoleGroups::isRoleGroup('staff'));
-		$plan = LegacyRoleGroups::rowsFor(['业务主管 － 湖北一部', '区域总监-湖北业务部']);
-		$this->assertSame([['supervisor', 'hb1'], ['director', 'hb']], array_map(
-			static fn (array $r): array => [$r['roleId'], $r['dept']],
-			$plan['rows']
-		));
-	}
 }

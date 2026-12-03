@@ -21,7 +21,7 @@ use PHPUnit\Framework\TestCase;
  * 这是「一改就是几十个人归属」的核心写操作，校验分支又多，
  * 光靠手工点很容易漏掉一条，所以这里把每条拒绝路径都锁住。
  *
- * 用 PHPUnit 的 createMock 造一个内存版的 Nextcloud：
+ * 用 PHPUnit 的 createStub 造一个内存版的 Nextcloud（无 expectations，用 stub 更贴切，PHPUnit 13 不再告警）：
  * 不碰线上组，跑完不留痕迹。
  */
 final class MembershipTest extends BaseTestCase {
@@ -58,7 +58,7 @@ final class MembershipTest extends BaseTestCase {
 		$absent = &$this->absent;
 
 		// 组管理器
-		$gm = $this->createMock(IGroupManager::class);
+		$gm = $this->createStub(IGroupManager::class);
 		// get 时自动建组：真实 Nextcloud 里旧部门组本来就存在，
 		// mock 若返回 null，assign 就找不到旧组，「退掉旧组」的逻辑看着像没生效。
 		$gm->method('get')->willReturnCallback(function ($gid) use (&$groups, &$members, &$absent) {
@@ -95,7 +95,7 @@ final class MembershipTest extends BaseTestCase {
 		$this->groupManager = $gm;
 
 		// 用户管理器
-		$um = $this->createMock(IUserManager::class);
+		$um = $this->createStub(IUserManager::class);
 		$um->method('get')->willReturnCallback(function ($uid) use (&$members): ?IUser {
 			if (!isset($members[(string)$uid])) {
 				return null;
@@ -106,7 +106,7 @@ final class MembershipTest extends BaseTestCase {
 
 		// 配置：只关心 appconfig 的读写
 		$store = [];
-		$cfg = $this->createMock(IConfig::class);
+		$cfg = $this->createStub(IConfig::class);
 		$cfg->method('getAppValue')->willReturnCallback(
 			static function (string $app, string $key, string $default = '') use (&$store): string {
 				return $store[$app][$key] ?? $default;
@@ -132,14 +132,14 @@ final class MembershipTest extends BaseTestCase {
 	/**
 	 * 造一个内存版的组：加退成员时同步到测试用的成员表。
 	 *
-	 * 用 createMock 而不是手写实现类——IGroup 有十几个方法，
-	 * 手写漏一个就是 fatal error，mock 由 PHPUnit 补齐其余的。
+	 * 用 createStub 而不是手写实现类——IGroup 有十几个方法，
+	 * 手写漏一个就是 fatal error，stub 由 PHPUnit 补齐其余的。
 	 *
 	 * @param array<string, array{groups: string[], admin: bool}> $registry 共享的成员表引用
 	 */
 	private function makeFakeGroup(string $gid, array &$registry): IGroup {
 		$members = [];
-		$g = $this->createMock(IGroup::class);
+		$g = $this->createStub(IGroup::class);
 		$g->method('getGID')->willReturn($gid);
 		// inGroup 查共享的成员表：测试里的用户是先在成员表里建好的，
 		// 组对象本身不知道他。查组自己的名单会误判「不在组」，
@@ -192,7 +192,7 @@ final class MembershipTest extends BaseTestCase {
 	 * 造一个内存版的用户。
 	 */
 	private function makeFakeUser(string $uid): IUser {
-		$u = $this->createMock(IUser::class);
+		$u = $this->createStub(IUser::class);
 		$u->method('getUID')->willReturn($uid);
 		$u->method('getDisplayName')->willReturn($uid);
 		return $u;
@@ -432,8 +432,7 @@ final class MembershipTest extends BaseTestCase {
 		$this->assertSame(['hb2'], array_column($h['noSupervisor'], 'id'));
 		$this->assertSame(['dual'], array_column($h['scopeMismatch'], 'uid'));
 		$this->assertSame(['ghost'], array_column($h['badRoles'], 'uid'));
-		$this->assertSame(['业务主管-湖北三部'], array_column($h['legacyGroups'], 'group'));
-		$this->assertSame(1, $h['legacyGroups'][0]['members']);
+		$this->assertArrayNotHasKey('legacyGroups', $h, '1.32 不再体检旧岗位组');
 		$this->assertGreaterThan(0, $h['total']);
 	}
 }

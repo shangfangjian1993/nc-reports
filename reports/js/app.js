@@ -345,13 +345,16 @@
 		return hay.indexOf(q.toLowerCase()) >= 0;
 	}
 
-	function emptyState(title, desc, actionHtml) {
-		return '<div class="mrf-empty-state">'
+	function emptyState(title, desc, actionLabel) {
+		var html = '<div class="mrf-empty-state">'
 			+ '<div class="mrf-empty-mark" aria-hidden="true">∅</div>'
 			+ '<b>' + esc(title) + '</b>'
-			+ (desc ? '<p>' + esc(desc) + '</p>' : '')
-			+ (actionHtml ? '<div class="mrf-empty-act">' + actionHtml + '</div>' : '')
-			+ '</div>';
+			+ (desc ? '<p>' + esc(desc) + '</p>' : '');
+		if (actionLabel) {
+			html += '<div class="mrf-empty-act"><button type="button" class="mrf-btn" data-empty-action>' + esc(actionLabel) + '</button></div>';
+		}
+		html += '</div>';
+		return html;
 	}
 
 	/**
@@ -430,7 +433,7 @@
 	 * 左边放当前页面的上下文，右边放页面级主操作。
 	 * 页面切换时必须重置，否则上一页的按钮会残留。
 	 */
-	function setToolbar(title, meta, actions, metaHtml, midHtml) {
+	function setToolbar(title, meta, actionLabel, metaText, midHtml) {
 		var start = document.getElementById('mrf-tb-start');
 		var mid = document.getElementById('mrf-tb-mid');
 		var end = document.getElementById('mrf-tb-end');
@@ -440,19 +443,23 @@
 		}
 		// 页面自带工具栏时（如设置页的 .mrf-sethead）传空，
 		// 整个工具栏隐藏，避免叠两层。
+		// actionLabel / metaText 为纯文本，内部自动 esc()；
+		// midHtml 为工具栏中间的搜索/筛选控件，仅允许已转义的静态片段。
 		if (bar) {
 			bar.classList.toggle('is-empty',
-				!title && !meta && !actions && !metaHtml && !midHtml);
+				!title && !meta && !actionLabel && !metaText && !midHtml);
 		}
 		start.innerHTML = (title
 			? '<span class="mrf-toolbar-title">' + esc(title) + '</span>'
 			: '')
 			+ (meta ? '<span class="mrf-toolbar-meta">' + esc(meta) + '</span>' : '')
-			+ (metaHtml || '');
+			+ (metaText ? '<span class="mrf-toolbar-meta">' + esc(metaText) + '</span>' : '');
 		if (mid) {
 			mid.innerHTML = midHtml || '';
 		}
-		end.innerHTML = actions || '';
+		end.innerHTML = (actionLabel
+			? '<button type="button" class="mrf-btn sm" data-toolbar-action>' + esc(actionLabel) + '</button>'
+			: '');
 	}
 
 	function api(path, method, body) {
@@ -547,13 +554,13 @@
 	}
 
 	/**
-	 * KPI 主数字。有真实数据才用大字号；空值降级成「暂无」。
+	 * KPI 主数字。有真实数据才用大字号；空值降级成「—」。
 	 * 满屏的 0 和「—」会把真正有数的项淹掉，这是概览页最大的噪音源。
 	 */
 	function kpiNum(value, unit) {
 		var v = Number(value || 0);
 		if (!v) {
-			return '<b class="is-empty">暂无</b>';
+			return '<b class="is-empty">—</b>';
 		}
 		return '<b>' + num(v) + (unit ? '<small>' + unit + '</small>' : '') + '</b>';
 	}
@@ -671,7 +678,7 @@
 
 			/* ---- 业务 KPI：只放业务指标（金额/个数），不放进度类 ----
 			   进度类（谁没交）已合并进「提交进度」板块，不再占 KPI 位。
-			   空值不占位：全空就整格不出现，避免两个「暂无」占着最贵的视觉位置。 */
+			   空值不占位：全空就整格不出现，避免两个「—」占着最贵的视觉位置。 */
 			var tg = data.target || {};
 			var kpiCells = '';
 			/* 顺序：先金额后个数 —— 两格金额并排，个数格单独收尾，
@@ -744,15 +751,8 @@
 			html += projects.length ? projectList(recent) : emptyState(
 				'还没有项目',
 				'项目台账是这里的核心，先建一个试试。',
-				CAN.create ? '<button type="button" class="mrf-btn" id="mrf-dash-new-project">新建项目</button>' : ''
+				CAN.create ? '新建项目' : ''
 			);
-			// 概览页的「新建项目」：跳到项目页并自动打开新建表单
-			var dashNew = document.getElementById('mrf-dash-new-project');
-			if (dashNew) {
-				dashNew.addEventListener('click', function () {
-					window.location.href = url('/projects') + '?new=1';
-				});
-			}
 			html += '</div></section>';
 
 			html += '<aside class="mrf-side">';
@@ -770,6 +770,13 @@
 			setToolbar('概览', data.week ? data.week.label : '');
 			view.innerHTML = html;
 			bindProjectRows();
+			// 概览页的「新建项目」：跳到项目页并自动打开新建表单（emptyState 按钮已 esc，此处绑定点击）
+			var dashNew = view.querySelector('[data-empty-action]');
+			if (dashNew) {
+				dashNew.addEventListener('click', function () {
+					window.location.href = url('/projects') + '?new=1';
+				});
+			}
 		}).catch(function (err) {
 			view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
 		});
@@ -937,7 +944,7 @@
 			html += '<a class="mrf-deptcard" href="' + href + '">';
 			// 人数只在组织页展示（1.32.4）：这里按主岗每人一次，组织页按岗位位置，两处数字对不上
 			html += '<div class="mrf-deptcard-head"><b>' + esc(d.name) + '</b></div>';
-			// 主数字：没在管资产就整行不出现 —— 四个部门全写「暂无」更吵
+			// 主数字：没在管资产就整行不出现 —— 四个部门全写「—」更吵
 			if (d.activeAmount) {
 				html += '<div class="mrf-deptcard-main"><span>在管</span>'
 					+ '<b>' + amt(d.activeAmount) + '<em>万元</em></b></div>';
@@ -2366,10 +2373,8 @@
 			setToolbar(
 				SCOPE === 'self' ? '我的租赁项目' : '租赁项目',
 				'',
-				(CAN.create
-					? '<button type="button" class="mrf-btn sm" id="mrf-new-project">新建项目</button>'
-					: '<span class="mrf-scopetag">' + esc(scopeTag()) + '</span>'),
-				'<span class="mrf-toolbar-meta" id="mrf-proj-count">' + projects.length + '</span>',
+				CAN.create ? 新建项目 : '',
+				String(projects.length),
 				'<input type="search" id="mrf-proj-q" class="mrf-tb-search" placeholder="搜索项目和客户"'
 					+ ' value="' + esc(state.projQuery) + '" aria-label="搜索项目">'
 				+ (canFilter
@@ -2431,7 +2436,7 @@
 						wrap.innerHTML = emptyState('这个筛选下还没有项目', '换个部门，或点右上角新建。');
 					} else {
 						wrap.innerHTML = emptyState('还没有项目', '项目台账是这里的核心，先建一个试试。',
-							CAN.create ? '<button type="button" class="mrf-btn" id="mrf-empty-new">新建第一个项目</button>' : '');
+							CAN.create ? '新建第一个项目' : '');
 					}
 				} else {
 					wrap.innerHTML = projectList(pageItems);
@@ -2445,7 +2450,7 @@
 							+ '</div>';
 					}
 				}
-				var count = document.getElementById('mrf-proj-count');
+				var count = view.querySelector('.mrf-toolbar-meta');
 				if (count) {
 					count.textContent = total === projects.length
 						? String(projects.length)
@@ -2462,7 +2467,7 @@
 						paintList();
 					});
 				});
-				var emptyNew = document.getElementById('mrf-empty-new');
+				var emptyNew = wrap.querySelector('[data-empty-action]');
 				if (emptyNew) {
 					emptyNew.addEventListener('click', function () {
 						var slot = document.getElementById('mrf-project-form');
@@ -2525,7 +2530,7 @@
 				});
 			}
 
-			var newBtn = document.getElementById('mrf-new-project');
+			var newBtn = document.querySelector('[data-toolbar-action]');
 			if (newBtn) {
 				newBtn.addEventListener('click', function () {
 					var slot = document.getElementById('mrf-project-form');
@@ -2903,7 +2908,7 @@
 			box.innerHTML = emptyState(
 				'还没有任务',
 				'把要跟的事拆成任务，汇报时能直接带进去。',
-				'<button type="button" class="mrf-btn" id="mrf-empty-new-task">添加任务</button>'
+				'添加任务'
 			);
 			return;
 		}
@@ -3046,7 +3051,7 @@
 		}
 
 		// 空状态里的「添加任务」：复用同一个表单，行为跟右上角那个按钮一致
-		var emptyTaskBtn = document.getElementById('mrf-empty-new-task');
+		var emptyTaskBtn = document.querySelector('[data-empty-action]');
 		if (emptyTaskBtn) {
 			emptyTaskBtn.addEventListener('click', function () {
 				if (newTaskBtn) {
@@ -3165,7 +3170,7 @@
 				: emptyState(
 					'本部还没有人',
 					'总经理、总经理助理、渠道经理、运营经理属于本部，在设置里归位。',
-					CAN_CONFIGURE ? '<a class="mrf-btn" href="' + url('/settings') + '?tab=members">去设置</a>' : ''
+					CAN_CONFIGURE ? '去设置' : ''
 				)) + '</div>';
 
 			(data.depts || []).forEach(function (d) {
@@ -3239,6 +3244,13 @@
 			html += '</aside></div>';
 			setToolbar('组织', num(data.total) + ' 人');
 			view.innerHTML = html;
+			// 组织页空状态「去设置」按钮（emptyState 已 esc 文本，此处绑定跳转）
+			var emptyOrgAct = view.querySelector('[data-empty-action]');
+			if (emptyOrgAct) {
+				emptyOrgAct.addEventListener('click', function () {
+					window.location.href = url('/settings') + '?tab=members';
+				});
+			}
 		}).catch(function (err) {
 			view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
 		});

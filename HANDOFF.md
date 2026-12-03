@@ -2,7 +2,9 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-02
-> 仓库版本：**1.31.7**（生产仍是 1.31.6，1.31.7 尚未部署）
+> 仓库版本：**1.32.5**（本轮工程改进在工作区，**未提交、未部署**；生产仍是 1.32.4，见 §17–§21；版本号以 `reports/appinfo/info.xml` 为准）
+> 本轮改动：CSS 收敛+去重（须升版本，已升 1.32.5）、行尾统一 `.gitattributes`+LF、PHP 版本收敛（`<php min-version="8.4">`，8.4/8.5 实测）、PHPUnit 13.4 notice 清零（`createStub`）、`POST /api/settings|reset` **留痕 `entity=settings` + `org_config_prev` 备份**、文档去漂移+**`HANDOFF-v1.19.md`→`HANDOFF.md`**。
+> 单测：`bash scripts/test.sh` → **209 tests / 802 assertions**（1.32.4 基线 208/798 + 本轮文档/工程改动 +1；不再在正文硬编码历史数字）
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -17,7 +19,7 @@ git log --oneline | head -20
 # 2. 跑静态自检（部署前必过，见 §5.1；类检查在 staging 容器里跑，不碰生产）
 bash scripts/sanity.sh
 
-# 3. 跑单元测试（119 个用例；fnOS 本机 docker 跑，不碰生产，见 §5.9）
+# 3. 跑单元测试（见 `scripts/test.sh` 输出；当前 209 用例/802 断言；fnOS 本机 docker 跑，不碰生产，见 §5.9）
 bash scripts/test.sh
 
 # 4. 本地 UI 预览 + 截图 + 溢出探针
@@ -55,7 +57,7 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 | 组织 | 组织架构树 + 岗位说明 + 人员卡片 |
 | 设置 | 部门树、岗位组名、成员池、信审组、人员归属（可批量导入） |
 
-**技术栈刻意简单**：PHP 8.5 + 原生 JS，无框架、无 npm、无构建、无 gitignore 之外的工程化。
+**技术栈刻意简单**：PHP **8.4+**（`info.xml` `<php min-version="8.4">` + 根 `composer.json` `>=8.4.1`；**运行/测试/部署以 PHP 8.5 为准**，测试镜像 `php:8.5-cli`；代码无 8.5 专有语法，8.4 也能过 `php -l` + PHPUnit，但未在真实 Nextcloud 8.4 上实测）+ 原生 JS，无框架、无 npm、无构建、无 gitignore 之外的工程化。
 改完直接部署，没有 CI。
 
 ### 关键约束（别改坏）
@@ -83,32 +85,35 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 ├── reports/                  ← Nextcloud 应用本体（部署的就是它）
 │   ├── appinfo/
 │   │   ├── info.xml          版本号、导航、后台任务注册
-│   │   └── routes.php        32 条路由（页面 7 + 接口 25）
+│   │   └── routes.php        34 条路由（页面 7 + 接口 27）
 │   ├── lib/
 │   │   ├── AppInfo/Application.php
 │   │   ├── Controller/
 │   │   │   ├── BaseApiController.php    公共：身份、准入、留痕
-│   │   │   ├── ReportApiController.php  周报（578 行）
-│   │   │   ├── ProjectApiController.php 项目（573 行）
-│   │   │   ├── TaskApiController.php    任务（164 行）
-│   │   │   ├── OrgApiController.php     组织（156 行）
+│   │   │   ├── ReportApiController.php  周报（~520 行）
+│   │   │   ├── ProjectApiController.php 项目（~485 行）
+│   │   │   ├── TaskApiController.php    任务（~190 行）
+│   │   │   ├── OrgApiController.php     组织（~175 行）
 │   │   │   ├── PageController.php       页面
 │   │   │   └── SettingsController.php   配置与人员归属
-│   │   ├── Db/               Project / Report / Task / Audit / StageLog(WIP) + 各自 Mapper
-│   │   ├── Migration/        6 个迁移（最新 Version11900… 是 WIP）
+│   │   ├── Db/               Project / Report / Task / Audit / StageLog / RoleAssignment + 各自 Mapper
+│   │   ├── Migration/        9 个迁移（无 post-migration 修复步，AutoImportRoles 已随 1.32.5 移除）
 │   │   ├── Service/
-│   │   │   ├── Settings.php  组织配置（appconfig 一行 JSON）
+│   │   │   ├── Settings.php  组织配置（appconfig 一行 JSON，无 roleGroups）
 │   │   │   ├── Org.php       部门树与组名反查
 │   │   │   ├── Role.php      岗位目录与识别
 │   │   │   ├── Policy.php    权限判定的唯一出口
 │   │   │   ├── Membership.php 人员归属写操作
 │   │   │   ├── ReportLock.php 周报锁定
-│   │   │   └── Week.php      周次与截止时间
+│   │   │   ├── ReportDuty.php 应交/已交/业绩口径
+│   │   │   ├── RoleStore.php 岗位表读写
+│   │   │   ├── Target.php 周投放目标达成率
+│   │   │   └── Week.php 周次与截止时间
 │   │   ├── BackgroundJob/WeeklyReminder.php  周五 15:30 催报
 │   │   └── Notification/Notifier.php
-│   ├── templates/main.php    单页外壳（85 行）
-│   ├── css/style.css         4740 行
-│   ├── js/app.js              4400 行
+│   ├── templates/main.php    单页外壳（133 行）
+│   ├── css/style.css         ~6000 行
+│   ├── js/app.js              ~4500 行
 │   └── tests/                 ★ 单元测试（在应用目录内，但**不部署**：deploy.sh 打包时排除）
 │       ├── bootstrap.php
 │       ├── phpunit.xml
@@ -400,7 +405,7 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 ### 组名规则
 
 > **1.32 起岗位改存岗位表（可兼岗），组名不再授予岗位，见 §14。** 下面的规则只描述 1.31 的旧岗位组，
-> 现在只用于一次性导入 `occ reports:roles:import` 与体检识别残留组。
+> `occ reports:roles:import` 命令已随 1.32.5 移除；体检不再识别旧岗位组。
 
 ```
 纯岗位组：  客户经理 / 业务主管 / 区域总监
@@ -433,7 +438,7 @@ Nextcloud 自定义 app（app id `reports`），给华中业务部做**租赁业
 ### 三个排除/提权相关的历史决策
 
 1. **`managers` 组不再提权成总经理**（v1.12.0）—— 之前任何在 `managers` 组的人自动是总经理，是个隐形提权通道。现在无岗位组的 staff 成员一律按「客户经理 · 未分配」
-2. **信审组是排除组不是岗位**（v1.12.0）—— 信审不参与周报与项目流程的任何节点，只是一个可配置的排除组（`Settings::creditDept()`，默认「信审经理」）。组内成员：打不开应用、不计入统计、不收催报、不进人员归属表
+2. **信审组是排除组不是岗位**（v1.12.0）—— 信审不参与周报与项目流程的任何节点，只是一个可配置的排除组（`Settings::creditDept()`；**代码出厂默认 `信审团队`**（`Settings::CREDIT_DEPT_NAME`），**单测用 `信审经理`**，**生产 `信审团队`→`信审经理`（§17 已改）**，**staging `信审经理`**）。组内成员：打不开应用、不计入统计、不收催报、不进人员归属表
 3. **`admin` 账号 = 系统管理员**（v1.12.0）—— 用户选了「B 方案：admin 固定只做系统管理员，业务另建账号」。chenfei 是总经理，业务线不受影响
 
 ---
@@ -449,9 +454,9 @@ sanity.sh 现在查 5 项（**全部在 fnOS 本机 / staging 跑，不碰生产
 ```
 1.  控制器里的短类名是否都有来源
 1b. 在 staging 容器里用反射把每个控制器类都加载一遍 + 检查每个参数类型是否存在
-2.  32 条路由 → 控制器 → 方法 是否对得上
+2.  34 条路由 → 控制器 → 方法 是否对得上
 2b. 有没有跨控制器调用（该搬进 Base 的没搬）
-3.  20 个业务方法是否都带 #[NoAdminRequired]
+3.  19 个业务方法是否都带 #[NoAdminRequired]
 ```
 
 **已接进 `deploy.sh` 的部署前检查，不过就不部署。** 改完代码先跑它。
@@ -475,10 +480,10 @@ OrgApiController        同上
 
 漏改任何一个 → 那个控制器的接口全 500。sanity.sh 的「跨控制器调用检查」和「类加载检查」能兜住一部分，但**改完一定要跑测试 + 手工打一遍接口**。
 
-### 5.3 `confirmDialog` 目前只支持纯文本
+### 5.3 `confirmDialog` 支持输入框（任务 A 已完成）
 
-`app.js` 里的 `confirmDialog({title, body, okText, danger})` 返回 `Promise<boolean>`。
-任务 A 需要「推进时填理由」，得扩展成支持一个输入框。建议加一个 `input` 选项：
+`app.js` 里的 `confirmDialog({title, body, okText, danger, input})` 已支持一个输入框；
+**无 `input` 时返回 `Promise<boolean>`；带 `input` 时 `false` 表示取消、`{name: value}` 表示确认**：
 
 ```js
 confirmDialog({
@@ -491,31 +496,16 @@ confirmDialog({
 });
 ```
 
-### 5.4 CRLF 换行
+（历史：§3 任务 A 的原始说明里「`confirmDialog` 目前只支持纯文本，需要扩展成输入框」**已实现**，那是归档原文。）
 
-**`css/style.css` 和 `js/app.js` 是 CRLF（Windows 换行）**，PHP 文件是 LF
-（但 `lib/Controller/` 和 `lib/BackgroundJob/` 下的 PHP 是 CRLF，`lib/Service/`、`lib/Db/` 是 LF —— 不统一，改之前先确认）。
+### 5.4 行尾统一（**已收敛为全 LF + `.gitattributes`**）
 
-用 `edit`/`write` 工具改 CRLF 文件会破坏换行，导致整个文件被 diff 成全变。**用 Python 脚本改**：
+仓库根有 `.gitattributes`：`* text=auto eol=lf`（+ 文本类型 eol=lf；二进制 `-text/binary`）。
+**当前检出全是 LF**：`css/style.css`、`js/app.js`、`lib/Controller/`、`lib/BackgroundJob/`、`lib/Service`、`lib/Db`、`tests`、`scripts` 均 LF；
+**不再有 CRLF 文件**（历史上有，现已 `git` 归一化；旧文档里「app.js/style.css CRLF + 必须用 Python 改」**对本仓库已失效**）。
 
-```python
-# 思路：读成 bytes → 归一化成 LF 做替换 → 写回时按原样恢复 CRLF
-raw = open(path, 'rb').read()
-crlf = raw.count(b'\r\n')
-t = raw.decode('utf-8').replace('\r\n', '\n')
-assert t.count(old) == 1, '匹配不到'      # 一定要断言唯一匹配
-t = t.replace(old, new)
-if crlf:
-    t = t.replace('\n', '\r\n')
-open(path, 'wb').write(t.encode('utf-8'))
-```
-
-> ⚠️ 之前文档里提到的 `.tools/crlf_edit.py` 与 `.tools/` 目录**在仓库里不存在**
-> （那是上一轮用完就删的一次性脚本）。按上面这段自己写一份即可，
-> 关键是「归一化 → 唯一匹配断言 → 按原换行写回」三步。
-
-改完用 `git diff --stat` 确认：正常应该是几十行，
-如果某个文件显示几百行全变，说明换行被破坏了，要还原重做。
+**仍保留「脚本改文件」的纪律**（对付大改、批量、保证唯一匹配）：读成 bytes → 唯一匹配断言 → 写回；
+或用 `edit` 工具。改完 `git diff --stat` 确认几十行而非全变。（`.tools/`、`.tools/crlf_edit.py` **不存在**。）
 
 ### 5.5 ⚠️ 改配置接口必须带全量字段
 
@@ -534,6 +524,11 @@ curl -s -u "$U:$T" -H 'OCS-APIRequest: true' "$B/api/settings" > /tmp/cfg.json
 ```
 
 或者干脆别用 curl 改配置 —— 走设置页的「保存配置」按钮，它本来就是全量提交。
+
+**配置保护（1.32.4 工程改进）**：`POST /api/settings` 与 `/api/settings/reset` 现在**留痕 + 留备份**——
+- `Settings::save()` 整份覆盖前把**当前那份原始 `org_config` 备份到 appconfig `org_config_prev`**（reset 重置前同样备份；不改 `org_config_at` 语义）；
+- `SettingsController::save/reset` 成功后写一条 `msflreport_audit`：**`entity=settings`、`action=update|reset`、`actor_*`、`detail`**（`AuditMapper::log` 失败不挡业务）。
+- 语义**仍是整份覆盖**（缺字段=重置为默认，**不是**保留），**不是字段级 PATCH**；**无跨并发乐观锁**（`org_config_at` 仅更新时间戳，不做 CAS）——多人同时改仍 last-write-wins，建议仍「先 GET 再整份 POST」。
 
 ### 5.6 视觉规范：照 Nextcloud 原生来（v1.24.0 起）
 
@@ -811,7 +806,7 @@ bash scripts/test.sh
 
 ## 6. 数据模型
 
-三张主表 + 留痕表（+ WIP 的阶段留痕表）：
+三张主表 + 留痕表 + 阶段留痕表 + 岗位表：
 
 ### `msflreport_reports`（周报）
 `user_id` / `week_key`（`2026-W48` 形式，唯一索引 user+week）/ `mood` / `invest_amount` / `lease_count` / `approve_count` / `visit_count` / `next_lease_count` / `next_lease_amount` / **`submitted_at`** / **`lock_state`** / 三个明细文本列 / `created_at` / `updated_at`
@@ -831,7 +826,7 @@ bash scripts/test.sh
 ### `msflreport_audit`（操作留痕）
 `entity` / `entity_id` / `action`（create/update/delete/restore/stage/submit/unlock/lock）/ `actor_id` / `actor_name` / `detail` / `created_at`
 
-### `msflreport_stage_log`（WIP，阶段留痕）
+### `msflreport_stage_log`（阶段留痕，v1.19 起）
 见 §3 任务 A
 
 ### 配置存在 appconfig
@@ -1505,7 +1500,7 @@ flock ~/ncr-staging/.lock -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scrip
 - `Role::context($groups, $isAdmin, $rows)`：`$rows = RoleStore::forUser($uid)`。返回 `roles`（每条：id / name / scope / dept3 / dept2 / can / label / rowId / dept）
   + 兼容字段（主岗 = rank 最高；`can` = 并集，`can.edit` 取最大一档，具体范围以 `roles` 为准）。
   无记录 + 在成员池 → 客户经理（部门取部门组，`implicit=true`）；不在成员池 → 未分配角色；`$isAdmin` → sysadmin（不看表）。
-- **组名不再授予岗位**：旧的「岗位组」解析（`parseGroup / deptFor`）只留在 `Service/LegacyRoleGroups`，给导入命令和体检用。
+- **组名不再授予岗位**：旧的「岗位组」解析（`parseGroup / deptFor`）已随 1.32.5 移除；体检不再识别旧岗位组。
 - `Policy` 全部改成「任一岗位允许即允许」（`Policy::roles($me)` 逐条判断）；没有 `roles` 的旧式上下文按单岗处理。
   删除要求**同一岗位**既有删除位又有编辑权（兼「总监·湖北 + 渠道经理」不能删自己在江西的项目：删除位来自总监岗、编辑权来自渠道岗）。
   `canSeeMember` 看成员的全部部门（`staffMembers()[].depts` = 各岗位范围 + 部门组）。新增 `canEditRoles`（只有 sysadmin）、`seesAll`、`hasSelfRole / selfDept`。
@@ -1517,7 +1512,7 @@ flock ~/ncr-staging/.lock -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scrip
 |---|---|---|
 | `POST /api/member/role` `{uid, roleId, dept}` | **仅 sysadmin**（其余 403） | 加一条岗位；范围不合规 / 重复 400；写审计 `entity=role, action=create` |
 | `DELETE /api/member/role/{id}` | **仅 sysadmin** | 删一条岗位；不存在 404；写审计 `action=delete` |
-| `GET /api/settings/health` | configure | 体检：不存在的配置组、成员池里无部门组的人（只有全辖岗位的不算）、有成员无主管的三级部门、岗位范围与部门组不一致、失效岗位记录、残留旧岗位组 |
+| `GET /api/settings/health` | configure | 体检：不存在的配置组、成员池里无部门组的人（只有全辖岗位的不算）、有成员无主管的三级部门、岗位范围与部门组不一致、失效岗位记录 |
 | `POST /api/member/assign` | configure | **只调部门组**（`{uids, dept}`）；带 `roleId` → 400 `role-moved`；不再建 / 加 / 删任何「岗位-部门」组 |
 | `POST /api/settings` | configure | 新增校验：`creditDept` 非空时组必须存在、`staffGroups` 每个组必须存在，否则 400 + 可读错误 |
 
@@ -1575,13 +1570,10 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
 
 历史周报不删：总监 / 渠道 / 总经理以前交的周报照常在团队页、业绩数字里显示，只是不进应交 / 已交。
 
-### 升级时自动导入（消除 1.32.0 的空窗）
+### 升级时自动导入（已随 1.32.5 移除）
 
-- `info.xml` → `<repair-steps><post-migration>` → `Migration\AutoImportRoles`：`oc_msfl_roles` 为空时执行与
-  `occ reports:roles:import` **同一份**逻辑（抽到 `Service\RoleImporter`，命令也改为调用它），审计操作人记 `upgrade`；
-  非空直接跳过（输出「岗位表已有 N 条记录，跳过自动导入」）。导入摘要（新增 / 已有 / 跳过 / 失败、旧岗位组与人数）写升级输出（`occ upgrade -v` 可见 `Repair info:` 行）与 Nextcloud 日志（`app=reports`，warning 级，默认日志级别下也会落盘）。
-- 幂等：表一旦非空，以后每次升级都跳过。注意：若有人故意把岗位表清空，下一次升级会按旧岗位组重新填回来（旧组删掉后就不会了）。
-- 生产从 1.31.x 直接升 1.32.1 时，岗位表会在 `occ upgrade` 里自动填好；仍建议升级后跑一次 `--dry-run` 核对「跳过」的人。
+- 1.32.0~1.32.4 曾通过 `info.xml` `<repair-steps><post-migration>` → `Migration\AutoImportRoles` 在升级时自动导入旧岗位组；该命令及 `occ reports:roles:import` 均已随 1.32.5 移除。
+- 从 1.31.x 直接升 1.32.5 时，无自动导入；需业务方在升级后人工核对岗位表（`oc_msfl_roles`）是否完整。
 
 ### 测试
 
@@ -1834,3 +1826,51 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
 - 回滚到 1.32.3：`scripts/deploy.sh --rollback 20261202231937`；再回 1.32.2：`--rollback 20261202220219`（都是纯代码，无迁移、无数据变更）。`reports.bak.20261202195911` 是 1.31.7，**不能用来回滚**（见 §17）。
 - 清理：QNAP / 容器 / fnOS 上本次 `/tmp/hark-*` 已删；本次没有建 worktree。
 - 遗留：health 的 `scopeMismatch` 1、缺失部门组 9、无部门组 2 照旧（业务数据）；§20 未决 2–4 仍待定。
+
+## 22. 1.32.5 移除「岗位组名」配置机制（2026-12-03，未部署）
+
+### 为什么
+
+1.32.0 引入岗位表 `msfl_roles` 后，**岗位身份不再靠组名反查**了。组名机制（`org_config.roleGroups`
++ `RoleImporter` + `LegacyRoleGroups`）就成了**第二个数据源**，两个源可能打架 —— 这是 §17 生产清理时
+「删 22 个旧岗位组」留下的尾巴。§20 未决 4（是否整块删掉旧岗位组名配置及导入命令）在这里给出答案：
+**整块删**。
+
+### 改了什么
+
+| 位置 | 改动 |
+|---|---|
+| `org_config` 结构 | 去掉 `roleGroups` 字段，变成 `{root, creditDept, staffGroups, tree}` |
+| `Settings` | 删 `roleGroups()` / `ROLE_IDS` 及相关分支；新增 `KEY_PREV = 'org_config_prev'`，**整份覆盖前先存一份旧配置，可恢复**（留痕走 `audit entity=settings`） |
+| 删除 | `Service/RoleImporter.php`、`Service/LegacyRoleGroups.php`、`Migration/AutoImportRoles.php`、`Command/ImportRoles.php` |
+| `info.xml` | 去掉 `<repair-steps>`（AutoImportRoles）与 `<commands>`（ImportRoles）；新增 `<php min-version="8.4"/>` |
+| `Role` / `Membership` / `Audit` / `Report` / `ReportApiController` / `SettingsController` | 随之调整 |
+| `app.js` / `style.css` | 岗位相关 UI 去掉组名编辑入口 |
+
+### 验证（2026-12-03，本机）
+
+- `scripts/test.sh`：**200 tests / 778 assertions 全绿**（php -l 60 文件、node --check、PHPUnit 13.4.8 / PHP 8.5.13）
+- `scripts/sanity.sh`：4/5 通过；第 5 项（staging 类加载检查）因 **staging 锁目录权限**跑不完，
+  已改为直接把当前代码 `docker cp` 进 `ncr-staging-app-1` 的 `/tmp` 跑反射：**7 个控制器类全部加载通过、
+  参数类型都存在**
+- `git diff -w --stat`：只有 `Report.php`、`OrgTest.php`、`font-check.js`、`shoot.js` 是**纯行尾符变化**
+  （CRLF → LF，符合新加的 `.gitattributes` 的 `* text=auto eol=lf`），内容零改动
+
+### 顺带补进 git 的未跟踪文件
+
+上一轮会话结束时这些**没有提交**，有丢失风险，本次一并入库：
+
+- `.gitattributes` —— 行尾统一 LF（解决「CRLF 导致全文件 diff」的老问题，HANDOFF §5.4）
+- `.github/workflows/ci.yml` —— GitHub Actions，PHP 8.4 / 8.5 矩阵
+- `HANDOFF.md` —— 本文档
+- `scripts/xss_audit.py` —— 前端 `innerHTML` 赋值的人工审计辅助
+
+### 上线（若做）
+
+纯代码，**无迁移、无数据变更**；`org_config` 结构变了，**首次加载时会把旧的 `roleGroups` 忽略掉**，
+因此覆盖前的 `org_config_prev` 是回滚依据。回滚到 1.32.4：`scripts/deploy.sh --rollback <备份目录>`，
+必要时把 `org_config_prev` 写回 `org_config`。
+
+### 遗留
+
+- §20 未决 2（不写周报岗位的历史周报仍计入本周投放 KPI）、未决 3（「暂无」与「—」不统一）仍待业务定。

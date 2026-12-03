@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: [ '8.4', '8.5' ]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, mbstring, xml, xmlwriter, tokenizer, json, filter
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist --ignore-platform-req=ext-*
+          # nextcloud/ocp 不自带 autoload，按仓库根 composer.json 的 autoload-dev 映射
+          composer dump-autoload -o
+
+      - name: PHP syntax lint (all app PHP)
+        run: |
+          find reports -name '*.php' -not -path '*/vendor/*' -print0 | xargs -0 -n1 -P4 php -l
+
+      - name: JS syntax lint
+        run: node --check reports/js/app.js
+
+      - name: PHPUnit
+        env:
+          MSFL_VENDOR: ${{ github.workspace }}/vendor
+        run: php vendor/bin/phpunit -c reports/tests/phpunit.xml --cache-directory /tmp/phpunit-cache --colors=never

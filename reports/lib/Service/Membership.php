@@ -435,24 +435,13 @@ class Membership {
 			}
 		}
 
-		// 6. 残留的旧岗位组（1.31 的「岗位-部门」组），确认后可在 Nextcloud 里删
-		$legacy = [];
-		foreach ($this->groupManager->search('') as $group) {
-			$gid = $group->getGID();
-			if (LegacyRoleGroups::isRoleGroup($gid) && Org::matchDept($gid) === null) {
-				$legacy[] = ['group' => $gid, 'members' => (int)$group->count()];
-			}
-		}
-		usort($legacy, static fn (array $a, array $b): int => strcmp($a['group'], $b['group']));
-
 		return [
 			'missingGroups' => $missing,
 			'noDept' => $noDept,
 			'noSupervisor' => $noSup,
 			'scopeMismatch' => $mismatch,
 			'badRoles' => $bad,
-			'legacyGroups' => $legacy,
-			'total' => count($missing) + count($noDept) + count($noSup) + count($mismatch) + count($bad) + count($legacy),
+			'total' => count($missing) + count($noDept) + count($noSup) + count($mismatch) + count($bad),
 		];
 	}
 
@@ -488,7 +477,7 @@ class Membership {
 			return true;
 		}
 		$managed = $this->managed();
-		return isset($managed[Settings::norm($group)]) && !LegacyRoleGroups::isRoleGroup($group);
+		return isset($managed[Settings::norm($group)]);
 	}
 
 	/**
@@ -505,9 +494,7 @@ class Membership {
 			}
 		}
 		foreach ($this->managed() as $name) {
-			if (!LegacyRoleGroups::isRoleGroup($name)) {
-				$out[] = $name;
-			}
+			$out[] = $name;
 		}
 		return array_values(array_unique(array_filter($out, static fn (string $v): bool => $v !== '')));
 	}

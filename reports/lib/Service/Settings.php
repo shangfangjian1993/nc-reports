@@ -16,7 +16,6 @@ use OCP\Server;
  *   creditDept  信审组名（成员不参与本应用：进不来、不统计、不催报；留空 = 不排除任何组）
  *   staffGroups 成员池组名（应用只对这些人开放）
  *   tree        二级部门 + 三级部门
- *   roleGroups  角色 id => 组名别名列表
  *
  * 改配置只影响「以后怎么解释组名」，不改动任何历史项目数据：
  * 项目里存的是三级部门 id，所以改名安全，改 id 会让老项目失去归属。
@@ -33,19 +32,19 @@ class Settings {
 
 	private const KEY_AT = 'org_config_at';
 
+	/** 上一份完整配置的备份（整份覆盖前留一份，可恢复；见 audit entity=settings） */
+	private const KEY_PREV = 'org_config_prev';
+
 	/** 可配置组名的岗位。系统管理员不在此列：它只认 Nextcloud admin 账号。 */
 	public const ROLE_IDS = ['gm', 'gm_assist', 'channel', 'ops', 'director', 'supervisor', 'am'];
 
 	/** @var array|null 单请求缓存 */
 	private static ?array $cache = null;
 
-	/** @var array<string, string>|null */
-	private static ?array $aliasCache = null;
-
 	/**
 	 * 出厂默认。
 	 *
-	 * @return array{root: string, creditDept: string, staffGroups: string[], tree: array, roleGroups: array<string, string[]>}
+	 * @return array{root: string, creditDept: string, staffGroups: string[], tree: array}
 	 */
 	public static function defaults(): array {
 		return [
@@ -73,15 +72,6 @@ class Settings {
 			],
 			// 周投放目标：部门 id → 目标金额（万元）。空数组 = 没设目标。
 			'targets' => [],
-			'roleGroups' => [
-				'gm' => ['总经理'],
-				'gm_assist' => ['总经理助理'],
-				'channel' => ['渠道经理'],
-				'ops' => ['运营经理'],
-				'director' => ['区域总监'],
-				'supervisor' => ['业务主管'],
-				'am' => ['客户经理'],
-			],
 		];
 	}
 
@@ -122,17 +112,6 @@ class Settings {
 		}
 		if (isset($saved['targets']) && is_array($saved['targets'])) {
 			$out['targets'] = self::cleanTargets($saved['targets']);
-		}
-		if (isset($saved['roleGroups']) && is_array($saved['roleGroups'])) {
-			foreach (self::ROLE_IDS as $id) {
-				if (isset($saved['roleGroups'][$id]) && is_array($saved['roleGroups'][$id])) {
-					$aliases = array_values(array_filter(array_map(
-						static fn ($v): string => trim((string)$v),
-						$saved['roleGroups'][$id]
-					), static fn (string $v): bool => $v !== ''));
-					$out['roleGroups'][$id] = $aliases !== [] ? $aliases : $defaults['roleGroups'][$id];
-				}
-			}
 		}
 		self::$cache = $out;
 		return self::$cache;
@@ -214,19 +193,6 @@ class Settings {
 		return self::config()['staffGroups'];
 	}
 
-	/** @return array<string, string[]> */
-	public static function roleGroups(): array {
-		return self::config()['roleGroups'];
-	}
-
-	/**
-	 * 角色的主组名（用于「建议建这些组」的提示）。
-	 */
-	public static function groupOf(string $roleId): string {
-		$aliases = self::roleGroups()[$roleId] ?? [];
-		return $aliases[0] ?? '';
-	}
-
 	/**
 	 * 组名归一化：去空白、全角转半角、英文小写。
 	 * 这样「湖北 一部」「湖北一部」都能命中。
@@ -235,30 +201,6 @@ class Settings {
 		$s = str_replace(['（', '）', '　', '／'], ['(', ')', '', '/'], $s);
 		$s = (string)preg_replace('/\s+/u', '', $s);
 		return mb_strtolower($s);
-	}
-
-	/**
-	 * 组名 => 角色 id 的反查表（归一化后的 key）。
-	 *
-	 * @return array<string, string>
-	 */
-	public static function roleAliasIndex(): array {
-		if (self::$aliasCache !== null) {
-			return self::$aliasCache;
-		}
-		$out = [];
-		foreach (self::roleGroups() as $id => $aliases) {
-			foreach ($aliases as $alias) {
-				$key = self::norm($alias);
-				if ($key !== '' && !isset($out[$key])) {
-					$out[$key] = $id;
-				}
-			}
-			// 英文 id 本身也算别名
-			$out[self::norm($id)] = $id;
-		}
-		self::$aliasCache = $out;
-		return $out;
 	}
 
 	public static function isCustom(): bool {
@@ -274,7 +216,7 @@ class Settings {
 	/**
 	 * 保存配置。返回 ['ok' => bool, 'errors' => string[]]。
 	 *
-	 * @param array $in 允许 root / creditDept / staffGroups / tree / roleGroups
+	 * @param array $in 允许 root / creditDept / staffGroups / tree
 	 */
 	public static function save(array $in): array {
 		$defaults = self::defaults();
@@ -284,21 +226,28 @@ class Settings {
 			'staffGroups' => self::cleanList($in['staffGroups'] ?? $defaults['staffGroups']),
 			'tree' => self::normalizeTree(is_array($in['tree'] ?? null) ? $in['tree'] : $defaults['tree']),
 			'targets' => self::cleanTargets(is_array($in['targets'] ?? null) ? $in['targets'] : [], false),
-			'roleGroups' => [],
 		];
-
-		$roleIn = is_array($in['roleGroups'] ?? null) ? $in['roleGroups'] : $defaults['roleGroups'];
-		foreach (self::ROLE_IDS as $id) {
-			$aliases = self::cleanList(is_array($roleIn[$id] ?? null) ? $roleIn[$id] : []);
-			$clean['roleGroups'][$id] = $aliases !== [] ? $aliases : $defaults['roleGroups'][$id];
-		}
 
 		$errors = self::validate($clean);
 		if ($errors !== []) {
 			return ['ok' => false, 'errors' => $errors];
 		}
 
+		// 乐观锁：调用方若传 expectedAt（前端应先 GET /api/settings 带回 updatedAt），
+		// 写入前必须与当前 org_config_at 一致，否则拒绝，避免 last-write-wins 覆盖。
+		$expectedAt = isset($in['expectedAt']) ? (string)$in['expectedAt'] : '';
+		if ($expectedAt !== '') {
+			$config = Server::get(IConfig::class);
+			$currentAt = (string)$config->getAppValue(Application::APP_ID, self::KEY_AT, '0');
+			if ($currentAt !== $expectedAt) {
+				return ['ok' => false, 'errors' => ['配置已被他人修改，请刷新后重试。']];
+			}
+		}
+
 		$config = Server::get(IConfig::class);
+		// 整份覆盖前，先把当前那份备份到 org_config_prev（可恢复）；再写新值
+		$prevRaw = (string)$config->getAppValue(Application::APP_ID, self::KEY, '');
+		$config->setAppValue(Application::APP_ID, self::KEY_PREV, $prevRaw);
 		$config->setAppValue(
 			Application::APP_ID,
 			self::KEY,
@@ -306,16 +255,19 @@ class Settings {
 		);
 		$config->setAppValue(Application::APP_ID, self::KEY_AT, (string)time());
 		self::$cache = null;
-		self::$aliasCache = null;
 		return ['ok' => true, 'errors' => []];
 	}
 
 	public static function reset(): void {
 		$config = Server::get(IConfig::class);
+		// 重置前也留一份当前配置到 org_config_prev
+		$prevRaw = (string)$config->getAppValue(Application::APP_ID, self::KEY, '');
+		if ($prevRaw !== '') {
+			$config->setAppValue(Application::APP_ID, self::KEY_PREV, $prevRaw);
+		}
 		$config->deleteAppValue(Application::APP_ID, self::KEY);
 		$config->deleteAppValue(Application::APP_ID, self::KEY_AT);
 		self::$cache = null;
-		self::$aliasCache = null;
 	}
 
 	/**
@@ -326,7 +278,6 @@ class Settings {
 	 */
 	public static function flush(): void {
 		self::$cache = null;
-		self::$aliasCache = null;
 	}
 
 	/**
@@ -340,21 +291,6 @@ class Settings {
 		$leaves = self::flatten($cfg['tree']);
 		if ($leaves === []) {
 			$out[] = '还没有配置任何三级部门，项目无法归属，部门看板会全落在「' . self::UNASSIGNED_NAME . '」。';
-		}
-		foreach (self::ROLE_IDS as $id) {
-			if (($cfg['roleGroups'][$id] ?? []) === []) {
-				$out[] = '角色「' . Role::roleName($id) . '」没有配置组名，该岗位不会被识别。';
-			}
-		}
-		$all = [];
-		foreach ($cfg['roleGroups'] as $id => $aliases) {
-			foreach ($aliases as $alias) {
-				$key = self::norm($alias);
-				if (isset($all[$key]) && $all[$key] !== $id) {
-					$out[] = '组名「' . $alias . '」同时映射到「' . Role::roleName($all[$key]) . '」和「' . Role::roleName($id) . '」，只会按优先级取一个。';
-				}
-				$all[$key] = $id;
-			}
 		}
 		if (count(array_unique(array_map([self::class, 'norm'], $leaves ? array_column($leaves, 'name') : []))) !== count($leaves)) {
 			$out[] = '存在重名的三级部门，按组名匹配时可能落到错误的部门。';
@@ -450,27 +386,6 @@ class Settings {
 			}
 			if ($amount > 1000000) {
 				$errors[] = '「' . self::deptLabelOfId($id, $tree) . '」的周目标太大了（上限 1000000 万元）。';
-			}
-		}
-
-		$aliasOwner = [];
-		foreach ($clean['roleGroups'] as $id => $aliases) {
-			foreach ($aliases as $alias) {
-				if (mb_strlen($alias) > 60) {
-					$errors[] = '组名「' . $alias . '」太长。';
-					continue;
-				}
-				if (preg_match('/[-－–:：\/·,，]/u', $alias)) {
-					$errors[] = '组名「' . $alias . '」里不要带 - : / 等分隔符，否则会被拆成「岗位-部门」两段。';
-				}
-				$key = self::norm($alias);
-				if (isset($aliasOwner[$key]) && $aliasOwner[$key] !== $id) {
-					$errors[] = '组名「' . $alias . '」不能同时给「' . Role::roleName($aliasOwner[$key]) . '」和「' . Role::roleName($id) . '」。';
-				}
-				if ($creditKey !== '' && $key === $creditKey) {
-					$errors[] = '组名「' . $alias . '」不能同时是信审组，否则这个岗位的人会被整个排除出应用。';
-				}
-				$aliasOwner[$key] = $id;
 			}
 		}
 

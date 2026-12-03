@@ -7,7 +7,7 @@
 # - 组织配置（appconfig reports/org_config）= 出厂默认部门树（4 省 9 部）+ 信审排除组「信审经理」
 #   （与 reports/tests/Unit/BaseTestCase 一致）；内容一致时不重写。
 # - 群组与人员用 occ：部门仍靠 Nextcloud 部门组；账号上**保留 1.31 的旧岗位组**（模拟生产升级前的样子，
-#   给 occ reports:roles:import 的 dry-run / 实跑与体检「残留旧岗位组」用），1.32 运行时不再看它们。
+#   给体检「残留旧岗位组」列表用），1.32 运行时不再看它们。`occ reports:roles:import` 命令已随 1.32.5 移除。
 #   种子账号的组会被校正为下方清单：清单外的「应用相关组」会被移除，其他组不动。admin 不动。
 # - 岗位表（oc_msfl_roles）= 下方 ROLES，走应用接口（admin 登录 POST/DELETE /api/member/role，顺带验证接口与审计）：
 #   种子账号的岗位被校正为清单（多的删、少的加，不变不调接口）。与旧岗位组按导入规则算出的结果一致，
@@ -52,10 +52,6 @@ ORG = {
             {"id": "jx1", "name": "江西一部"}, {"id": "jx2", "name": "江西二部"}]},
     ],
     "targets": {"hb1": 3000, "hb2": 2000, "he1": 2500},
-    "roleGroups": {
-        "gm": ["总经理"], "gm_assist": ["总经理助理"], "channel": ["渠道经理"], "ops": ["运营经理"],
-        "director": ["区域总监"], "supervisor": ["业务主管"], "am": ["客户经理"],
-    },
 }
 print("==> 组织配置")
 want = json.dumps(ORG, ensure_ascii=False, separators=(",", ":"))
