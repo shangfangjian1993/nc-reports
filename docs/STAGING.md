@@ -22,7 +22,10 @@ L=~/ncr-staging/.lock; WT=~/ncr-wt/<name>
 flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-seed.sh"           # 起 + 种子
 flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/permcheck.sh"              # 权限巡检（约 6 分钟）
 flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-v131.sh"     # 全套截图（约 4 分钟）
+flock $L -c "bash $WT/scripts/staging-shots-ui.sh"                                             # 1.33 多视角 × 多页 × 多宽度（见下文）
 ```
+
+> 仓库里的 `scripts/*.sh` 没有可执行位（git 里是 100644），直接 `scripts/x.sh` 会「权限不够」，统一写 `bash scripts/x.sh`。
 
 | 脚本 | 作用 |
 |---|---|
@@ -31,6 +34,7 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
 | `permcheck.sh` | 按岗位逐接口打 `routes.php` 的全部路由（1.32：34 条），对比期望表，输出符合 / 不符 |
 | `staging-shot.sh <user> <path> <out.png> [width]` | 单张截图 |
 | `staging-shots-v131.sh` | 4 视角 × 6 页 × 1440/390 共 48 张 + `manifest.json` |
+| `staging-shots-ui.sh` | 1.33：6 视角 × 7 页 × 任意宽度（可选深色），每张另存页面文字 `.txt`，`manifest.json` 自动记横向溢出与省略号截断 |
 | `staging-down.sh [--purge]` | 停止（默认保留数据）。**共享 staging 平时不要 down** |
 | `staging_lib.py` | 上面几个 Python 段共用：occ / SQL / 带 `OCS-APIRequest` + `requesttoken` 的会话客户端 |
 
@@ -140,6 +144,24 @@ flock $L -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scripts/staging-shots-
 - 文件名 `<视角>-<页面>-<宽度>.png`，`manifest.json` 记最终 URL / HTTP 码 / 是否落在登录页 / 页面里有无「加载失败」/ JS 报错；有异常退出码 1。
 - 非配置岗位访问 settings 会被 303 回概览，截到的就是概览（属预期，manifest 的 `final` 可见）。
 - 浏览器镜像 `ncr-staging/playwright:1.49.0`（首次由 `staging-shot.sh` 从 `mcr.microsoft.com/playwright/python:v1.49.0-jammy` 派生）。
+- 密码只经环境变量传进容器，不进命令行参数。
+
+## 截图 `staging-shots-ui.sh`（1.33 视觉打磨起）
+
+```bash
+# 默认：gm / dir_hb / sup_hb1 / am / cm / admin × overview report projects project team settings members × 1440 390
+flock ~/ncr-staging/.lock -c "bash $WT/scripts/staging-up.sh $WT/reports && bash $WT/scripts/staging-seed.sh && SHOT_DIR=ui-xxx bash $WT/scripts/staging-shots-ui.sh"
+SHOT_USERS="gm am" SHOT_WIDTHS="1920 1280" SHOT_DIR=ui-xxx bash $WT/scripts/staging-shots-ui.sh        # 只截部分视角 / 宽度
+SHOT_SCHEME=dark SHOT_PAGES="overview report project" SHOT_DIR=ui-dark bash $WT/scripts/staging-shots-ui.sh   # 深色模式
+```
+
+- 视角：gm 总经理 / dir_hb 区域总监 / sup_hb1 业务主管 / am 客户经理 / cm 信审经理（排除组，只截无权限页）/ admin 系统管理员 / dual_sa 兼岗（需显式写进 `SHOT_USERS`）。
+- 页面：overview / report / projects / project（每视角一个看得见的种子项目）/ team / settings / members（`settings?tab=members`，仅 gm、admin）。
+- 文件名 `<视角>-<页面>-<宽度>[-dark].png` + 同名 `.txt`（页面文字，便于 grep「加载失败」或核对文案）；
+  `manifest.json` 每行带 `overflow`（越出视口右边的元素数）与 `clipped`（被省略号截断的文字数）及样例。
+- 登录页 / 加载失败 / JS 报错记为异常，退出码 1；溢出 / 截断只记录不判失败——**仍要逐张 read_file 看图**，
+  自动检测抓不到「难看换行」（如 1.33 收尾时的「11/30 -」「12/06」）和越出卡片但没越出视口的标签。
+- 390 宽是 2x 设备像素（图宽 780），长页 8000px 以上，看图时切段拼排更省事。
 - 密码只经环境变量传进容器，不进命令行参数。
 
 ## 与生产的已知差异

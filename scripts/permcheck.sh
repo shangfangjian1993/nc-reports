@@ -416,9 +416,11 @@ try:
             # 1.32.2：全辖视角的本周业绩只加正式提交过的周报（草稿投放不计入）
             if any(r["scope"] == "root" for r in me["roles"]):
                 wk = week_key(today())
-                exp_inv = int(sql(f"SELECT COALESCE(SUM(invest_amount),0) FROM oc_msflreport_reports WHERE week_key='{wk}' AND submitted_at>0")[0][0])
+                # 1.32.5 口径：只算要写周报的人（DUE）的周报，总监等不需要汇报的人交过的历史周报不计入
+                due_in = ",".join("'%s'" % u for u in sorted(DUE)) or "''"
+                exp_inv = int(sql(f"SELECT COALESCE(SUM(invest_amount),0) FROM oc_msflreport_reports WHERE week_key='{wk}' AND submitted_at>0 AND user_id IN ({due_in})")[0][0])
                 got_inv = int((js.get("weekStats") or {}).get("invest", -1))
-                record("本周业绩 weekStats.invest 不含草稿", ("GET", "/api/dashboard"), me["col"],
+                record("本周业绩 weekStats.invest 不含草稿、只算要写周报的人", ("GET", "/api/dashboard"), me["col"],
                        "ok" if got_inv == exp_inv else "invest=%d 应=%d" % (got_inv, exp_inv), "ok")
         return code, js
     run("GET /api/dashboard", ("GET", "/api/dashboard"), lambda me: gate(me, True), dash)
@@ -486,8 +488,9 @@ try:
             if bad_closed:
                 msg = (msg + " " if msg != "ok" else "") + "截止后标签错:" + ",".join(bad_closed)
             # 1.32.4：该周业绩由后端给（weekStats），= 已交行的投放之和
+            # 1.33.0：只加要写周报的行（due）；总监等交过的历史周报照常列出，但不计入合计（1.32.5 口径）
             ws = (js.get("weekStats") or {}).get("invest")
-            exp_ws = sum(int((r.get("report") or {}).get("investAmount") or 0) for r in rows if r.get("submitted"))
+            exp_ws = sum(int((r.get("report") or {}).get("investAmount") or 0) for r in rows if r.get("submitted") and r.get("due"))
             if ws != exp_ws:
                 msg = (msg + " " if msg != "ok" else "") + "weekStats错:%s≠%d" % (ws, exp_ws)
             if wk == THIS_WEEK:

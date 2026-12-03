@@ -6,6 +6,8 @@
 use OCP\Util;
 
 Util::addStyle('reports', 'style');
+// 1.33 设计系统层：令牌 + 基础组件，最后加载以覆盖 style.css 的历史叠加
+Util::addStyle('reports', 'ui');
 Util::addScript('reports', 'app');
 
 $page = $_['page'] ?? 'dashboard';

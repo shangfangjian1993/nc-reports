@@ -310,6 +310,25 @@ final class ReportDutyTest extends BaseTestCase {
 		$this->assertSame(['b', 'c'], array_column($t['pending'], 'uid'), '草稿和没写的人都在未交名单里');
 	}
 
+	public function testDueReportsOfDropsNonReportingRoles(): void {
+		// 1.32.5 口径：不需要写周报的人（如总监）交过的历史周报不进任何合计；概览与团队周报同一函数
+		$members = [
+			['uid' => 'am', 'mustReport' => true],
+			['uid' => 'dir', 'mustReport' => false],
+			['uid' => 'sup', 'roleId' => 'supervisor'],
+		];
+		$reports = [
+			$this->weekReport('am', 1796020000, ReportLock::OPEN, 100, 1),
+			$this->weekReport('dir', 1796020000, ReportLock::OPEN, 900, 1),
+			$this->weekReport('sup', 1796020000, ReportLock::OPEN, 20, 1),
+			$this->weekReport('outsider', 1796020000, ReportLock::OPEN, 5, 1),
+		];
+		$kept = ReportDuty::dueReportsOf($members, $reports);
+		$this->assertSame(['am', 'sup'], array_map(static fn (Report $r): string => (string)$r->getUserId(), $kept));
+		$this->assertSame(120, ReportDuty::weekStats($kept)['invest']);
+		$this->assertSame([], ReportDuty::dueReportsOf([], $reports));
+	}
+
 	public function testDraftNumbersNeverCountInTotals(): void {
 		// 草稿（含被封存 / 过了截止的）业绩数字不进任何合计；退回过的提交照样算
 		$reports = [

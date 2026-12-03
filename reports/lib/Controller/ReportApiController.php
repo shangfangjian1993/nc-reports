@@ -128,22 +128,11 @@ class ReportApiController extends BaseApiController {
 
 		// 业绩合计只算正式提交过的周报：草稿（含被封存 / 过了截止的）不计入（1.32.2）
 		// 且只算需要写周报的人（mustReport，1.32.5）：gm / director / channel / ops / sysadmin 的历史周报不计入任何合计
-		$mustReportUids = array_map(
-			static fn (array $m): string => (string)$m['uid'],
-			array_filter($members, fn (array $m): bool => !empty($m['mustReport']))
-		);
-		$mustReportWeekReports = array_values(array_filter(
-			$weekReports,
-			fn (\OCA\MsflReport\Db\Report $r): bool => in_array((string)$r->getUserId(), $mustReportUids, true)
-		));
-		$mustReportAllWeekReports = array_values(array_filter(
-			$allWeekReports,
-			fn (\OCA\MsflReport\Db\Report $r): bool => in_array((string)$r->getUserId(), $mustReportUids, true)
-		));
-		$mustReportPrevReports = array_values(array_filter(
-			$prevReports,
-			fn (\OCA\MsflReport\Db\Report $r): bool => in_array((string)$r->getUserId(), $mustReportUids, true)
-		));
+		// 1.33.0 修：全辖分子（$allWeekReports）按全部成员筛，不再按「我能看到的成员」筛（否则又回到 1.32.4 修掉的达成率分子被低估）；
+		// 团队周报 teamWeek 用同一函数，保证「团队周报 = 概览」
+		$mustReportWeekReports = ReportDuty::dueReportsOf($members, $weekReports);
+		$mustReportAllWeekReports = ReportDuty::dueReportsOf($allMembers, $allWeekReports);
+		$mustReportPrevReports = ReportDuty::dueReportsOf($members, $prevReports);
 
 		// 业绩合计只算正式提交过的周报：草稿（含被封存 / 过了截止的）不计入（1.32.2）
 		$depts = $this->deptBoard($projects, $members, ReportDuty::handedInReports($mustReportWeekReports));
@@ -518,7 +507,7 @@ class ReportApiController extends BaseApiController {
 			],
 			'rows' => $rows,
 			// 该周业绩：与概览同一函数、同一成员口径（1.32.4 起前端不再自己累加）
-			'weekStats' => ReportDuty::weekStats(ReportDuty::reportsOf($members, $entities)),
+			'weekStats' => ReportDuty::weekStats(ReportDuty::dueReportsOf($members, $entities)),
 			'total' => $tally['total'],
 			'submitted' => $tally['submitted'],
 			// 范围：各岗位的并集（兼岗时不只看主岗），与 Policy::canSeeMember 一致
