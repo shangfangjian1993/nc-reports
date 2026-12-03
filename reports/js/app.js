@@ -3489,8 +3489,8 @@
 
 		/* 侧栏：只放独立动作 + 诊断速览，不再堆诊断正文 */
 		html += '<section class="mrf-panel"><div class="mrf-panel-head"><h2>恢复默认</h2></div>'
-			+ '<div class="mrf-panel-body"><p class="mrf-hint">回到出厂配置（华中业务部 / 4 省 9 部 / 中文组名）。'
-			+ '项目数据不受影响，只是部门与岗位的识别口径变了。</p>'
+			+ '<div class="mrf-panel-body"><p class="mrf-hint">回到出厂配置（华中业务部 / 4 省 9 部 / 信审组「信审经理」）。'
+			+ '项目数据与岗位不受影响，当前配置会留一份备份。</p>'
 			+ '<button type="button" class="mrf-btn ghost sm" id="set-reset">恢复出厂配置</button></div></section>';
 
 		html += '</aside></div>';

@@ -26,7 +26,7 @@ class Settings {
 
 	public const UNASSIGNED_NAME = '未分配';
 
-	public const CREDIT_DEPT_NAME = '信审团队';
+	public const CREDIT_DEPT_NAME = '信审经理';
 
 	private const KEY = 'org_config';
 
