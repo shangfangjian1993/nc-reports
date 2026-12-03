@@ -1,18 +1,20 @@
 /* ============================================================
-   周报与项目 · 1.33 设计系统层（最后加载，覆盖 style.css）
+   周报与项目 · 1.33 视觉风格层（最后加载，覆盖 style.css）
    ------------------------------------------------------------
-   参照飞书管理后台 / Ant Design Pro / Linear 一类企业后台：
-   浅灰页底 + 白色内容卡片（1px 边框，不用阴影），页头 → KPI 卡 → 内容卡。
-   只改展示：不改 DOM 语义、不改任何数字与口径。
+   1.33.3 起只管「风格」，不管「布局」：
+   - 布局（页面结构、区块顺序、栅格/分栏、应用导航、设置页标签、向导分步、
+     项目详情排布、看板/列表行列、内容区直接铺在 Nextcloud 背景上）全部沿用
+     style.css 的 1.32.4 原生化布局，这里不写 display / grid / 外边距 / 容器底色与边框。
+   - 这里只写：字号阶梯、字重、颜色与主色、状态标签 / 徽标的柔和底色、
+     按钮三级样式、输入框高度与圆角、表格表头浅底与悬停、数字等宽右对齐、
+     危险按钮颜色修复、深色模式；外加 390 宽不溢出 / 不截断的少量修正。
 
    令牌（全部映射 Nextcloud 主题变量，深色模式自动适配）
-   - 间距：8px 栅格（4 / 8 / 12 / 16 / 24 / 32）
-   - 圆角：6 标签与小控件 · 8 按钮与输入框 · 12 卡片
-   - 字号 4 级：20 页面标题 · 16 区块标题 · 14 正文 · 12 辅助（KPI 大数字 28 单列，属「数字展示」）
+   - 圆角：6 标签与小控件 · 8 按钮与输入框
+   - 字号 4 级：20 页面标题 · 16 区块标题 · 14 正文 · 12 辅助（KPI 大数字 28）
    - 字重：600 标题 / 500 强调 / 400 正文
-   - 颜色：中性灰阶（ink / ink-2 / ink-3 / line / fill / page / card）+ 一个主色（NC 主题色）
+   - 颜色：中性灰阶（ink / ink-2 / ink-3 / line / fill）+ 一个主色（NC 主题色）；
      语义色只用于状态标签与涨跌：成功绿、警告橙、危险红、信息蓝
-   - 分隔：卡片 1px 边框，不用阴影
    ============================================================ */
 
 #mrf {
@@ -40,7 +42,6 @@
 	--ds-line-2: color-mix(in srgb, var(--color-main-text, #1f2329) 16%, transparent);
 	--ds-fill: color-mix(in srgb, var(--color-main-text, #1f2329) 4%, var(--color-main-background, #fff));
 	--ds-hover: color-mix(in srgb, var(--color-main-text, #1f2329) 5%, transparent);
-	--ds-page: color-mix(in srgb, var(--color-main-text, #1f2329) 4%, var(--color-main-background, #fff));
 	--ds-card: var(--color-main-background, #fff);
 
 	--ds-primary: var(--color-primary-element, #00679e);
@@ -62,7 +63,7 @@
 	--ds-h-ctl: 32px;
 	--ds-h-ctl-sm: 28px;
 
-	/* 旧令牌对齐新值：style.css 里引用它们的规则跟着统一 */
+	/* 旧令牌对齐新值：style.css 里引用它们的规则（颜色、圆角、字号）跟着统一 */
 	--mrf-danger: var(--ds-danger);
 	--mrf-danger-text: var(--ds-danger);
 	--mrf-danger-solid: var(--ds-danger);
@@ -76,8 +77,6 @@
 	--mrf-hover: var(--ds-hover);
 	--mrf-r-1: var(--ds-r);
 	--mrf-r-2: var(--ds-r);
-	--mrf-r-3: var(--ds-r-lg);
-	--mrf-radius: var(--ds-r-lg);
 	--mrf-fs-1: var(--ds-fs-aux);
 	--mrf-fs-2: var(--ds-fs);
 	--mrf-fs-3: var(--ds-fs);
@@ -88,114 +87,41 @@
 	color: var(--ds-ink);
 }
 
-/* 深色：页底用主背景，卡片略亮一档（与浅色「灰底白卡」同一层次关系） */
+/* 深色：控件底色略亮一档 */
 @media (prefers-color-scheme: dark) {
 	body[data-themes="default"] #mrf,
 	body[data-themes=""] #mrf {
-		--ds-page: var(--color-main-background, #171717);
 		--ds-card: color-mix(in srgb, var(--color-main-text, #ebebeb) 5%, var(--color-main-background, #171717));
 		--ds-fill: color-mix(in srgb, var(--color-main-text, #ebebeb) 8%, var(--color-main-background, #171717));
 	}
 }
 
 body[data-themes*="dark"] #mrf {
-	--ds-page: var(--color-main-background, #171717);
 	--ds-card: color-mix(in srgb, var(--color-main-text, #ebebeb) 5%, var(--color-main-background, #171717));
 	--ds-fill: color-mix(in srgb, var(--color-main-text, #ebebeb) 8%, var(--color-main-background, #171717));
 }
 
-/* ---------- 0. 画布 ---------- */
-
-.mrf-scroll,
-#mrf .mrf-main {
-	background: var(--ds-page);
+#mrf [hidden] {
+	display: none !important;
 }
 
-#mrf .mrf-scroller {
-	container-type: inline-size;
-	container-name: mrfview;
-}
-
-#mrf .mrf-scroller > .mrf-view {
-	padding: 0 var(--ds-5) var(--ds-6);
-	gap: var(--ds-4);
-}
-
-/* ---------- 1. 页头（标题 + 一句说明 + 右侧主操作） ---------- */
-
-#mrf .mrf-toolbar {
-	height: auto;
-	min-height: 40px;
-	margin: 0;
-	padding: var(--ds-4) var(--ds-5) var(--ds-3);
-	gap: var(--ds-3);
-	flex-wrap: wrap;
-}
-
-#mrf .mrf-toolbar-start {
-	align-items: baseline;
-	gap: var(--ds-2);
-	margin-right: var(--ds-2);
-}
+/* ---------- 1. 标题与正文字号 ---------- */
 
 #mrf .mrf-toolbar-title {
 	font-size: var(--ds-fs-title);
 	font-weight: 600;
-	line-height: 28px;
 	color: var(--ds-ink);
 }
 
 #mrf .mrf-toolbar-meta {
-	margin-left: 0;
 	font-size: var(--ds-fs);
 	color: var(--ds-ink-2);
 }
 
-#mrf .mrf-toolbar-mid {
-	padding-right: 0;
-	gap: var(--ds-2);
-}
-
-#mrf .mrf-toolbar-end {
-	gap: var(--ds-2);
-}
-
-/* ---------- 2. 内容卡片 ---------- */
-
-#mrf .mrf-panel,
-#mrf .mrf-hero,
-#mrf .mrf-wizard,
-#mrf .mrf-kpi {
-	box-sizing: border-box;
-	background: var(--ds-card);
-	border: 1px solid var(--ds-line);
-	border-radius: var(--ds-r-lg);
-}
-
-#mrf .mrf-panel {
-	margin: 0;
-	padding: 0 var(--ds-5) var(--ds-4);
-}
-
-#mrf .mrf-panel:last-child {
-	border-bottom: 1px solid var(--ds-line);
-	margin-bottom: 0;
-}
-
-#mrf .mrf-panel > .mrf-panel-head {
-	min-height: 24px;
-	padding: var(--ds-4) 0 var(--ds-3);
-	gap: var(--ds-3);
-}
-
 #mrf .mrf-panel h2,
 #mrf .mrf-panel-head h2 {
-	display: flex;
-	align-items: baseline;
-	gap: var(--ds-2);
 	font-size: var(--ds-fs-h);
 	font-weight: 600;
-	line-height: 24px;
 	color: var(--ds-ink);
 }
 
@@ -205,7 +131,6 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-panel-head .mrf-count {
-	margin-left: 0;
 	font-size: var(--ds-fs-aux);
 	font-weight: 400;
 	color: var(--ds-ink-2);
@@ -223,125 +148,32 @@ body[data-themes*="dark"] #mrf {
 	color: var(--ds-ink-2);
 }
 
-#mrf .mrf-ph-right {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--ds-3);
-}
-
-#mrf .mrf-panel-body {
-	padding-bottom: 0;
-}
-
-#mrf .mrf-side {
-	display: flex;
-	flex-direction: column;
-	gap: var(--ds-4);
-	margin-top: 0;
-}
-
-/* 主列 + 右栏：内容区够宽（≥1040）时恢复双栏；不够时单栏，右栏卡片排在后面 */
-#mrf .mrf-view > .mrf-cols,
-#mrf .mrf-cols {
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--ds-4);
-}
-
-@container mrfview (min-width: 1040px) {
-	#mrf .mrf-view > .mrf-cols:not(.is-settings):not(.is-org) {
-		grid-template-columns: minmax(0, 1fr) 340px;
-	}
-
-	#mrf .mrf-view > .mrf-cols.is-org {
-		grid-template-columns: minmax(0, 1fr) 380px;
-	}
-}
-
-#mrf .mrf-cols > *,
-#mrf .mrf-teamrep {
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: var(--ds-4);
-}
-
-/* ---------- 3. 提示条 / 状态条 ---------- */
-
-#mrf .mrf-notice {
-	margin: 0;
-	padding: var(--ds-3) var(--ds-4);
-	border: 1px solid color-mix(in srgb, var(--ds-info) 22%, transparent);
-	border-radius: var(--ds-r);
-	background: var(--ds-info-bg);
-	color: var(--ds-ink);
-	font-size: var(--ds-fs);
-	line-height: 22px;
-}
-
-#mrf .mrf-hero {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--ds-4);
-	padding: var(--ds-4) var(--ds-5);
-}
-
-#mrf .mrf-hero.is-todo {
-	border-color: color-mix(in srgb, var(--color-element-warning, #bf7900) 35%, transparent);
-	background: color-mix(in srgb, var(--color-element-warning, #bf7900) 6%, var(--ds-card));
-}
-
 #mrf .mrf-hero h2 {
-	margin: 0 0 var(--ds-1);
 	font-size: var(--ds-fs-h);
 	font-weight: 600;
-	line-height: 24px;
 }
 
 #mrf .mrf-hero p {
-	margin: 0;
 	font-size: var(--ds-fs);
 	color: var(--ds-ink-2);
 }
 
-/* ---------- 4. KPI 指标卡 ---------- */
-
-#mrf .mrf-kpis {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-	gap: var(--ds-4);
-	border: 0;
-	padding: 0;
-	margin: 0;
-	background: transparent;
-}
-
-#mrf .mrf-kpis > .mrf-kpi,
-#mrf .mrf-kpis > .mrf-kpi:first-child {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: var(--ds-1);
-	min-width: 0;
-	padding: var(--ds-4) var(--ds-5);
-	border-left: 1px solid var(--ds-line);
-}
-
-/* 指标名在上、数字在下（DOM 顺序不变，只调视觉顺序） */
-#mrf .mrf-kpi > span {
-	order: -1;
-	display: flex;
-	align-items: center;
-	gap: var(--ds-2);
+#mrf .mrf-notice {
 	font-size: var(--ds-fs);
-	color: var(--ds-ink-2);
-	line-height: 22px;
 }
 
+#mrf .mrf-muted,
+#mrf .mrf-hint {
+	font-size: var(--ds-fs-aux);
+	color: var(--ds-ink-2);
+}
+
+/* ---------- 2. KPI（布局沿用 1.32.4：数字在上、指标名在下，竖线分区） ---------- */
+
+#mrf .mrf-kpi b,
 #mrf .mrf-kpi > b {
 	font-size: var(--ds-fs-num);
 	font-weight: 600;
-	line-height: 36px;
 	color: var(--ds-ink);
 	font-variant-numeric: tabular-nums;
 	letter-spacing: -.01em;
@@ -356,21 +188,23 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-kpi > b.is-empty {
-	font-size: var(--ds-fs-num);
 	font-weight: 400;
-	line-height: 36px;
 	color: var(--ds-ink-3);
 	opacity: 1;
+}
+
+#mrf .mrf-kpi > span {
+	font-size: var(--ds-fs);
+	color: var(--ds-ink-2);
 }
 
 #mrf .mrf-kpi > em {
 	font-style: normal;
 	font-size: var(--ds-fs-aux);
 	color: var(--ds-ink-2);
-	line-height: 20px;
 }
 
-/* 环比小标签：涨红跌绿沿用 style.css 的颜色类，只统一成小胶囊 */
+/* 环比小标签：涨红跌绿沿用 style.css 的颜色类，统一成小胶囊 */
 #mrf .mrf-delta {
 	display: inline-flex;
 	align-items: center;
@@ -382,56 +216,29 @@ body[data-themes*="dark"] #mrf {
 	background: var(--ds-mute-bg);
 }
 
-#mrf .mrf-target-rate {
-	align-self: stretch;
-	margin-top: var(--ds-2);
-	padding-top: var(--ds-3);
-	border-top: 1px solid var(--ds-line);
-}
-
-#mrf .mrf-target-rate .mrf-tr-top {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: var(--ds-1) var(--ds-2);
-	font-size: var(--ds-fs-aux);
-}
-
-#mrf .mrf-target-rate .mrf-tr-top b {
+#mrf .mrf-kpi .mrf-target-rate .mrf-tr-top b {
 	font-size: var(--ds-fs-aux);
 	font-weight: 500;
+	letter-spacing: 0;
 }
 
 #mrf .mrf-target-rate .mrf-tr-top em {
 	font-style: normal;
 	color: var(--ds-ink-2);
-	white-space: normal;
 	font-variant-numeric: tabular-nums;
 }
 
-#mrf .mrf-target-rate > i {
-	display: block;
-	height: 6px;
-	margin-top: var(--ds-2);
-	border-radius: 3px;
-}
-
-/* ---------- 5. 进度条 ---------- */
+/* ---------- 3. 进度条：主色 ---------- */
 
 #mrf .mrf-bar {
-	height: 8px;
-	border-radius: 4px;
 	background: var(--ds-fill);
-	overflow: hidden;
 }
 
 #mrf .mrf-bar > i {
-	border-radius: 4px;
 	background: var(--ds-primary);
 }
 
-/* ---------- 6. 标签 / 徽标 ---------- */
+/* ---------- 4. 标签 / 徽标：柔和底色 ---------- */
 
 #mrf .mrf-pill,
 #mrf .mrf-chip,
@@ -467,8 +274,7 @@ body[data-themes*="dark"] #mrf {
 	--ds-st-post: #14a5ab;
 }
 
-#mrf .mrf-pill[class*="stage-"]::before,
-#mrf .mrf-dist-row[class*="is-stage-"] > span::before {
+#mrf .mrf-pill[class*="stage-"]::before {
 	content: "";
 	flex: 0 0 auto;
 	width: 6px;
@@ -482,24 +288,74 @@ body[data-themes*="dark"] #mrf {
 	color: var(--ds-ink);
 }
 
-#mrf .stage-reserve, #mrf .is-stage-reserve { --ds-st: var(--ds-st-reserve); }
-#mrf .stage-initiate, #mrf .stage-dd, #mrf .is-stage-initiate, #mrf .is-stage-dd { --ds-st: var(--ds-st-early); }
-#mrf .stage-risk, #mrf .stage-approve, #mrf .is-stage-risk, #mrf .is-stage-approve { --ds-st: var(--ds-st-review); }
-#mrf .stage-sign, #mrf .stage-fund, #mrf .is-stage-sign, #mrf .is-stage-fund { --ds-st: var(--ds-st-deal); }
-#mrf .stage-post, #mrf .is-stage-post { --ds-st: var(--ds-st-post); }
+#mrf .stage-reserve { --ds-st: var(--ds-st-reserve); }
+#mrf .stage-initiate, #mrf .stage-dd { --ds-st: var(--ds-st-early); }
+#mrf .stage-risk, #mrf .stage-approve { --ds-st: var(--ds-st-review); }
+#mrf .stage-sign, #mrf .stage-fund { --ds-st: var(--ds-st-deal); }
+#mrf .stage-post { --ds-st: var(--ds-st-post); }
 
 #mrf .mrf-chip {
 	background: var(--ds-mute-bg);
 	color: var(--ds-ink);
 }
 
-#mrf .mrf-chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--ds-2);
+#mrf .mrf-scopetag.is-warn {
+	background: var(--ds-warn-bg);
+	color: var(--ds-warn);
 }
 
-/* ---------- 7. 按钮：主 / 次 / 文字 三级 ---------- */
+#mrf .mrf-blk-no {
+	display: inline-grid;
+	place-items: center;
+	min-width: 22px;
+	height: 22px;
+	padding: 0 4px;
+	box-sizing: border-box;
+	border-radius: var(--ds-r-sm);
+	background: var(--ds-primary-soft);
+	color: var(--ds-primary-text);
+	font-size: var(--ds-fs-aux);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+#mrf .mrf-id {
+	display: inline-flex;
+	align-items: center;
+	height: 20px;
+	padding: 0 6px;
+	border-radius: 4px;
+	background: var(--ds-mute-bg);
+	color: var(--ds-ink-2);
+	font-size: var(--ds-fs-aux);
+	font-variant-numeric: tabular-nums;
+}
+
+/* 团队周报逐人状态：按语义着色 */
+#mrf .mrf-teamrow-state {
+	background: var(--ds-mute-bg);
+	color: var(--ds-ink-2);
+}
+
+#mrf .mrf-teamrow-state.is-submitted,
+#mrf .mrf-teamrow-state.is-closed { background: var(--ds-ok-bg); color: var(--ds-ok); }
+#mrf .mrf-teamrow-state.is-missing,
+#mrf .mrf-teamrow-state.is-draft { background: var(--ds-warn-bg); color: var(--ds-warn); }
+#mrf .mrf-teamrow-state.is-returned { background: var(--ds-info-bg); color: var(--ds-info); }
+#mrf .mrf-teamrow-state.is-locked { background: var(--ds-mute-bg); color: var(--ds-ink-2); }
+
+#mrf .mrf-teamrow-state small,
+#mrf .mrf-closed {
+	margin-left: 2px;
+	font-size: 11px;
+	opacity: .8;
+}
+
+#mrf .mrf-chip.is-draft small {
+	color: var(--ds-warn);
+}
+
+/* ---------- 5. 按钮：主 / 次 / 文字 三级 ---------- */
 
 #mrf .mrf-btn {
 	height: var(--ds-h-ctl);
@@ -563,7 +419,147 @@ body[data-themes*="dark"] #mrf {
 	text-decoration: none;
 }
 
-/* ---------- 8. 输入框：统一 32px 高、8px 圆角、1px 边框 ---------- */
+/* 文字按钮：「按行数填入家数」等就地操作 */
+#mrf .mrf-btn.mrf-rowfill {
+	height: auto;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--ds-primary-text);
+	font-size: var(--ds-fs-aux);
+	font-weight: 400;
+}
+
+#mrf .mrf-btn.mrf-rowfill:hover {
+	background: transparent;
+	text-decoration: underline;
+}
+
+/* 图标按钮（行内删除、上移下移等）：无底色，悬停浅底；删除悬停红 */
+#mrf .mrf-x,
+#mrf .mrf-icon,
+#mrf .mrf-row-del {
+	border: 0;
+	border-radius: var(--ds-r-sm);
+	background: transparent;
+	color: var(--ds-ink-2);
+	box-shadow: none;
+}
+
+#mrf .mrf-icon:hover:not(:disabled) {
+	background: var(--ds-hover);
+	color: var(--ds-ink);
+}
+
+#mrf .mrf-x:hover:not(:disabled),
+#mrf .mrf-row-del:hover:not(:disabled),
+#mrf .mrf-icon.is-del:hover:not(:disabled) {
+	background: var(--ds-danger-bg);
+	color: var(--ds-danger);
+}
+
+#mrf .mrf-icon:disabled {
+	opacity: .35;
+	background: transparent;
+}
+
+/* 次级「添加」按钮（+ 添加一行、+ 三级部门）：虚线边框 */
+#mrf .mrf-rowadd,
+#mrf .mrf-add-l3 {
+	border: 1px dashed var(--ds-line-2);
+	border-radius: var(--ds-r);
+	background: transparent;
+	color: var(--ds-ink-2);
+	font-weight: 400;
+	box-shadow: none;
+}
+
+#mrf .mrf-rowadd:hover,
+#mrf .mrf-add-l3:hover {
+	border-color: var(--ds-primary);
+	color: var(--ds-primary-text);
+	background: transparent;
+}
+
+/* 选择类按钮（心情、带入的项目、人员归属筛选）：次级按钮的样子，选中 = 主色浅底 + 主色字 */
+#mrf .mrf-mood,
+#mrf .mrf-chip.as-btn,
+#mrf .mrf-memchip {
+	border: 1px solid var(--ds-line-2);
+	border-radius: var(--ds-r);
+	background: var(--ds-card);
+	color: var(--ds-ink-2);
+	font-size: var(--ds-fs);
+	font-weight: 400;
+	box-shadow: none;
+	cursor: pointer;
+}
+
+#mrf .mrf-chip.as-btn {
+	color: var(--ds-ink);
+}
+
+#mrf .mrf-mood:hover,
+#mrf .mrf-chip.as-btn:hover,
+#mrf .mrf-memchip:hover {
+	border-color: var(--ds-primary);
+	color: var(--ds-primary-text);
+	background: var(--ds-card);
+}
+
+#mrf .mrf-mood.is-on,
+#mrf .mrf-memchip.is-active {
+	border-color: var(--ds-primary);
+	background: var(--ds-primary-soft);
+	color: var(--ds-primary-text);
+	font-weight: 500;
+}
+
+#mrf .mrf-mood.is-on[data-mood="顺利"],
+#mrf .mrf-mood.is-on[data-mood="正常"] {
+	border-color: color-mix(in srgb, var(--color-element-success, #099f05) 55%, transparent);
+	background: var(--ds-ok-bg);
+	color: var(--ds-ok);
+}
+
+#mrf .mrf-mood.is-on[data-mood="有风险"],
+#mrf .mrf-mood.is-on[data-mood="受阻"] {
+	border-color: color-mix(in srgb, var(--ds-danger) 45%, transparent);
+	background: var(--ds-danger-bg);
+	color: var(--ds-danger);
+}
+
+#mrf .mrf-memchip em {
+	font-style: normal;
+	font-size: var(--ds-fs-aux);
+	color: inherit;
+	opacity: .8;
+	font-variant-numeric: tabular-nums;
+}
+
+/* 排序：文字按钮 */
+#mrf .mrf-fbtn {
+	border: 0;
+	border-radius: var(--ds-r-sm);
+	background: transparent;
+	color: var(--ds-ink-2);
+	font-size: var(--ds-fs);
+	font-weight: 400;
+	box-shadow: none;
+}
+
+#mrf .mrf-fbtn:hover {
+	background: var(--ds-hover);
+	color: var(--ds-ink);
+}
+
+#mrf .mrf-fbtn.is-on {
+	background: transparent;
+	color: var(--ds-primary-text);
+	font-weight: 500;
+}
+
+/* ---------- 6. 输入框：统一 32px 高、8px 圆角、1px 边框 ---------- */
 
 #mrf input[type="text"],
 #mrf input[type="search"],
@@ -592,6 +588,10 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-tb-select {
 	padding-right: 28px;
 	text-overflow: ellipsis;
+}
+
+#mrf input[type="number"] {
+	font-variant-numeric: tabular-nums;
 }
 
 #mrf textarea {
@@ -625,13 +625,28 @@ body[data-themes*="dark"] #mrf {
 	color: var(--ds-ink-3);
 }
 
-/* ---------- 9. 列表 / 表格 ---------- */
+#mrf .mrf-field > label,
+#mrf .mrf-metric-label {
+	font-size: var(--ds-fs);
+	font-weight: 500;
+	color: var(--ds-ink);
+}
+
+#mrf .mrf-tip {
+	font-size: var(--ds-fs-aux);
+	font-weight: 400;
+	color: var(--ds-ink-2);
+}
+
+#mrf .mrf-metric-input em {
+	font-style: normal;
+	font-size: var(--ds-fs-aux);
+	color: var(--ds-ink-2);
+}
+
+/* ---------- 7. 列表 / 表格：表头浅底、行悬停、数字等宽右对齐 ---------- */
 
 #mrf .mrf-pthead {
-	height: 40px;
-	padding: 0 var(--ds-3);
-	gap: var(--ds-4);
-	border: 0;
 	border-radius: var(--ds-r);
 	background: var(--ds-fill);
 	font-size: var(--ds-fs-aux);
@@ -640,17 +655,7 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-prow {
-	min-height: 48px;
-	height: auto;
-	padding: 0 var(--ds-3);
-	gap: var(--ds-4);
-	border-top: 0;
-	border-bottom: 1px solid var(--ds-line);
-	border-radius: 0;
-}
-
-#mrf .mrf-prow:last-child {
-	border-bottom: 0;
+	border-color: var(--ds-line);
 }
 
 #mrf .mrf-prow:hover {
@@ -662,10 +667,7 @@ body[data-themes*="dark"] #mrf {
 	font-weight: 500;
 }
 
-#mrf .mrf-prow-desc,
-#mrf .mrf-prow-type,
-#mrf .mrf-prow-dept,
-#mrf .mrf-prow-owner {
+#mrf .mrf-prow-desc {
 	font-size: var(--ds-fs-aux);
 	color: var(--ds-ink-2);
 }
@@ -673,60 +675,30 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-prow-type,
 #mrf .mrf-prow-dept,
 #mrf .mrf-prow-owner {
-	font-size: var(--ds-fs);
-	text-align: left;
+	color: var(--ds-ink-2);
 }
 
-/* 表头与列对齐：金额列右对齐、等宽数字 */
 #mrf .mrf-pthead > span:nth-child(4),
 #mrf .mrf-prow-amt {
-	text-align: right;
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-prow-amt {
-	font-size: var(--ds-fs);
 	color: var(--ds-ink);
 }
 
 #mrf .mrf-prow-amt em {
-	margin-left: 2px;
 	font-style: normal;
-	font-size: var(--ds-fs-aux);
 	color: var(--ds-ink-2);
 }
 
-#mrf .mrf-prow > .mrf-pill {
-	justify-self: start;
-}
-
-/* 两列「名称 · 数值」小表（阶段分布、岗位构成、提交差额） */
-#mrf .mrf-dist {
-	display: flex;
-	flex-direction: column;
-}
-
+/* 两列「名称 · 数值」小表（阶段分布、岗位构成、提交差额）：只统一字色与等宽数字 */
 #mrf .mrf-dist-row {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto auto;
-	align-items: center;
-	gap: var(--ds-3);
-	min-height: 40px;
-	padding: 0;
-	border: 0;
-	border-bottom: 1px solid var(--ds-line);
+	border-color: var(--ds-line);
 	font-size: var(--ds-fs);
 }
 
-#mrf .mrf-dist-row:last-child {
-	border-bottom: 0;
-}
-
 #mrf .mrf-dist-row > span {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--ds-2);
-	min-width: 0;
 	color: var(--ds-ink);
 }
 
@@ -737,70 +709,68 @@ body[data-themes*="dark"] #mrf {
 
 #mrf .mrf-dist-row > b {
 	font-weight: 500;
-	text-align: right;
 	font-variant-numeric: tabular-nums;
-	min-width: 2em;
 }
 
 #mrf .mrf-dist-row > em {
-	min-width: 72px;
 	font-style: normal;
-	text-align: right;
-	font-size: var(--ds-fs-aux);
 	color: var(--ds-ink-2);
 	font-variant-numeric: tabular-nums;
-}
-
-#mrf .mrf-dist-row.is-unit > em {
-	min-width: 0;
-}
-
-#mrf .mrf-dist-row.is-l3 > span {
-	padding-left: var(--ds-4);
-	color: var(--ds-ink-2);
 }
 
 #mrf .mrf-dist-row > em.is-warn {
 	color: var(--ds-warn);
 }
 
-/* 折叠区：统一成带箭头的二级标题 */
-#mrf details.mrf-pendingfold {
-	margin-top: var(--ds-3);
-	padding-top: var(--ds-3);
-	border-top: 1px solid var(--ds-line);
-}
-
 #mrf details.mrf-pendingfold > summary {
-	font-size: var(--ds-fs);
 	color: var(--ds-primary-text);
-	cursor: pointer;
 }
 
-#mrf details.mrf-pendingfold[open] > summary {
-	margin-bottom: var(--ds-3);
+/* 人员归属等表格 */
+#mrf .mrf-mtable {
+	border-collapse: separate;
+	border-spacing: 0;
 }
 
-/* ---------- 10. 空状态 ---------- */
-
-#mrf .mrf-empty-state {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: var(--ds-2);
-	padding: var(--ds-6) var(--ds-4);
-	text-align: center;
+#mrf .mrf-mtable th {
+	background: var(--ds-fill);
+	border: 0;
+	font-size: var(--ds-fs-aux);
+	font-weight: 500;
+	color: var(--ds-ink-2);
 }
+
+#mrf .mrf-mtable th:first-child {
+	border-radius: var(--ds-r) 0 0 var(--ds-r);
+}
+
+#mrf .mrf-mtable th:last-child {
+	border-radius: 0 var(--ds-r) var(--ds-r) 0;
+}
+
+#mrf .mrf-mtable td {
+	border-top: 0;
+	border-bottom: 1px solid var(--ds-line);
+}
+
+#mrf .mrf-mtable tbody tr:hover > td {
+	background: var(--ds-hover);
+}
+
+#mrf .mrf-mtable tbody tr:last-child > td {
+	border-bottom: 0;
+}
+
+#mrf .mrf-pager {
+	font-size: var(--ds-fs-aux);
+	color: var(--ds-ink-2);
+}
+
+/* ---------- 8. 空状态（字色） ---------- */
 
 #mrf .mrf-empty-mark {
-	display: grid;
-	place-items: center;
-	width: 48px;
-	height: 48px;
-	border-radius: 50%;
 	background: var(--ds-fill);
 	color: var(--ds-ink-3);
-	font-size: 22px;
 }
 
 #mrf .mrf-empty-state b {
@@ -809,26 +779,17 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-empty-state p {
-	margin: 0;
 	font-size: var(--ds-fs-aux);
 	color: var(--ds-ink-2);
 }
 
-#mrf > .mrf-main > .mrf-empty,
-#mrf .mrf-view > .mrf-empty {
-	margin: var(--ds-5);
-	padding: var(--ds-6) var(--ds-5);
-	border: 1px solid var(--ds-line);
-	border-radius: var(--ds-r-lg);
-	background: var(--ds-card);
-	font-size: var(--ds-fs);
-	line-height: 24px;
+#mrf .mrf-main > .mrf-empty p {
+	color: var(--ds-ink);
 }
 
-#mrf .mrf-muted,
-#mrf .mrf-hint {
-	font-size: var(--ds-fs-aux);
+#mrf .mrf-main > .mrf-empty p.mrf-hint {
 	color: var(--ds-ink-2);
+	font-size: var(--ds-fs-aux);
 }
 
 /* ---------- 11. 项目表：名称两行（客户名 / 项目名·资产），不再截成「某测试…」 ---------- */
