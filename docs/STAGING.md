@@ -58,7 +58,7 @@ flock $L -c "bash $WT/scripts/staging-shots-ui.sh"                              
 ## 组织配置与账号（密码见 `~/ncr-staging/.env`）
 
 `org_config` = 出厂默认部门树（华中业务部 / 湖北·河南·湖南·江西 4 省 9 部）+ **信审排除组 `信审经理`**
-（同 `reports/tests/Unit/BaseTestCase`；注意代码出厂默认与生产当前值都是 `信审团队`）+ 周目标 hb1 3000 / hb2 2000 / he1 2500。
+（同 `reports/tests/Unit/BaseTestCase`；1.33.2 起代码出厂默认也是 `信审经理`，与生产当前值一致）+ 周目标 hb1 3000 / hb2 2000 / he1 2500。
 岗位组名取出厂默认（总经理 / 总经理助理 / 渠道经理 / 运营经理 / 区域总监 / 业务主管 / 客户经理），组名规则见交接文档 §4。
 
 **1.32 起岗位来自岗位表 `oc_msfl_roles`**（交接文档 §14），下表「岗位表」列就是种子写进去的内容（admin 走 `/api/member/role`）；
@@ -175,7 +175,7 @@ SHOT_SCHEME=dark SHOT_PAGES="overview report project" SHOT_DIR=ui-dark bash $WT/
 | 后台任务 | `cron` | AJAX，无 cron（周五催报需要时 `occ background-job:list` + `background-job:execute <id> --force-execute`） |
 | 安全 | 正常 | 关闭了暴力破解保护与限流（种子 / 巡检 / 截图频繁登录） |
 | 外观 | theming：msflcloud、纯色背景 `#2d73be`、禁用户主题；另有 logo/slogan | 前三项对齐；无 logo/slogan；禁用了 firstrunwizard 等弹窗 |
-| 组织配置 | `creditDept=信审团队`，树多出湖北四/五部、河南三/四部、湖南三/四部 | `creditDept=信审经理`，出厂默认 9 部 |
+| 组织配置 | `creditDept=信审经理`（12-02 由出厂值「信审团队」改正；1.33.2 起出厂默认也是它），树多出湖北四/五部、河南三/四部、湖南三/四部 | `creditDept=信审经理`，出厂默认 9 部 |
 | 数据 | 1 项目 / 0 周报 / 52 用户 | 上表 24 个账号、15 项目、16 周报 |
 | 缓存 | APCu + Redis | 仅 APCu，文件锁走数据库 |
 

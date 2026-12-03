@@ -94,6 +94,23 @@ final class SettingsTest extends BaseTestCase {
 		$this->assertSame('丙本部', Settings::config()['root']);
 	}
 
+	/* ---------- 出厂默认信审组（1.33.2） ---------- */
+
+	public function testFactoryDefaultCreditDeptIsXinShenJingLi(): void {
+		// 生产的信审组是「信审经理」；出厂默认若是不存在的组，恢复出厂后信审排除会失效
+		$this->assertSame('信审经理', Settings::CREDIT_DEPT_NAME);
+		$this->assertSame('信审经理', Settings::defaults()['creditDept']);
+	}
+
+	public function testResetRestoresCreditDeptToXinShenJingLi(): void {
+		$this->save(['creditDept' => '别的信审组']);
+		$this->assertSame('别的信审组', Settings::creditDept());
+		Settings::reset();
+		Settings::flush();
+		$this->assertSame('信审经理', Settings::creditDept(), '恢复出厂后信审组应为「信审经理」');
+		$this->assertTrue(\OCA\MsflReport\Service\Role::isExcluded(['staff', '信审经理']), '恢复出厂后信审经理组仍被排除');
+	}
+
 	/* ---------- 乐观锁 expectedAt ---------- */
 
 	public function testSaveWithoutExpectedAtStillWorks(): void {

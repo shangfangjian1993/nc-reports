@@ -23,7 +23,7 @@ namespace OCA\MsflReport\Service;
  *   - 没有任何岗位记录但在成员池里 → 客户经理，部门取部门组（Org::fromGroups）。
  * 部门归属仍然是 Nextcloud 部门组。旧的「岗位组」解析与一次性导入命令已在 1.32.5 删除。
  *
- * 信审团队不是岗位：他们不参与周报与项目流程，只是一个被排除的组
+ * 信审组（出厂默认「信审经理」）不是岗位：他们不参与周报与项目流程，只是一个被排除的组
  * （Settings::creditDept()），见 isExcluded()。
  *
  * 系统管理员（sysadmin）不进岗位表，只认 Nextcloud 的 admin 账号，
@@ -370,7 +370,7 @@ class Role {
 	}
 
 	/**
-	 * 是否在「不参与本应用」的组里（信审团队）。
+	 * 是否在「不参与本应用」的组里（信审组，出厂默认「信审经理」）。
 	 *
 	 * @param string[] $groups
 	 */
