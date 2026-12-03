@@ -488,8 +488,9 @@ try:
             if bad_closed:
                 msg = (msg + " " if msg != "ok" else "") + "截止后标签错:" + ",".join(bad_closed)
             # 1.32.4：该周业绩由后端给（weekStats），= 已交行的投放之和
+            # 1.33.0：只加要写周报的行（due）；总监等交过的历史周报照常列出，但不计入合计（1.32.5 口径）
             ws = (js.get("weekStats") or {}).get("invest")
-            exp_ws = sum(int((r.get("report") or {}).get("investAmount") or 0) for r in rows if r.get("submitted"))
+            exp_ws = sum(int((r.get("report") or {}).get("investAmount") or 0) for r in rows if r.get("submitted") and r.get("due"))
             if ws != exp_ws:
                 msg = (msg + " " if msg != "ok" else "") + "weekStats错:%s≠%d" % (ws, exp_ws)
             if wk == THIS_WEEK:
