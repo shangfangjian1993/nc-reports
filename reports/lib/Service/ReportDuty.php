@@ -185,6 +185,31 @@ class ReportDuty {
 	}
 
 	/**
+	 * 只留「需要写周报的人」（isDue）的周报。1.32.5 定的口径：gm / director / channel / ops / sysadmin
+	 * 的历史周报不计入任何业绩合计。概览（本周 / 环比 / 部门看板 / 全辖达成率分子）与团队周报都走这里，
+	 * 保证两页的本周投放一致（1.33.0 补：1.32.5 只改了概览，团队周报仍算进总监的周报）。
+	 *
+	 * @param array<int, array> $members staffMembers() 的行（uid / mustReport）
+	 * @param iterable<\OCA\MsflReport\Db\Report> $reports
+	 * @return \OCA\MsflReport\Db\Report[]
+	 */
+	public static function dueReportsOf(array $members, iterable $reports): array {
+		$keep = [];
+		foreach ($members as $m) {
+			if (self::isDue($m)) {
+				$keep[(string)$m['uid']] = true;
+			}
+		}
+		$out = [];
+		foreach ($reports as $r) {
+			if (isset($keep[(string)$r->getUserId()])) {
+				$out[] = $r;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * 只留名单里的人（及本人）的周报：概览业绩、团队周报页业绩都先过这一道（1.32.4 起两处同一口径）。
 	 *
 	 * @param array<int, array> $members
