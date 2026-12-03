@@ -2379,7 +2379,7 @@
 			setToolbar(
 				SCOPE === 'self' ? '我的租赁项目' : '租赁项目',
 				'',
-				CAN.create ? 新建项目 : '',
+				CAN.create ? '新建项目' : '',
 				String(projects.length),
 				'<input type="search" id="mrf-proj-q" class="mrf-tb-search" placeholder="搜索项目和客户"'
 					+ ' value="' + esc(state.projQuery) + '" aria-label="搜索项目">'
@@ -2456,7 +2456,7 @@
 							+ '</div>';
 					}
 				}
-				var count = view.querySelector('.mrf-toolbar-meta');
+				var count = document.querySelector('#mrf-tb-start .mrf-toolbar-meta');
 				if (count) {
 					count.textContent = total === projects.length
 						? String(projects.length)
