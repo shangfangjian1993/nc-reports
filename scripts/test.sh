@@ -2,6 +2,7 @@
 # 门禁：在 fnOS 本机用 docker 跑（不碰生产、不连 NAS）。
 #
 #   1. php -l          reports/ 下全部 *.php（PHP 8.5）
+#      xml 完整性   reports/appinfo/*.xml（simplexml）
 #   2. node --check    reports/js/*.js
 #   3. phpunit         reports/tests（PHP 8.5 + phpunit + nextcloud/ocp；不需要 Nextcloud 实例，
 #                      OCP\Server::get() 由测试里的内存替身接住，见 reports/tests/bootstrap.php）
@@ -67,6 +68,15 @@ drun "$PHP_IMAGE" sh -c '
 	done
 	echo "php -l: $n 个文件，$bad 个失败"
 	[ "$bad" -eq 0 ]
+'
+
+log "1/3+ appinfo/*.xml 是完整的 XML（1.32.5 曾丢了 </info>，Nextcloud 直接拒装）"
+drun "$PHP_IMAGE" php -r '
+	libxml_use_internal_errors(true); $bad = 0;
+	foreach (glob("reports/appinfo/*.xml") as $f) {
+		if (simplexml_load_file($f) === false) { $bad++; echo "XML 不完整: $f\n"; foreach (libxml_get_errors() as $e) echo "  ", trim($e->message), "\n"; libxml_clear_errors(); }
+	}
+	echo "appinfo xml: ", $bad, " 个失败\n"; exit($bad ? 1 : 0);
 '
 
 log "2/3 node --check reports/js/*.js（$NODE_IMAGE）"
