@@ -25,4 +25,4 @@
 	<background-jobs>
 		<job>OCA\MsflReport\BackgroundJob\WeeklyReminder</job>
 	</background-jobs>
-
+</info>
