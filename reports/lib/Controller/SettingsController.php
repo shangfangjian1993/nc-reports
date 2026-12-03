@@ -259,7 +259,7 @@ class SettingsController extends Controller {
 
 	/**
 	 * 体检：不存在的配置组、没有部门组的成员、没有业务主管的三级部门、
-	 * 岗位范围与部门组不一致的人、失效的岗位记录、残留的旧岗位组。只读。
+	 * 岗位范围与部门组不一致的人、失效的岗位记录。只读。（1.32.5 起不再列残留的旧岗位组）
 	 */
 	#[NoAdminRequired]
 	public function health(): JSONResponse {

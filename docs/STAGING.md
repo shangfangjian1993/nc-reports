@@ -62,8 +62,8 @@ flock $L -c "bash $WT/scripts/staging-shots-ui.sh"                              
 岗位组名取出厂默认（总经理 / 总经理助理 / 渠道经理 / 运营经理 / 区域总监 / 业务主管 / 客户经理），组名规则见交接文档 §4。
 
 **1.32 起岗位来自岗位表 `oc_msfl_roles`**（交接文档 §14），下表「岗位表」列就是种子写进去的内容（admin 走 `/api/member/role`）；
-「群组」列里的旧岗位组**故意保留**，模拟生产升级前的样子，给 `occ reports:roles:import` 与体检「残留旧岗位组」用，1.32 运行时不看它们。
-岗位表内容 = 按导入规则从旧岗位组算出的结果，只有 `imp_sup` 故意留空（导入实跑后成为 业务主管·湖南一部；重跑 seed 会再清空）。
+「群组」列里的旧岗位组**故意保留**（原先给导入命令与体检「残留旧岗位组」用；1.32.5 起两者都已删除，现在只用来验证「组名不再授予岗位」），1.32 运行时不看它们。
+岗位表内容 = 按旧导入规则从旧岗位组算出的结果，只有 `imp_sup` 故意留空（1.32.5 起没有导入命令，它就保持「无岗位 → 按客户经理」）。
 
 `admin` 用 `NC_ADMIN_PASSWORD`；其余全部用 `NC_TEST_PASSWORD`（新增账号也用它）。
 
@@ -179,15 +179,14 @@ SHOT_SCHEME=dark SHOT_PAGES="overview report project" SHOT_DIR=ui-dark bash $WT/
 | 数据 | 1 项目 / 0 周报 / 52 用户 | 上表 24 个账号、15 项目、16 周报 |
 | 缓存 | APCu + Redis | 仅 APCu，文件锁走数据库 |
 
-## 导入命令与 verify（1.32）
+## verify（1.32 起；导入命令与升级自动导入已随 1.32.5 删除）
 
 ```bash
-# 1.32.1 升级时自动导入（岗位表为空才导入）的验证：清空 → 回设版本 → upgrade，`Repair info:` 行就是导入明细
-docker exec ncr-staging-db-1 … "DELETE FROM oc_msfl_roles"            # 用 staging_lib.sql，密码只走环境变量
-docker exec ncr-staging-app-1 php occ config:app:set reports installed_version --value=1.32.0
-docker exec ncr-staging-app-1 php occ upgrade -v                       # 表被自动填上；之后跑 staging-seed.sh 恢复种子岗位
-docker exec ncr-staging-app-1 php occ reports:roles:import --dry-run   # uid → 岗位(范围) 对照，不写表
-docker exec ncr-staging-app-1 php occ reports:roles:import             # 写表；种子下只会新增 imp_sup 一条，其余「已有」
+# 1.32.5 起没有 occ reports:roles:import，也没有升级时的 AutoImportRoles 修复步骤；岗位只能在设置页（sysadmin）增删。
+# 旧版本（1.32.0–1.32.4）的导入验证方法见 git 历史里的本文件。
+# 「1.32.4 → 1.33.x 升级 / 回滚」演练：先挂 1.32.4 的 worktree（git worktree add --detach <dir> f66330d）
+#   staging-up.sh --reset-app <dir>/reports + 该版本的 staging-seed.sh，再 staging-up.sh 挂回 main（自动 occ upgrade），
+#   回滚就是再挂 1.32.4（staging-up 把 installed_version 设回，与 deploy.sh --rollback 同法）。见 HANDOFF §24。
 # verify.sh 默认连生产（只读）；对本机 staging 核对用：
 NAS_SSH=local REMOTE=$WT/reports DOCKER=docker APP_CONTAINER=ncr-staging-app-1 OCC_USER= bash $WT/scripts/verify.sh
 ```

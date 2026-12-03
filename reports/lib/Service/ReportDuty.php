@@ -150,8 +150,9 @@ class ReportDuty {
 	 *
 	 * 每个成员按其部门（三级部门 dept3、省 dept2；没有部门落在 ''）计一次：
 	 * 省行 = 本省合计（含下属各部），三级部门行只是明细，两层不相加。
-	 * 只认正式提交过的周报（ReportLock::isHandedIn）；submitted 只数需要写周报的人（与 due 同口径），
-	 * 业绩数字照常累加历史周报（不需要写周报的人以前交的）。名单外的人的周报不计。
+	 * 只认正式提交过的周报（ReportLock::isHandedIn）；submitted 只数需要写周报的人（与 due 同口径）。
+	 * 名单外的人的周报不计。调用方先用 dueReportsOf 筛过（1.32.5 / 1.33.0 口径：不写周报岗位的历史周报
+	 * 不计入任何业绩合计），所以这里的业绩数字也只含需要写周报的人。
 	 *
 	 * @param array<int, array> $members staffMembers() 的行（uid / dept2 / dept3 / mustReport）
 	 * @param iterable<\OCA\MsflReport\Db\Report> $reports

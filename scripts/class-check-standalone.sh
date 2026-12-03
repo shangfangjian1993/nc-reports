@@ -38,6 +38,7 @@ docker cp "$TMP/class.php" "$APPC:/tmp/msfl-class.php" >/dev/null 2>&1 || {
 }
 
 docker exec -u 0 "$APPC" sh -c '
+	trap "rm -rf /tmp/msfl-current /tmp/msfl-current.tar.gz /tmp/msfl-class.php" EXIT
 	set -e
 	rm -rf /tmp/msfl-current
 	mkdir -p /tmp/msfl-current

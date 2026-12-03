@@ -21,8 +21,7 @@ namespace OCA\MsflReport\Service;
  *   - 一个人可以兼任多个岗位，每条岗位自带管辖范围（省 id / 三级部门 id / 空 = 全辖）；
  *   - 权限取各岗位的并集（Policy 逐条岗位判断，任一允许即允许）；
  *   - 没有任何岗位记录但在成员池里 → 客户经理，部门取部门组（Org::fromGroups）。
- * 部门归属仍然是 Nextcloud 部门组。旧的「岗位组」解析只留在一次性导入器里
- * （LegacyRoleGroups，occ reports:roles:import），运行时不再用。
+ * 部门归属仍然是 Nextcloud 部门组。旧的「岗位组」解析与一次性导入命令已在 1.32.5 删除。
  *
  * 信审团队不是岗位：他们不参与周报与项目流程，只是一个被排除的组
  * （Settings::creditDept()），见 isExcluded()。
