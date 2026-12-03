@@ -11,6 +11,7 @@
 	<namespace>MsflReport</namespace>
 	<category>organization</category>
 	<dependencies>
+		<php min-version="8.4"/>
 		<nextcloud min-version="30" max-version="35"/>
 	</dependencies>
 	<navigations>
@@ -24,12 +25,4 @@
 	<background-jobs>
 		<job>OCA\MsflReport\BackgroundJob\WeeklyReminder</job>
 	</background-jobs>
-	<repair-steps>
-		<post-migration>
-			<step>OCA\MsflReport\Migration\AutoImportRoles</step>
-		</post-migration>
-	</repair-steps>
-	<commands>
-		<command>OCA\MsflReport\Command\ImportRoles</command>
-	</commands>
-</info>
+

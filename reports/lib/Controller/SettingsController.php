@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\MsflReport\Controller;
 
+use OCA\MsflReport\Db\AuditMapper;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Service\Membership;
 use OCA\MsflReport\Service\Org;
@@ -37,6 +38,7 @@ class SettingsController extends Controller {
 		private ProjectMapper $projectMapper,
 		private Membership $membership,
 		private RoleStore $roleStore,
+		private AuditMapper $auditMapper,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -114,9 +116,11 @@ class SettingsController extends Controller {
 			return new JSONResponse(['error' => 'invalid-config', 'messages' => $result['errors']], Http::STATUS_BAD_REQUEST);
 		}
 		Org::flush();
+		$this->audit('update', 'org_config'); // 组织配置整份覆盖留痕（旧值在 org_config_prev）
 		return new JSONResponse([
 			'ok' => true,
 			'config' => Settings::config(),
+			'updatedAt' => Settings::updatedAt(),
 			'warnings' => Settings::warnings(),
 			'groupPlan' => Role::groupPlan(),
 		]);
@@ -129,6 +133,7 @@ class SettingsController extends Controller {
 		}
 		Settings::reset();
 		Org::flush();
+		$this->audit('reset', 'org_config'); // 重置为出厂默认留痕（旧值在 org_config_prev）
 		return new JSONResponse([
 			'ok' => true,
 			'config' => Settings::config(),
@@ -389,5 +394,11 @@ class SettingsController extends Controller {
 			return $decoded;
 		}
 		return is_array($params) ? $params : [];
+	}
+
+	/** 记一笔配置留痕（entity=settings；失败不挡业务，见 AuditMapper::log） */
+	private function audit(string $action, string $detail = ''): void {
+		$u = $this->userSession->getUser();
+		$this->auditMapper->log('settings', 0, $action, $u?->getUID() ?? '', $u?->getDisplayName() ?? '', $detail);
 	}
 }

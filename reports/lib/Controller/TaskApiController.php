@@ -166,8 +166,10 @@ class TaskApiController extends BaseApiController {
 		if (!$canEdit && ($assignee === '' || $assignee !== $this->uid())) {
 			return $this->denied();
 		}
+		$oldStatus = (string)($task->getStatus() ?? '');
 		$task->setStatus($status);
 		$task->setUpdatedAt(time());
+		$this->audit(Audit::ENTITY_TASK, (int)$task->getId(), Audit::ACTION_UPDATE, '状态：' . $oldStatus . ' → ' . $status);
 		return new JSONResponse(['ok' => true, 'task' => $this->taskMapper->update($task)->toApi()]);
 	}
 

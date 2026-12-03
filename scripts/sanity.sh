@@ -104,11 +104,9 @@ PHPEOF
 )"
 if [ "${SKIP_CLASS_CHECK:-0}" = 1 ]; then
   OUT="（跳过：SKIP_CLASS_CHECK=1）"
-elif [ ! -f "$STAGING_UP" ]; then
-  OUT="加载失败: 找不到 $STAGING_UP（设 STAGING_UP 指向 staging-up.sh，或 SKIP_CLASS_CHECK=1 跳过）"
-else
+elif [ -w "$STAGING_DIR" ] && [ -f "$STAGING_UP" ]; then
   UPLOG="$(mktemp /tmp/msfl-sanity-up.XXXXXX)"
-  # 锁内：改挂本工作副本 → 确认挂载源 → 跑反射检查
+  # 首选：锁内改挂本工作副本 → 确认挂载源 → 跑反射检查
   OUT="$(printf '%s\n' "$CLASS_PHP" | flock "$STAGING_DIR/.lock" bash -c '
     set -e
     bash "$1" "$2" </dev/null >"$3" 2>&1 || { echo "加载失败: staging-up.sh 失败，日志 $3"; exit 0; }
@@ -117,6 +115,15 @@ else
     docker exec -i "$4" php
   ' _ "$STAGING_UP" "$APP" "$UPLOG" "$APPC" 2>&1)"
   echo "$OUT" | grep -q "staging-up.sh 失败" || rm -f "$UPLOG"
+elif docker inspect "$APPC" >/dev/null 2>&1; then
+  # 退路：staging 目录不可写时，把当前代码送进容器 /tmp 跑反射。
+  # 不改共享 staging 状态、不需要 flock，多代理可并行。
+  CLASS_FILE="$(mktemp /tmp/msfl-class.XXXXXX.php)"
+  printf '%s\n' "$CLASS_PHP" > "$CLASS_FILE"
+  OUT="$(bash "$HERE/class-check-standalone.sh" "$APP" "$APPC" "$CLASS_FILE" 2>&1)"
+  rm -f "$CLASS_FILE"
+else
+  OUT="加载失败: 找不到 $STAGING_UP，且容器 $APPC 不在运行（设 STAGING_UP / STAGING_DIR，或 SKIP_CLASS_CHECK=1 跳过）"
 fi
 if echo "$OUT" | grep -qE "加载失败|类型不存在"; then
   echo "$OUT" | grep -E "加载失败|类型不存在" | sed 's/^/    /'

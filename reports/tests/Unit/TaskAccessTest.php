@@ -68,6 +68,9 @@ final class TaskAccessTest extends BaseTestCase {
 	/** @var array<int, Task> */
 	private array $tasks = [];
 
+	/** 审计记录：每条为 [entity, entityId, action, actorId, actorName, detail] */
+	private array $audits = [];
+
 	private string $current = '';
 
 	protected function setUp(): void {
@@ -118,6 +121,23 @@ final class TaskAccessTest extends BaseTestCase {
 		$r = $this->controller()->moveTask(13, 'done');
 		$this->assertSame(404, $r->getStatus());
 		$this->assertSame(['error' => 'project-not-found'], $r->getData());
+	}
+
+	public function testMoveTaskWritesAuditLog(): void {
+		$this->as('am1');
+		$r = $this->controller()->moveTask(10, 'done');
+		$this->assertSame(200, $r->getStatus());
+
+		$this->assertNotEmpty($this->audits, 'moveTask 应写一条审计');
+		$found = false;
+		foreach ($this->audits as $a) {
+			[$entity, $entityId, $action, $actorId, $actorName, $detail] = $a;
+			if ($entity === 'task' && $entityId === 10 && $action === 'update' && $actorId === 'am1') {
+				$found = true;
+				$this->assertStringContainsString('todo → done', (string)$detail);
+			}
+		}
+		$this->assertTrue($found, '审计里应包含 task 10 状态 todo → done 的记录，实际：' . json_encode($this->audits));
 	}
 
 	public function testEditorCanStillSaveTask(): void {
@@ -318,6 +338,14 @@ final class TaskAccessTest extends BaseTestCase {
 			}
 		);
 
+		$audits = &$this->audits;
+		$am = $this->createStub(AuditMapper::class);
+		$am->method('log')->willReturnCallback(
+			static function (...$args) use (&$audits): void {
+				$audits[] = $args;
+			}
+		);
+
 		return new TaskApiController(
 			'reports',
 			$this->createStub(IRequest::class),
@@ -326,7 +354,7 @@ final class TaskAccessTest extends BaseTestCase {
 			$um,
 			$pm,
 			$tm,
-			$this->createStub(AuditMapper::class),
+			$am,
 			$this->createStub(StageLogMapper::class),
 			$this->memoryRoleStore(self::ROLES),
 		);

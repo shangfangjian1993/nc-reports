@@ -127,10 +127,29 @@ class ReportApiController extends BaseApiController {
 		}
 
 		// 业绩合计只算正式提交过的周报：草稿（含被封存 / 过了截止的）不计入（1.32.2）
-		$depts = $this->deptBoard($projects, $members, ReportDuty::handedInReports($weekReports));
+		// 且只算需要写周报的人（mustReport，1.32.5）：gm / director / channel / ops / sysadmin 的历史周报不计入任何合计
+		$mustReportUids = array_map(
+			static fn (array $m): string => (string)$m['uid'],
+			array_filter($members, fn (array $m): bool => !empty($m['mustReport']))
+		);
+		$mustReportWeekReports = array_values(array_filter(
+			$weekReports,
+			fn (\OCA\MsflReport\Db\Report $r): bool => in_array((string)$r->getUserId(), $mustReportUids, true)
+		));
+		$mustReportAllWeekReports = array_values(array_filter(
+			$allWeekReports,
+			fn (\OCA\MsflReport\Db\Report $r): bool => in_array((string)$r->getUserId(), $mustReportUids, true)
+		));
+		$mustReportPrevReports = array_values(array_filter(
+			$prevReports,
+			fn (\OCA\MsflReport\Db\Report $r): bool => in_array((string)$r->getUserId(), $mustReportUids, true)
+		));
+
+		// 业绩合计只算正式提交过的周报：草稿（含被封存 / 过了截止的）不计入（1.32.2）
+		$depts = $this->deptBoard($projects, $members, ReportDuty::handedInReports($mustReportWeekReports));
 		// 目标达成率的分子按整个部门算（全部成员，1.32.4）：以前按「我能看到的成员」算，
 		// 客户经理只看得到自己，「我的部门」达成率的分子就只剩本人投放，被严重低估
-		$orgDepts = $this->deptBoard([], $allMembers, ReportDuty::handedInReports($allWeekReports));
+		$orgDepts = $this->deptBoard([], $allMembers, ReportDuty::handedInReports($mustReportAllWeekReports));
 
 		return new JSONResponse([
 			'week' => $this->weekPayloadEnd($week),
@@ -138,8 +157,8 @@ class ReportApiController extends BaseApiController {
 			'myLock' => ReportLock::describe($report, $me),
 			'mustReport' => Role::mustReport($me),
 			'team' => $team,
-			'weekStats' => ReportDuty::weekStats($weekReports) + [
-				'prev' => ReportDuty::weekStats($prevReports),
+			'weekStats' => ReportDuty::weekStats($mustReportWeekReports) + [
+				'prev' => ReportDuty::weekStats($mustReportPrevReports),
 				'prevWeek' => $prevWeek,
 			],
 			'portfolio' => $this->portfolio($projects),

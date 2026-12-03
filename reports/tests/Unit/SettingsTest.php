@@ -38,15 +38,6 @@ final class SettingsTest extends BaseTestCase {
 				]],
 			],
 			'targets' => [],
-			'roleGroups' => [
-				'gm' => ['总经理'],
-				'gm_assist' => ['总经理助理'],
-				'channel' => ['渠道经理'],
-				'ops' => ['运营经理'],
-				'director' => ['区域总监'],
-				'supervisor' => ['业务主管'],
-				'am' => ['客户经理'],
-			],
 		];
 		return $over + $base;
 	}
@@ -62,6 +53,61 @@ final class SettingsTest extends BaseTestCase {
 		Settings::flush();
 		Org::flush();
 		return $result;
+	}
+
+
+	/* ---------- 整份覆盖前留备份 org_config_prev ---------- */
+
+	public function testSaveBacksUpPreviousConfig(): void {
+		// 第一次保存：覆盖前没有旧值，org_config_prev 为空
+		$this->save(['root' => '华中业务部']);
+		$cfg = \OCP\Server::get(\OCP\IConfig::class);
+		$this->assertSame('', $cfg->getAppValue('reports', 'org_config_prev', ''), '首次保存前没有旧配置可备份');
+
+		// 第二次保存：org_config_prev 应是「覆盖前那份完整配置」
+		$this->save(['root' => '新本部']);
+		$prev = json_decode($cfg->getAppValue('reports', 'org_config_prev', ''), true);
+		$this->assertIsArray($prev, 'org_config_prev 应是完整 JSON');
+		$this->assertSame('华中业务部', $prev['root'] ?? null, 'org_config_prev 应保留覆盖前的 root');
+		// 当前 org_config 已是新值
+		$this->assertSame('新本部', Settings::config()['root']);
+	}
+
+	/* ---------- 乐观锁 expectedAt ---------- */
+
+	public function testSaveWithoutExpectedAtStillWorks(): void {
+		// 未传 expectedAt：向后兼容，直接保存
+		$out = $this->save(['root' => '不带乐观锁']);
+		$this->assertTrue($out['ok'], '不带 expectedAt 应仍能保存：' . implode('；', $out['errors']));
+	}
+
+	public function testSaveWithMatchingExpectedAtSucceeds(): void {
+		// 先保存一次，读出 org_config_at
+		$this->save(['root' => '初始值']);
+		$cfg = \OCP\Server::get(\OCP\IConfig::class);
+		$at = $cfg->getAppValue('reports', 'org_config_at', '0');
+
+		// 带上刚读到的 at 再次保存：应成功
+		$out = $this->save(['root' => '带正确 at', 'expectedAt' => $at]);
+		$this->assertTrue($out['ok'], 'expectedAt 匹配时应保存成功：' . implode('；', $out['errors']));
+		$this->assertSame('带正确 at', Settings::config()['root']);
+	}
+
+	public function testSaveWithStaleExpectedAtFails(): void {
+		// 先保存一次，读出 org_config_at
+		$this->save(['root' => '初始值']);
+		$cfg = \OCP\Server::get(\OCP\IConfig::class);
+		$oldAt = $cfg->getAppValue('reports', 'org_config_at', '0');
+
+		// 模拟他人已修改配置：把 at 改成一个不同的值（time() 秒级精度，单测里两次连续保存可能同秒）
+		$cfg->setAppValue('reports', 'org_config_at', '9999999999');
+
+		// 用旧的 at 尝试保存：应失败
+		$out = $this->save(['root' => '基于旧 at 的保存', 'expectedAt' => $oldAt]);
+		$this->assertFalse($out['ok'], 'expectedAt 过期时应拒绝保存');
+		$this->assertStringContainsString('已被他人修改', implode('；', $out['errors']));
+		// 配置不应被覆盖：仍是「初始值」
+		$this->assertSame('初始值', Settings::config()['root']);
 	}
 
 	/* ---------- 正常保存 ---------- */
@@ -174,44 +220,6 @@ final class SettingsTest extends BaseTestCase {
 		$this->assertStringContainsString('重名', implode('；', $out['errors']));
 	}
 
-	/* ---------- 岗位组名校验 ---------- */
-
-	public function testGroupNameWithSeparatorIsRejected(): void {
-		// 组名里的 - : / 会被拆成「岗位-部门」两段
-		$roles = $this->cfg()['roleGroups'];
-		$roles['gm'] = ['总经理-部'];
-		$out = $this->save(['roleGroups' => $roles]);
-		$this->assertFalse($out['ok']);
-		$this->assertStringContainsString('不要带', implode('；', $out['errors']));
-	}
-
-	public function testSameGroupNameCannotServeTwoRoles(): void {
-		// 一个组名同时给两个岗位，按组名识人时会打架
-		$roles = $this->cfg()['roleGroups'];
-		$roles['am'] = ['总经理'];
-		$out = $this->save(['roleGroups' => $roles]);
-		$this->assertFalse($out['ok']);
-		$this->assertStringContainsString('不能同时给', implode('；', $out['errors']));
-	}
-
-	public function testCreditDeptCannotBeRoleGroup(): void {
-		// 信审组同时是岗位组 = 这个岗位的人被整个排除出应用
-		$roles = $this->cfg()['roleGroups'];
-		$roles['am'] = ['信审经理'];
-		$out = $this->save(['creditDept' => '信审经理', 'roleGroups' => $roles]);
-		$this->assertFalse($out['ok']);
-		$this->assertStringContainsString('不能同时是信审组', implode('；', $out['errors']));
-	}
-
-	public function testEmptyRoleGroupFallsBackToDefault(): void {
-		// 岗位不能真的没有组名，否则前台没法把人归位
-		$roles = $this->cfg()['roleGroups'];
-		$roles['am'] = [];
-		$out = $this->save(['roleGroups' => $roles]);
-		$this->assertTrue($out['ok'], '空组名应当回退默认值：' . implode('；', $out['errors']));
-		$this->assertSame(['客户经理'], Settings::config()['roleGroups']['am']);
-	}
-
 	/* ---------- 周目标校验 ---------- */
 
 	public function testTargetOnLevel2DepartmentIsRejected(): void {
@@ -270,14 +278,6 @@ final class SettingsTest extends BaseTestCase {
 	public function testStaffGroupsAreDedupedAndTrimmed(): void {
 		$this->save(['staffGroups' => [' staff ', 'staff', '', '员工组']]);
 		$this->assertSame(['staff', '员工组'], Settings::config()['staffGroups']);
-	}
-
-	public function testUnknownRoleIdIsDropped(): void {
-		// 角色 id 白名单之外的要丢掉，不能存进配置
-		$roles = $this->cfg()['roleGroups'];
-		$roles['not_a_role'] = ['某组'];
-		$this->save(['roleGroups' => $roles]);
-		$this->assertArrayNotHasKey('not_a_role', Settings::config()['roleGroups']);
 	}
 
 	/* ---------- 失败时不落盘 ---------- */

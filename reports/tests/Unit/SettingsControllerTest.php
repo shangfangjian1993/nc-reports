@@ -78,7 +78,7 @@ final class SettingsControllerTest extends BaseTestCase {
 		$request->method('getParams')->willReturn($params);
 
 		$membership = new Membership($gm, $um, $this->createStub(IConfig::class), $this->store, $this->createStub(AuditMapper::class));
-		return new SettingsController('reports', $request, $session, $gm, $this->createStub(ProjectMapper::class), $membership, $this->store);
+		return new SettingsController('reports', $request, $session, $gm, $this->createStub(ProjectMapper::class), $membership, $this->store, $this->createStub(AuditMapper::class));
 	}
 
 	public function testOnlySysadminCanAddRole(): void {

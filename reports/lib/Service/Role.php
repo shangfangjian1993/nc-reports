@@ -94,7 +94,6 @@ class Role {
 	 * @return array<int, array{id: string, name: string, level: int, scope: string, duty: string, can: array, groups: string[], group: string, fixed: bool}>
 	 */
 	public static function catalog(): array {
-		$groups = Settings::roleGroups();
 		$out = [];
 		foreach (self::CATALOG as $id => $role) {
 			$out[] = [
@@ -104,8 +103,8 @@ class Role {
 				'scope' => $role['scope'],
 				'duty' => $role['duty'],
 				'can' => $role['can'],
-				'groups' => $groups[$id] ?? [],
-				'group' => (($groups[$id] ?? [])[0]) ?? '',
+				'groups' => [],
+				'group' => '',
 				'fixed' => !empty($role['fixed']),
 				'reports' => !empty($role['reports']),
 			];
