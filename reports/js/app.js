@@ -2473,7 +2473,7 @@
 						paintList();
 					});
 				});
-				var emptyNew = wrap.querySelector('[data-empty-action]');
+				var emptyNew = view.querySelector('#mrf-proj-wrap [data-empty-action]');
 				if (emptyNew) {
 					emptyNew.addEventListener('click', function () {
 						var slot = document.getElementById('mrf-project-form');
