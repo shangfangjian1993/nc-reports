@@ -6,7 +6,7 @@
 use OCP\Util;
 
 Util::addStyle('reports', 'style');
-// 1.33 设计系统层：令牌 + 基础组件，最后加载以覆盖 style.css 的历史叠加
+// 1.33 视觉风格层（1.33.3 起只管字号/颜色/标签/按钮/输入框/表头等风格，布局沿用 style.css 的 1.32.4 原生布局），最后加载
 Util::addStyle('reports', 'ui');
 Util::addScript('reports', 'app');
 
