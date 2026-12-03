@@ -2021,3 +2021,23 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 ### 上线
 
 见 §26。生产当前 `org_config.creditDept` 已是「信审经理」（12-02 改过），所以上线本身不改变任何人的权限，只是以后「恢复出厂」不再失效。
+
+## 26. 生产上线 1.33.2（2026-12-03 19:00–19:25）
+
+**用户 12-03 18:54「好」批准**，Hark 执行，全部经 fnOS → `ssh qnap`；没有回滚。1.32.4 → 1.33.2 一次带上 1.32.5 / 1.33.0 / 1.33.1 / 1.33.2（§22–§25）。
+生产上除 deploy.sh 自身外没有任何写入（临时令牌建删除外）；接口抽查的响应体只经 ssh 管道回到 fnOS，不在 QNAP 主机或容器落盘。
+
+| 步骤 | 结果 |
+|---|---|
+| 预检 | 生产 installed_version 与 app 目录 1.32.4，`needsDbUpgrade=false`，NC 35.0.3，**PHP 8.5.13**（≥ 8.4）；NAS main `9568b4a`（1.33.2）干净、worktree 只剩主目录。岗位表 **46 行**（roster 带 rowId 的岗位记录数）；health：缺失部门组 9、无部门组 3、无主管部门 0、范围不一致 2、失效岗位 0（均为业务数据，12-02 23:50 admin 页面改动后的现状）。`org_config` md5 `91e70498…`（creditDept=信审经理，仍含 roleGroups）、`org_config_at` 未变、`org_config_prev` 无、managed_groups md5 `3f96f37c…`；nextcloud.log 441 行，12-03 无新条目 |
+| dry-run | 1.32.4 → 1.33.2；门禁通过；清单 48 个文件；对比 删除 4（ImportRoles、AutoImportRoles、LegacyRoleGroups、RoleImporter）/ 新增 1（`css/ui.css`）/ 修改 13 |
+| 部署 | main 上 `scripts/deploy.sh`（门禁 sanity + test 全过，**未跳过**）；第 4 步属主 1000:100 + ACL 一致；www-data 可读；`occ upgrade`「Updated <reports> to 1.33.2」→ 重启 → `needsDbUpgrade=false`；48 个文件 md5 全一致、无清单外文件；app:list 1.33.2。备份 `backup/reports/reports.bak.20261203191031`（=1.32.4）；按 KEEP=3 自动删除 `reports.bak.20261202195911`（1.31.7，本就不能回滚） |
+| verify.sh | **15 项全过** |
+| 接口抽查 | 临时令牌固定名 `hark-deploy`，每账号用完按名字列出后删除（本次 id 182–193，含一轮因漏带 `OCS-APIRequest` 头全部 412 的作废轮），4 个账号残留 0，chenfei 原有 id 130 未动。gm chenfei / 业务主管 zhouchenglin / 客户经理 yaoxi / 信审经理 chenyanfang 各 10 个 GET（同 §19）：**部署前后 40 个状态码全部相同**。内容变化只在预期处：gm settings（`defaults.creditDept` 信审团队 → 信审经理、去掉 roleGroups 与岗位组名）、gm health（去掉 legacyGroups）、gm dashboard / team 的 `weekStats` 拜访 1 → 0、填报 1 → 0（唯一一条周报是渠道经理交的，按 §25 决定 1 不再计入）、各账号 /overview 页面；其余接口 md5 不变 |
+| 数据不变 | 岗位表 46 行；`org_config`、`org_config_at`、`org_config_prev`、managed_groups 与上线前 md5 完全相同（1.33 读时忽略 roleGroups，首次在设置页保存时才去掉，旧值进 `org_config_prev`） |
+| 日志 | 上线后 level 4 / Fatal 0；level 3 只有 app store 连不上；level 2 只有 upgrade 常规三条（appstore 响应无效、contactsinteraction 迁移重放、updater 备份目录不存在）；`docker logs` 无 Fatal / PHP Warning |
+
+- 回滚到 1.32.4：`scripts/deploy.sh --rollback 20261203191031`（纯代码，无迁移；§24 演练证实 1.33 下保存过的配置 1.32.4 也能读）。再往回：1.32.3 `--rollback 20261202231937`、1.32.2 `--rollback 20261202220219`。
+- staging：挂 main（`/vol2/1000/Projects/nc-reports/reports`），installed_version 1.33.2。
+- 清理：fnOS `/tmp/hark-1332`（门禁 / 抽查日志与响应体）已删；QNAP 主机与容器 `/tmp` 无本次文件；worktree `~/ncr-wt/credit-default` 与分支已删。
+- 遗留：health 范围不一致 2、缺失部门组 9、无部门组 3（业务数据）；乐观锁前端未传 `expectedAt`、项目页范围标签、`moveTask` 先写审计（§24 低优先级项）。
