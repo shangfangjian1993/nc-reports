@@ -1108,274 +1108,9 @@ body[data-themes*="dark"] #mrf {
 	color: var(--ds-ok);
 }
 
-/* ---------- 18. 窄屏 ---------- */
+/* ---------- 13. 不溢出 / 不截断的修正（1.33.0 的 390 复查，保留） ---------- */
 
-@media (max-width: 1024px) {
-	#mrf .mrf-nav {
-		background: var(--ds-card);
-		border-bottom: 1px solid var(--ds-line);
-	}
-}
-
-/* 手机：应用导航做成等分的底部标签式（图标在上、文字在下），4–5 项都完整可见，不再横向滚出屏 */
-@media (max-width: 640px) {
-	#mrf .mrf-nav {
-		padding: var(--ds-1) var(--ds-2);
-		overflow: visible;
-	}
-
-	#mrf .mrf-nav-nav {
-		flex: 1 1 auto;
-		width: 100%;
-		gap: 0;
-	}
-
-	#mrf .mrf-nav-nav > li {
-		flex: 1 1 0;
-		min-width: 0;
-	}
-
-	#mrf .mrf-nav-link {
-		flex-direction: column;
-		justify-content: center;
-		gap: 2px;
-		min-height: 48px;
-		height: auto;
-		padding: var(--ds-1) 0;
-		border-radius: var(--ds-r);
-		font-size: var(--ds-fs-aux);
-		text-align: center;
-	}
-
-	#mrf .mrf-nav-link span {
-		white-space: nowrap;
-	}
-
-	#mrf .mrf-nav-icon {
-		flex: 0 0 auto;
-		width: 22px;
-		height: 22px;
-		padding: 1px;
-		margin: 0;
-	}
-}
-
-@media (max-width: 640px) {
-	#mrf .mrf-scroller > .mrf-view {
-		padding: 0 var(--ds-3) var(--ds-5);
-		gap: var(--ds-3);
-	}
-
-	#mrf .mrf-toolbar {
-		padding: var(--ds-3) var(--ds-3) var(--ds-2);
-	}
-
-	#mrf .mrf-toolbar-title {
-		font-size: 18px;
-		line-height: 26px;
-	}
-
-	#mrf .mrf-panel {
-		padding: 0 var(--ds-4) var(--ds-4);
-	}
-
-	#mrf .mrf-panel-form {
-		padding-top: var(--ds-4);
-	}
-
-	#mrf .mrf-hero {
-		flex-wrap: wrap;
-		padding: var(--ds-4);
-	}
-
-	#mrf .mrf-hero-actions {
-		width: 100%;
-	}
-
-	#mrf .mrf-hero-actions .mrf-btn {
-		width: 100%;
-	}
-
-	#mrf .mrf-kpis {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--ds-3);
-	}
-
-	#mrf .mrf-kpis > .mrf-kpi:only-child,
-	#mrf .mrf-kpis > .mrf-kpi:nth-child(odd):last-child {
-		grid-column: 1 / -1;
-	}
-
-	#mrf .mrf-kpis > .mrf-kpi,
-	#mrf .mrf-kpis > .mrf-kpi:first-child {
-		padding: var(--ds-3) var(--ds-4);
-	}
-
-	#mrf .mrf-kpi > b,
-	#mrf .mrf-kpi > b.is-empty {
-		font-size: 22px;
-		line-height: 30px;
-	}
-
-	#mrf .mrf-kpi > span {
-		font-size: var(--ds-fs-aux);
-		flex-wrap: wrap;
-		gap: var(--ds-1);
-	}
-
-	#mrf .mrf-deptboard {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		margin: 0 calc(-1 * var(--ds-4));
-	}
-
-	#mrf .mrf-deptcard {
-		padding: var(--ds-3) var(--ds-4);
-	}
-
-	#mrf .mrf-deptcard-main b {
-		font-size: 18px;
-	}
-
-	#mrf .mrf-deptpanel .mrf-deptboard-foot {
-		margin: 0 calc(-1 * var(--ds-4));
-		padding: var(--ds-3) var(--ds-4);
-	}
-
-	#mrf .mrf-sethead {
-		margin: 0 calc(-1 * var(--ds-3));
-		padding: var(--ds-3);
-	}
-
-	#mrf .mrf-wizard {
-		padding: var(--ds-4);
-	}
-
-	#mrf .mrf-wizard-steps > li,
-	#mrf .mrf-wizard-steps > li:first-child {
-		padding: var(--ds-2) 0;
-		border-left: 0;
-		border-top: 1px solid var(--ds-line);
-	}
-
-	#mrf .mrf-wizard-steps > li:first-child {
-		border-top: 0;
-	}
-
-	#mrf .mrf-facts {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-
-	#mrf .mrf-fact {
-		padding: 0 var(--ds-3);
-	}
-
-	#mrf .mrf-fact b {
-		font-size: var(--ds-fs);
-	}
-
-	#mrf .mrf-stagebar .mrf-stage > b {
-		font-size: var(--ds-fs-aux);
-	}
-
-	#mrf .mrf-stagebar .mrf-stage::before {
-		left: calc(-50% + 10px);
-		right: calc(50% + 10px);
-	}
-
-	#mrf .mrf-projhead {
-		flex-wrap: wrap;
-	}
-
-	#mrf .mrf-teamrows {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
-	/* 任务行：标题独占一行，负责人·日期换到第二行，不把标题挤成两截 */
-	#mrf .mrf-trow {
-		flex-wrap: wrap;
-		row-gap: 2px;
-		padding: var(--ds-2);
-	}
-
-	#mrf .mrf-trow-main {
-		flex: 1 1 calc(100% - 90px);
-	}
-
-	#mrf .mrf-trow-meta {
-		order: 5;
-		flex: 1 1 100%;
-		padding-left: 30px;
-	}
-
-	#mrf .mrf-metric-input {
-		max-width: none;
-	}
-
-	#mrf .mrf-form-foot {
-		margin: 0 calc(-1 * var(--ds-4)) calc(-1 * var(--ds-4));
-		padding: var(--ds-3) var(--ds-4);
-	}
-
-	#mrf .mrf-memfilters {
-		width: 100%;
-		box-sizing: border-box;
-	}
-
-	#mrf .mrf-msearch {
-		flex: 1 1 100%;
-	}
-}
-
-
-@media (max-width: 640px) {
-	#mrf .mrf-memfilters {
-		padding: 0;
-		border: 0;
-		background: transparent;
-		gap: var(--ds-2);
-	}
-
-	#mrf .mrf-memchip {
-		border: 1px solid var(--ds-line-2);
-		background: var(--ds-card);
-	}
-
-	#mrf .mrf-memchip.is-active {
-		border-color: var(--ds-primary);
-		color: var(--ds-primary-text);
-		box-shadow: none;
-	}
-
-	#mrf .mrf-kpi > b.is-empty {
-		font-size: 18px;
-	}
-}
-
-/* 右栏里的周次切换：下拉单独一行占满，上一周 / 下一周在下面，不再把周次截成「12/0…」 */
-#mrf .mrf-side .mrf-weeknav {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-}
-
-#mrf .mrf-side .mrf-weeknav > select,
-#mrf .mrf-side .mrf-weeknav > .mrf-weeknav-sel {
-	grid-column: 1 / -1;
-	order: -1;
-	width: 100%;
-	max-width: none;
-}
-
-#mrf .mrf-side .mrf-weeknav > .mrf-btn {
-	width: 100%;
-}
-
-#mrf .mrf-side .mrf-weeknav > .mrf-weeknav-hint {
-	grid-column: 1 / -1;
-}
-
-/* ---------- 19. 收尾（12-03 390 宽复查） ---------- */
-
-/* 周报填写页标题：周次整体不断行（原来断成「11/30 -」「12/06」），部门 / 岗位标签放不下就整体换到下一行 */
+/* 周报填写页标题：周次整体不断行（原来断成「11/30 -」「12/06」），部门 / 岗位标签放不下就换到下一行 */
 #mrf .mrf-form-head h2 {
 	display: flex;
 	flex-wrap: wrap;
@@ -1393,7 +1128,7 @@ body[data-themes*="dark"] #mrf {
 
 /* 项目行窄屏元信息（类型 / 部门 / 金额 / 负责人）：用间距代替「·」，换行时行首不再出现孤零零的点 */
 #mrf .mrf-prow-meta {
-	gap: 2px var(--ds-3);
+	column-gap: var(--ds-3);
 }
 
 #mrf .mrf-prow-meta em + em::before {
@@ -1409,29 +1144,75 @@ body[data-themes*="dark"] #mrf {
 	white-space: nowrap;
 }
 
-/* 「成员池与信审组」：说明段与下面的字段之间留出区块间距（原来中间隔着已删的旧岗位组名折叠块） */
+/* 「成员池与信审组」：说明段与下面的字段之间留出间距（原来中间隔着已删的旧岗位组名折叠块） */
 #mrf .mrf-set-people {
 	margin-top: var(--ds-4);
 }
 
-/* 体检名单里的长标签（兼岗人带多段范围）在卡片内换行，不越出卡片 */
+/* 体检名单里的长标签（兼岗人带多段范围）在区块内换行，不越出 */
 #mrf .mrf-chips .mrf-chip {
 	max-width: 100%;
+	height: auto;
+	min-height: 22px;
 	white-space: normal;
 	overflow-wrap: anywhere;
 }
 
+/* ---------- 14. 窄屏 ---------- */
+
 @media (max-width: 640px) {
-	/* 手机上标题隐藏后，工具栏没有可见内容时只留 12px 间距，不再空出一条 40px 的灰带 */
+	#mrf .mrf-toolbar-title {
+		font-size: 18px;
+	}
+
+	#mrf .mrf-kpi b,
+	#mrf .mrf-kpi > b {
+		font-size: 22px;
+	}
+
+	#mrf .mrf-deptcard-main b {
+		font-size: 18px;
+	}
+
+	#mrf .mrf-teamrow-name {
+		flex: 1 1 100%;
+		min-width: 0;
+	}
+
+	/* 手机上标题隐藏后，工具栏没有可见内容时只留 12px 间距，不空出一条 40px 的带子 */
 	#mrf .mrf-toolbar:not(:has(.mrf-toolbar-meta, .mrf-toolbar-mid > *, .mrf-toolbar-end > *)) {
 		min-height: 0;
 		height: var(--ds-3);
 		padding: 0;
+		margin-top: 0;
+		margin-bottom: 0;
 		overflow: hidden;
 	}
+}
 
-	/* 无权限 / 排除组页卡片两侧留边，不再贴屏 */
-	#mrf .mrf-main > .mrf-empty {
-		margin: var(--ds-5) var(--ds-3);
+/* 手机应用导航：保持 1.32.4 的横排形式（图标 + 文字），只收紧间距，让 5 项都在屏内，不再滚出屏外 */
+@media (max-width: 520px) {
+	#mrf .mrf-nav {
+		padding-left: 6px;
+		padding-right: 6px;
+		overflow-x: visible;
+	}
+
+	#mrf .mrf-nav-nav {
+		flex: 1 1 auto;
+		min-width: 0;
+		justify-content: space-between;
+		gap: 0;
+	}
+
+	#mrf .mrf-nav-nav > li {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+
+	#mrf .mrf-nav-link {
+		gap: 3px;
+		padding: 0 6px 0 2px;
+		white-space: nowrap;
 	}
 }
