@@ -1938,3 +1938,60 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
 - 回滚到 1.32.4：`scripts/deploy.sh --rollback <本次部署生成的备份目录>`；若 `org_config` 已被 1.32.5+ 覆盖写过，把 `org_config_prev` 写回 `org_config`（见 §22）。
 - 只想撤掉视觉层、保留 1.32.5：在 main 上 `git revert -m 1 <本次 merge 提交>` 会连 1.32.5 的修复一起撤掉，**不要这么做**；应只 revert UI 相关提交（78d9993..74a319a），保留 e74faf2 之后的修复。
 - 新截图脚本：`scripts/staging-shots-ui.sh`（见 docs/STAGING.md）。
+
+## 24. 12-03 当日工作审查 + 1.33.1（2026-12-03 晚，未部署）
+
+用户 12-03 18:12「今天还做了很多工作，你也一并检查下」。审查对象：`7491229`（1.32.5）、`295a281`（sanity 退路）、
+staging 配置、deepseek 远端、生产只读状态；在 1.33.0（`9a50483`，§23 已修掉 1.32.5 的 info.xml / 项目页 / 口径问题）基础上继续找。
+
+### 结论
+
+- `Report.php` 242 行、`OrgTest.php`、`font-check.js`、`shoot.js`：`git diff -w --ignore-cr-at-eol` 为空，**纯行尾**，无逻辑变化。
+- 移除岗位组名（roleGroups）**不需要迁移**：1.33 读 `org_config` 时按白名单取字段，旧 `roleGroups` 被忽略；第一次保存才把它去掉，旧值进 `org_config_prev`。
+  生产的 `roleGroups` 恰好是出厂默认值，回滚到 1.32.4 时它按默认补回，**行为一致**。岗位表、`managed_groups` 不受影响。
+- `<php min-version="8.4"/>`：生产容器 PHP 8.5.13，满足。
+- CI（`.github/workflows/ci.yml`）：只在 GitHub 上 push / PR 到 main 时触发；当前仓库没有 GitHub 远端，**不会在任何地方跑**。不含凭据、主机名。
+  注意：HANDOFF 正文含内网 IP / 端口 / 路径，若将来推到 GitHub，仓库必须私有。
+- 权限 / CSRF：本轮改动没有新增 `NoCSRFRequired`（仍只有 2 个 GET 与页面路由）；新增的配置保存 / 恢复出厂、任务状态变更审计正常落库（staging 实测 `entity=settings`）。
+- XSS：`setToolbar` / `emptyState` 改为只收纯文本后，所有调用点都传纯文本（项目页计数、按钮文字），中间搜索区 `midHtml` 内的动态值都经 `esc()`；未发现漏转义或双重转义。
+
+### 1.33.1 修了什么（`fix/today-review`）
+
+| 问题 | 影响 | 修复 |
+|---|---|---|
+| `Settings::save` 每次都把当前 `org_config` 写进 `org_config_prev`，当前为空时写入空串 | 「恢复出厂 → 再保存」后，reset 时留的那份备份被空串冲掉，**唯一的恢复点丢失** | 当前无配置时不动 `org_config_prev`；新增单测 `testResetThenSaveKeepsBackupOfLastRealConfig` |
+| 体检前端仍列「残留的旧岗位组」块（后端 1.32.5 已不返回） | 恒显示 0，误导 | 去掉；标题改「五类」 |
+| 「恢复出厂配置」确认框写「部门结构与组名映射会被覆盖」 | 组名映射已不存在 | 改为说明恢复的范围与备份 |
+| `class-check-standalone.sh` 反射失败时（`set -e` 提前退出）不清容器 `/tmp/msfl-current*` | staging 容器残留 | `trap … EXIT` |
+| 过时注释 / 文档：Membership 体检返回类型仍含 `legacyGroups`、Role 头注释仍指向导入器、ReportDuty::deptInvest 说「照常累加历史周报」、ReportDutyTest 残留 5 个已删类的 `use`、STAGING.md 仍写 `occ reports:roles:import` | 误导接手者 | 同步改正 |
+
+§22 与代码不一致处（不改代码，在此更正）：
+- §22 说删了 `Settings::ROLE_IDS`——**没删**，`Role` 仍用它做岗位 id 白名单。
+- §22「改了什么」漏写三项：`Settings::save` 的乐观锁 `expectedAt`（**前端没有传，目前不生效**）、`TaskApiController::moveTask` 写审计、
+  `ReportApiController` 的「只算要写周报的人」口径（§23 已补全并记为待业务确认）。
+
+### 1.32.4 → 1.33.0 升级演练（staging，1.32.4 = `f66330d` 全新装 + 1.32.4 种子，含 roleGroups 的旧形态配置）
+
+| 阶段 | installed | org_config 字段 | org_config_prev | 岗位表 | 体检 | GET settings |
+|---|---|---|---|---|---|---|
+| 1.32.4 | 1.32.4 | 含 roleGroups | 无 | 21 | 26（含 legacyGroups 17） | 200 |
+| 升 1.33.0（occ upgrade） | 1.33.0 | **原样保留**（仍含 roleGroups，接口不再返回） | 无 | 21（md5 不变） | 9 | 200 |
+| admin 原样保存一次 | 1.33.0 | 去掉 roleGroups，其余不变 | **= 升级前整份（含 roleGroups）** | 21 | 9 | 200；审计 `settings/update` 1 条 |
+| 回滚 1.32.4（换代码 + installed_version 设回） | 1.32.4 | 无 roleGroups（1.32.4 按默认补） | 保留 | 21 | 26 | 200 |
+| 再升 1.33.0 | 1.33.0 | 同上 | 保留 | 21 | 9 | 200 |
+
+各阶段 roster、主管团队周报、客户经理概览返回 md5 不变，信审 403 不变；gm 概览在 1.32.4 / 1.33 间不同，是 1.32.5 的「不写周报岗位不计入业绩」口径（待业务确认）。
+Nextcloud 日志全程只有 app store 连不上的 warning。
+
+### 验证（staging 挂 `fix/today-review`，1.33.1）
+
+- `scripts/test.sh`：**202 tests / 785 assertions 全绿**（php -l 60 文件、appinfo xml、node --check 通过）。
+- permcheck：**1603 格，符合 1603，不符 0**（「拒绝但码为 400」19 格照旧）。
+- verify（`NAS_SSH=local` 对 staging）：**14/14**。
+- 实测「恢复出厂 → 原样保存」：保存后 `org_config` 与原来逐字节相同，`org_config_prev` 仍是 reset 前那份（1.33.0 会被写成空串）；审计 `settings/reset`、`settings/update` 各 1 条。
+
+### 上线（若做）
+
+直接上 **1.33.1**（含 1.32.5、1.33.0 与本节修复），纯代码、无迁移；预检与回滚同 §23。
+生产 12-03 状态（只读核对）：仍是 1.32.4，app 目录 51 个文件与 `f66330d` 逐个 md5 一致；岗位表 46 行（12-02 23:50 admin 在页面上增删过 3 / 1 条）；
+`org_config` 12-03 00:16 经页面保存过一次（1.32.4 不记审计；与 12-02 19:47 备份相比只差已知的 creditDept 信审团队 → 信审经理）；12-03 nextcloud.log 无新条目。
