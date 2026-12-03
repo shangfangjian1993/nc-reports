@@ -792,68 +792,19 @@ body[data-themes*="dark"] #mrf {
 	font-size: var(--ds-fs-aux);
 }
 
-/* ---------- 11. 项目表：名称两行（客户名 / 项目名·资产），不再截成「某测试…」 ---------- */
-
-#mrf .mrf-prow-main {
-	flex-direction: column;
-	align-items: flex-start;
-	justify-content: center;
-	gap: 2px;
-	padding: var(--ds-2) 0;
-}
-
-#mrf .mrf-prow-name,
-#mrf .mrf-prow-desc {
-	max-width: 100%;
-}
-
-/* ---------- 12. 部门看板：栅格指标块（块与块之间 1px 分隔，不套卡片） ---------- */
-
-#mrf .mrf-deptboard {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-	gap: 0;
-	margin: 0 calc(-1 * var(--ds-5));
-	border-top: 1px solid var(--ds-line);
-	overflow: hidden;
-}
+/* ---------- 9. 概览 · 部门看板（行结构沿用 1.32.4，只统一字号与等宽数字） ---------- */
 
 #mrf .mrf-deptcard {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	justify-content: flex-start;
-	gap: var(--ds-1);
-	min-width: 0;
-	padding: var(--ds-4) var(--ds-5);
-	border: 0;
-	/* 块间分隔用 1px 投影：最右一列、最后一行的那条落在容器外被裁掉，不会和卡片边框叠成双线 */
-	box-shadow: 1px 0 0 var(--ds-line), 0 1px 0 var(--ds-line);
-	border-radius: 0;
-	background: transparent;
 	color: var(--ds-ink);
-	text-decoration: none;
 }
 
 #mrf .mrf-deptcard:hover {
 	background: var(--ds-hover);
 }
 
-#mrf .mrf-deptcard-head {
-	min-width: 0;
-	flex: 0 0 auto;
-}
-
 #mrf .mrf-deptcard-head b {
 	font-size: var(--ds-fs);
 	font-weight: 600;
-}
-
-#mrf .mrf-deptcard-main {
-	display: flex;
-	align-items: baseline;
-	gap: var(--ds-2);
-	margin: var(--ds-1) 0;
 }
 
 #mrf .mrf-deptcard-main span {
@@ -868,7 +819,6 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-deptcard-main b em {
-	margin-left: 2px;
 	font-style: normal;
 	font-size: var(--ds-fs-aux);
 	font-weight: 400;
@@ -876,49 +826,14 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-deptcard-meta {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	margin: 0;
 	font-size: var(--ds-fs-aux);
 	color: var(--ds-ink-2);
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-deptboard-foot {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--ds-3);
-	padding: var(--ds-3) 0 0;
 	font-size: var(--ds-fs-aux);
 	color: var(--ds-ink-2);
-}
-
-#mrf .mrf-deptpanel .mrf-panel-body {
-	margin-bottom: calc(-1 * var(--ds-4));
-}
-
-#mrf .mrf-deptpanel .mrf-deptboard-foot {
-	padding: var(--ds-3) 0;
-}
-
-#mrf .mrf-kpi > b.is-empty {
-	font-size: var(--ds-fs-title);
-}
-
-#mrf [hidden] {
-	display: none !important;
-}
-
-#mrf .mrf-pthead {
-	margin-top: 0;
-}
-
-#mrf .mrf-deptpanel .mrf-deptboard-foot {
-	border-top: 1px solid var(--ds-line);
-	margin: 0 calc(-1 * var(--ds-5));
-	padding: var(--ds-3) var(--ds-5);
 }
 
 /* ---------- 13. 周报填写 ---------- */
