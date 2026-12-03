@@ -1243,7 +1243,7 @@
 			html += '<form class="mrf-form" id="mrf-report-form">';
 
 			html += '<div class="mrf-form-head">';
-			html += '<div><h2>' + esc(week.label)
+			html += '<div><h2><span class="mrf-form-week">' + esc(week.label) + '</span>'
 				+ (MULTI && ME.areaLabel
 					? '<span class="mrf-deptchip" title="' + esc(ME.label || '') + '">' + esc(ME.areaLabel) + '</span>'
 					: (MY_DEPT_LABEL && MY_DEPT_LABEL !== '未分配'
@@ -2380,7 +2380,7 @@
 				SCOPE === 'self' ? '我的租赁项目' : '租赁项目',
 				'',
 				CAN.create ? '新建项目' : '',
-				String(projects.length),
+				projects.length + ' 个',
 				'<input type="search" id="mrf-proj-q" class="mrf-tb-search" placeholder="搜索项目和客户"'
 					+ ' value="' + esc(state.projQuery) + '" aria-label="搜索项目">'
 				+ (canFilter
@@ -2459,8 +2459,8 @@
 				var count = document.querySelector('#mrf-tb-start .mrf-toolbar-meta');
 				if (count) {
 					count.textContent = total === projects.length
-						? String(projects.length)
-						: total + ' / ' + projects.length;
+						? projects.length + ' 个'
+						: total + ' / ' + projects.length + ' 个';
 				}
 				bindProjectRows();
 				bindPager();
@@ -3416,17 +3416,11 @@
 		html += '</div></section>';
 
 		html += '<section class="mrf-panel">';
-		html += '<div class="mrf-panel-head"><h2>成员池、信审组与旧岗位组名</h2>'
+		html += '<div class="mrf-panel-head"><h2>成员池与信审组</h2>'
 			+ '<span class="mrf-scopetag">岗位已改存岗位表</span></div>';
 		html += '<div class="mrf-panel-body">';
 		html += '<p class="mrf-hint">1.32 起<b>岗位不再看组名</b>：岗位在「人员归属」里逐条增删（可兼岗，只有系统管理员能改）。</p>';
-		// 旧岗位组名只给一次性导入与体检用，默认折叠（1.32.4）
-		html += '<details class="mrf-setdetails mrf-legacyroles"><summary>旧岗位组名（仅用于 <code>occ reports:roles:import</code> 导入和体检识别残留组）</summary>';
-		html += '<div class="mrf-rolelines">';
-		ROLES.forEach(function (r) {
-			html += roleLine(r);
-		});
-		html += '</div></details>';
+		// 「旧岗位组名」折叠块去掉（1.33.0）：1.32.5 已删 org_config.roleGroups 与 occ 导入命令，后端不再接收该字段
 		html += '<div class="mrf-three mrf-set-people">';
 		html += '<div class="mrf-field"><label>成员池<span class="mrf-tip">谁能进应用</span></label>'
 			+ tagsBox('staffGroups', cfg.staffGroups, '组名，回车添加') + '</div>';
@@ -4255,24 +4249,6 @@
 			+ '</div>';
 	}
 
-	function roleLine(r) {
-		if (r.fixed) {
-			return '<div class="mrf-roleline is-fixed" data-role="' + esc(r.id) + '">'
-				+ '<div class="mrf-roleline-head"><b>' + esc(r.name) + '</b><span>' + esc(scopeWordJs(r.scope)) + '</span></div>'
-				+ '<p class="mrf-hint">由 Nextcloud 管理员（admin）账号决定，不看组名。在 Nextcloud「用户」里设为管理员即是。</p>'
-				+ '</div>';
-		}
-		var withDept = r.id === 'director' || r.id === 'supervisor';
-		var html = '<div class="mrf-roleline" data-role="' + esc(r.id) + '">';
-		html += '<div class="mrf-roleline-head"><b>' + esc(r.name) + '</b>'
-			+ '<span>' + esc(scopeWordJs(r.scope))
-			+ (withDept ? ' · 可加 <code>-' + (r.id === 'director' ? '湖北业务部' : '湖北一部') + '</code>' : '')
-			+ '</span></div>';
-		html += tagsBox(r.id, (SET.config.roleGroups || {})[r.id] || [], '加组名后回车');
-		html += '</div>';
-		return html;
-	}
-
 	function tagsBox(name, list, placeholder) {
 		var html = '<div class="mrf-tags" data-name="' + esc(name) + '">';
 		(list || []).forEach(function (g) {
@@ -4313,8 +4289,7 @@
 			creditDept: '',
 			staffGroups: [],
 			tree: [],
-			targets: {},
-			roleGroups: {}
+			targets: {}
 		};
 		var rootInput = view.querySelector('#set-root');
 		if (rootInput) {
@@ -4341,9 +4316,6 @@
 				});
 			});
 			cfg.tree.push(l2);
-		});
-		view.querySelectorAll('.mrf-roleline').forEach(function (n) {
-			cfg.roleGroups[n.dataset.role] = tagsOf(n.querySelector('.mrf-tags'));
 		});
 		// 周目标：空值表示这个部门不设目标，不提交这一项
 		view.querySelectorAll('.mrf-targetrow').forEach(function (n) {

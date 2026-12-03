@@ -2566,3 +2566,61 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-side .mrf-weeknav > .mrf-weeknav-hint {
 	grid-column: 1 / -1;
 }
+
+/* ---------- 19. 收尾（12-03 390 宽复查） ---------- */
+
+/* 周报填写页标题：周次整体不断行（原来断成「11/30 -」「12/06」），部门 / 岗位标签放不下就整体换到下一行 */
+#mrf .mrf-form-head h2 {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ds-1) var(--ds-2);
+}
+
+#mrf .mrf-form-week {
+	white-space: nowrap;
+}
+
+#mrf .mrf-form-head h2 .mrf-deptchip {
+	margin-left: 0;
+}
+
+/* 项目行窄屏元信息（类型 / 部门 / 金额 / 负责人）：用间距代替「·」，换行时行首不再出现孤零零的点 */
+#mrf .mrf-prow-meta {
+	gap: 2px var(--ds-3);
+}
+
+#mrf .mrf-prow-meta em + em::before {
+	content: none;
+}
+
+/* 配置体检标题不在字中间断行（原来「配置体 / 检」），放不下时右侧说明换到下一行 */
+#mrf .mrf-diagbox-sum {
+	flex-wrap: wrap;
+}
+
+#mrf .mrf-diagbox-sum h2 {
+	white-space: nowrap;
+}
+
+/* 体检名单里的长标签（兼岗人带多段范围）在卡片内换行，不越出卡片 */
+#mrf .mrf-chips .mrf-chip {
+	max-width: 100%;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+	/* 手机上标题隐藏后，工具栏没有可见内容时只留 12px 间距，不再空出一条 40px 的灰带 */
+	#mrf .mrf-toolbar:not(:has(.mrf-toolbar-meta, .mrf-toolbar-mid > *, .mrf-toolbar-end > *)) {
+		min-height: 0;
+		height: var(--ds-3);
+		padding: 0;
+		overflow: hidden;
+	}
+
+	/* 无权限 / 排除组页卡片两侧留边，不再贴屏 */
+	#mrf .mrf-main > .mrf-empty {
+		margin: var(--ds-5) var(--ds-3);
+	}
+}
