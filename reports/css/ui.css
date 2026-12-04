@@ -1925,6 +1925,11 @@ body[data-themes*="dark"] #mrf {
 		padding: 0 0 env(safe-area-inset-bottom, 0px);
 	}
 
+	/* NC 核心给旧式模板的 #content 在窄屏留了 8px 圆角；原生（#content-vue）在手机上是直角贴边，这里对齐 */
+	#content.app-reports {
+		border-radius: 0;
+	}
+
 	#mrf .mrf-nav {
 		--app-navigation-padding: calc(var(--default-grid-baseline) * 2);
 		--app-navigation-max-width: calc(100vw - (var(--app-navigation-padding) + var(--default-clickable-area) + var(--default-grid-baseline)));
@@ -2109,5 +2114,20 @@ body[data-themes*="dark"] #mrf {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+}
+
+/* 手机（≤ 520）上带搜索框的标题栏（项目列表）：页名完整显示、搜索框让位；条数这一小段收起（各阶段条数在下面的统计条里有） */
+@media (max-width: 520px) {
+	#mrf .mrf-toolbar:has(.mrf-toolbar-mid > *) .mrf-toolbar-start {
+		flex: 0 0 auto;
+	}
+
+	#mrf .mrf-toolbar:has(.mrf-toolbar-mid > *) .mrf-toolbar-meta {
+		display: none;
+	}
+
+	#mrf .mrf-toolbar-mid {
+		padding-inline-end: var(--default-grid-baseline);
 	}
 }
