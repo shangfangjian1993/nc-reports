@@ -2114,3 +2114,6 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 ### 待定
 - 用户在 A / B 之间选定后再 `merge --no-ff` 进 main（选 A 就先把开关改 `false` 再合并）。**staging 现挂本分支**（1.33.4）；切回 main：`flock ~/ncr-staging/.lock -c 'bash scripts/staging-up.sh /vol2/1000/Projects/nc-reports/reports'`（版本后退会自动把 installed_version 设回 1.33.3）。
 - 上线：纯前端，新增 1 个文件（deploy 清单 48 → 49）、改 3 个文件（info.xml、templates/main.php、新 css）；回滚用 deploy.sh 生成的备份。
+
+### 决定
+- 用户 2026-12-04 21:54 CST 选定 **B 版**（区块面板，开关 `$feishuPanels = true;` 保持不变），已 `merge --no-ff` 进 main，worktree 与分支 `feat/feishu-look` 已删除，staging 切回 main；生产仍为 1.33.3，上线需用户另行批准。
