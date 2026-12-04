@@ -60,7 +60,8 @@
 	--color-primary-element-hover: var(--fs-primary-hover);
 	--color-primary-element-text: var(--fs-on-primary);
 	--color-primary-element-light: var(--fs-primary-soft);
-	--color-primary-element-light-text: var(--fs-primary-active);
+	/* NC 原生按钮（如项目阶段块）浅底上的字：保持深色正文，选中态另由主色标出 */
+	--color-primary-element-light-text: var(--fs-ink);
 	--color-main-text: var(--fs-ink);
 	--color-text-maxcontrast: var(--fs-ink-2);
 	--color-border: var(--fs-line);
@@ -276,6 +277,12 @@ body[data-themes*="dark"] #mrf.fs-look {
 #mrf.fs-look .mrf-kpi .mrf-target-rate .mrf-tr-top b {
 	color: var(--fs-primary-text);
 	font-weight: 600;
+}
+
+/* 目标达成一行：窄列（手机 / B 版面板内）放不下时换行，不再压到右边一格 */
+#mrf.fs-look .mrf-target-rate .mrf-tr-top {
+	flex-wrap: wrap;
+	row-gap: 2px;
 }
 
 #mrf.fs-look .mrf-deptcard-main b {
