@@ -2216,3 +2216,23 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 ### 待定
 - 用户确认后在 NAS main 上 `git merge --no-ff feat/nc-native`（含 1.33.5 + 1.33.6），删 worktree 与分支；staging 切回 main 冒烟。**staging 现挂本分支 1.33.6**；切回 main：`flock ~/ncr-staging/.lock -c 'bash /vol2/1000/Projects/nc-reports/scripts/staging-up.sh /vol2/1000/Projects/nc-reports/reports'`。
 - 上线需用户另行批准：纯前端、无迁移；deploy 清单 48 个文件（删 `css/feishu.css`；改 `info.xml`、`templates/main.php`、`css/ui.css`、`css/style.css`、`js/app.js`），回滚用 deploy.sh 备份回 1.33.4。
+
+## 33. 1.33.7 内容区三处美化（2026-12-05 凌晨，只到 staging，未合并、未部署）
+
+用户 12-05 02:21 同意。同分支 `feat/nc-native`（接 §32 的 `06b01b2`），版本 1.33.7。只用 NC 变量 / 原生外观，不加卡片、阴影、渐变、图表库；区块顺序与布局不变；不改 PHP 接口 / 权限 / 口径 / 数据。
+
+### 做法
+- **部门看板固定列**（`js/app.js` deptBoard、`css/ui.css` 9b）：原 `.mrf-deptboard / .mrf-deptcard` 行式（在管大数字 + 右侧一行摘要）换成 `.mrf-dtab`（role=table）：列头「部门｜在管｜推进｜储备」只出现一次（`--font-size-small`、`--color-text-maxcontrast`）；每行一个 `<a class="mrf-dtab-row">`（点行仍跳 `/projects?dept=`），四列同一 grid 模板 `minmax(0,1fr) repeat(3, minmax(112px,168px))`，数字列右对齐、`tabular-nums`；格内「20,600 万 · 5 个」（金额正文色，「· N 个」次要色），金额与个数都为 0 时「—」。在管列用 `activeAmount / activeCount`。「还有 N 个项目没归部门 · 去分配」原样留在底部（`.mrf-deptboard-foot`）。
+  - 任一行 `weekInvest > 0` 时追加第 5 列「本周投放」（`.has-week`），原摘要里有这一项，不想丢信息；staging 种子本周投放全为 0，所以截图里不出现这一列。
+  - 旧的 `.mrf-deptcard*` CSS 未删（别处无引用，留着无害；`countUp` 选择器里的 `.mrf-deptcard-main b` 现在匹配不到，部门看板数字不再滚动计数）。
+- **阶段分布条**（stageSummary）：`.mrf-dist.has-bar`，每行「阶段名｜个数｜金额｜条」，grid `minmax(3em,1fr) 34px 84px minmax(64px,240px)`；条 `.mrf-dist-bar` 照 NcProgressBar：高 6、`--border-radius-pill`、底 `--color-background-dark`、填充 `--color-primary-element`，宽度 = 金额 / 各阶段最大金额（最大那行满格）。岗位构成、提交差额等其他 `.mrf-dist` 不受影响。
+- **手机部门看板**（`@media (max-width: 600px)`）：列头隐藏；部门名独占一行（`grid-column: 1/-1`），下面三列等分，每格金额一行、小标签一行在下（「推进 · 5 个」；无值只写「储备」），所有片段 `nowrap`，不再出现 1.33.6 里「推进 20,600 万 / 5 个 · 储备 …」被拆成三四行的长串。阶段分布在 ≤600 用 `minmax(3em,1fr) 24px 80px minmax(56px,96px)`。
+- `appinfo/info.xml` 1.33.7。
+
+### 验证（staging 挂本 worktree，installed_version 1.33.7）
+- test.sh 204 / 790 全绿；permcheck 1603 格符合 1603（「拒绝但码为 400」19 照旧），不符 0；verify 16 项全过。
+- 截图（只截必要的）：gm 概览 1440 浅 / 深、390 浅，am 概览 390；另对 dir_hb 390 / 1440、gm 360 / 600 / 1023 做 DOM 检查不存图。横向溢出 0、截断 0、数字 / 标签折行 0、JS 报错 0；1440 三个数字列右缘逐行对齐（1016 / 1200 / 1384）。截图脚本：沙箱 `cp-src/shot.py`（NAS 临时目录已删）。
+- 对比图「1.33.6 | 1.33.7」1440 与 390：沙箱 `content-polish-compare/`。
+
+### 待定
+- 同 §32：用户确认后在 NAS main 上 `git merge --no-ff feat/nc-native`（1.33.5–1.33.7），删 worktree 与分支，staging 切回 main 冒烟；上线另行批准（纯前端、无迁移）。
