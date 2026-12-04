@@ -2141,7 +2141,7 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - 遗留同 §28：health 范围不一致 2、缺失部门组 9、无部门组 3（业务数据）；§24 低优先级项。
 
 
-## 31. 1.33.5 外观回归 Nextcloud 原生（2026-12-05 凌晨，只到 staging，未合并、未部署）
+## 31. 1.33.5 外观回归 Nextcloud 原生（2026-12-05 凌晨；已合并，12-05 已上线生产，见 §34）
 
 用户 12-05 00:26「所有的字体、颜色、导航栏、弹出框效果等，都跟原生保持一致」，00:28 澄清「保持跟 nextcloud 一样」。分支 `feat/nc-native`（基于 main `0ec780d` = 生产 1.33.4），worktree `~/ncr-wt/ncnative`。**布局不动**（仍是 1.32.4：结构、区块顺序、单栏、左侧导航位置、手机顶部横排导航、设置下划线标签、向导分步框、8 阶段块、看板一行一条、表格行列），不改 PHP 接口 / 权限 / 口径 / 数据。
 
@@ -2179,7 +2179,7 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - 用户确认后再在 NAS main 上 `git merge --no-ff feat/nc-native`，删 worktree 与分支。**staging 现挂本分支**（1.33.5）；切回 main：`flock ~/ncr-staging/.lock -c 'bash /vol2/1000/Projects/nc-reports/scripts/staging-up.sh /vol2/1000/Projects/nc-reports/reports'`（版本后退会自动把 installed_version 设回 1.33.4）。
 - 上线（需用户另行批准）：纯前端，无迁移；deploy 清单 49 → 48（删除 `css/feishu.css`；修改 `info.xml`、`templates/main.php`、`css/ui.css`、`css/style.css`、`js/app.js`）。回滚用 deploy.sh 生成的备份回 1.33.4。
 
-## 32. 1.33.6 手机端导航 / 交互也改成 Nextcloud 原生（2026-12-05 凌晨，只到 staging，未合并、未部署）
+## 32. 1.33.6 手机端导航 / 交互也改成 Nextcloud 原生（2026-12-05 凌晨；已合并，12-05 已上线生产，见 §34）
 
 用户 12-05 01:30「手机也要改」：手机上的导航和交互也要和 NC 35 自带应用（文件、设置）在手机上一样。同分支 `feat/nc-native`（接 §31 的 `e8db4c8`），版本 1.33.6。**宽屏外观不变**（1440 截图 33 张与 1.33.5 逐像素一致）；不改 PHP 接口 / 权限 / 口径 / 数据。
 
@@ -2217,7 +2217,7 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - 用户确认后在 NAS main 上 `git merge --no-ff feat/nc-native`（含 1.33.5 + 1.33.6），删 worktree 与分支；staging 切回 main 冒烟。**staging 现挂本分支 1.33.6**；切回 main：`flock ~/ncr-staging/.lock -c 'bash /vol2/1000/Projects/nc-reports/scripts/staging-up.sh /vol2/1000/Projects/nc-reports/reports'`。
 - 上线需用户另行批准：纯前端、无迁移；deploy 清单 48 个文件（删 `css/feishu.css`；改 `info.xml`、`templates/main.php`、`css/ui.css`、`css/style.css`、`js/app.js`），回滚用 deploy.sh 备份回 1.33.4。
 
-## 33. 1.33.7 内容区三处美化（2026-12-05 凌晨，只到 staging，未合并、未部署）
+## 33. 1.33.7 内容区三处美化（2026-12-05 凌晨；已合并，12-05 已上线生产，见 §34）
 
 用户 12-05 02:21 同意。同分支 `feat/nc-native`（接 §32 的 `06b01b2`），版本 1.33.7。只用 NC 变量 / 原生外观，不加卡片、阴影、渐变、图表库；区块顺序与布局不变；不改 PHP 接口 / 权限 / 口径 / 数据。
 
@@ -2236,3 +2236,25 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 
 ### 待定
 - 同 §32：用户确认后在 NAS main 上 `git merge --no-ff feat/nc-native`（1.33.5–1.33.7），删 worktree 与分支，staging 切回 main 冒烟；上线另行批准（纯前端、无迁移）。
+
+
+## 34. 合并 feat/nc-native 并生产上线 1.33.7（2026-12-05 02:47–03:10）
+
+**用户 12-05 02:47「好」批准合并 + 上线**，Hark 执行，全部经 fnOS → `ssh qnap`；没有回滚。1.33.4 → 1.33.7（§31–§33，纯前端：删 `css/feishu.css`，改 `info.xml`、`templates/main.php`、`css/ui.css`、`css/style.css`、`js/app.js`；无迁移）。
+生产上除 deploy.sh 自身外没有任何写入（临时令牌建删除外）；接口抽查响应体只经 ssh 管道回到 fnOS，不在 QNAP 主机或容器落盘。
+
+| 步骤 | 结果 |
+|---|---|
+| 合并 | NAS main `0ec780d` 干净 → `merge --no-ff feat/nc-native` = `6153403`（Hark 身份，未推送）；worktree `~/ncr-wt/ncnative` 与分支已删，worktree 只剩主目录。staging 切回 main：installed_version **1.33.7**；`test.sh` 204 tests / 790 assertions 全绿；staging verify 16 项全过 |
+| 预检 | 生产 installed_version 与目录 1.33.4，`needsDbUpgrade=false`，NC 35.0.3。岗位表 **46 行**（另 3 条 rowId=0 隐含岗位）；health：缺失部门组 9、无部门组 3、无主管部门 0、范围不一致 2、失效岗位 0。md5：`org_config` `91e70498…`、`org_config_prev` 空、`org_config_at` `696b7d8e…`、managed_groups `3f96f37c…`（均与 §30 相同） |
+| dry-run | 1.33.4 → 1.33.7；门禁通过；清单 48 个文件；对比 删除 1（css/feishu.css）/ 新增 0 / 修改 5（info.xml、templates/main.php、css/ui.css、css/style.css、js/app.js），与预期一致 |
+| 部署 | main 上 `scripts/deploy.sh`（sanity + test 门禁全过，**未跳过**）；属主 1000:100 + ACL 一致；www-data 可读；`occ upgrade`「Updated <reports> to 1.33.7」→ 重启 → `needsDbUpgrade=false`；48 个文件 md5 全一致、无清单外文件；app:list 1.33.7。备份 `backup/reports/reports.bak.20261205025935`（=1.33.4）；按 KEEP=3 自动删除 `reports.bak.20261203191031`（1.32.4） |
+| verify.sh | **17 项全过**（含「远端没有 css/feishu.css」） |
+| 接口抽查 | 临时令牌固定名 `hark-deploy`，每账号用完按名字列出后删除（部署前 id 215–218，部署后 219–222），4 个账号残留 0，chenfei 原有 id 130 未动。4 账号 × 10 GET（同 §19）：**部署前后 40 个状态码全部相同**；9 个 API × 4 账号返回内容 md5 全部不变；只有 /overview 页面变化：不再有 `fs-look` / feishu.css 引用（`#mrf` 为 `class="mrf"`），静态资源 `?v=` 哈希更新（4a5df243 → b1086aac），及每次请求本就不同的 requesttoken / pageLoad |
+| 数据不变 | 岗位表 46 行；4 个配置键 md5 与上线前完全相同；health 不变 |
+| 日志 | nextcloud.log 03:00 自动轮转（旧文件 `.1`），两段合计新增 226 行：level 0/1 为 upgrade 期间临时 debug；level 3/4、Fatal 0；level 2 只有 contactsinteraction 迁移重放、updater 备份目录不存在（upgrade 常规）；`docker logs` 近 15 分钟无 Fatal / Warning |
+
+- 回滚到 1.33.4：`scripts/deploy.sh --rollback 20261205025935`（纯前端，无迁移）。再往回：1.33.3 `--rollback 20261204220415`、1.33.2 `--rollback 20261204202402`。
+- staging：挂 main（`/vol2/1000/Projects/nc-reports/reports`），installed_version 1.33.7。
+- 清理：fnOS `/tmp/hark-1337`（日志、抽查脚本与响应体）已删；QNAP 主机与容器 `/tmp` 无本次文件；暂存目录 `.stage-*` 已被 deploy.sh 收走。
+- 遗留同 §30：health 范围不一致 2、缺失部门组 9、无部门组 3（业务数据）；§24 低优先级项。
