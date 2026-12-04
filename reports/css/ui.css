@@ -326,6 +326,12 @@ body[data-themes*="dark"] #mrf {
 	letter-spacing: 0;
 }
 
+/* 目标达成一行：窄列（手机）放不下时换行，不压到右边一格（1.33.4 的修正，飞书层删除后搬到这里） */
+#mrf .mrf-target-rate .mrf-tr-top {
+	flex-wrap: wrap;
+	row-gap: 2px;
+}
+
 #mrf .mrf-target-rate .mrf-tr-top em {
 	font-style: normal;
 	color: var(--ds-ink-2);
