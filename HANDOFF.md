@@ -2068,3 +2068,24 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - 纯前端（CSS + 一处 JS），无迁移、无配置结构变化；版本已升 1.33.3（浏览器缓存随版本刷新）。从生产 1.33.2 直接上 1.33.3 即可。
 - 回滚：`scripts/deploy.sh --rollback <本次部署生成的备份目录>` 回 1.33.2；`org_config` 不受影响。
 - 只想要回 1.33.0 的卡片式布局：revert 本节这几个 `fix(ui)` 提交即可，不影响任何非视觉修复。
+
+## 28. 生产上线 1.33.3（2026-12-04 20:18–20:32）
+
+**用户 12-04 09:34「好」批准**（09:34 那次因 NAS 公网入口不可达未执行；网络恢复后 20:1x 重跑），Hark 执行，全部经 fnOS → `ssh qnap`；没有回滚。1.33.2 → 1.33.3（§27，纯前端：CSS + 一处 JS + 模板一行注释）。
+生产上除 deploy.sh 自身外没有任何写入（临时令牌建删除外）；接口抽查响应体只经 ssh 管道回到 fnOS，不在 QNAP 主机或容器落盘。
+
+| 步骤 | 结果 |
+|---|---|
+| 预检 | NAS main `a66f1e2`（1.33.3）干净、worktree 只剩主目录；staging 挂 main，installed_version 1.33.3。生产 installed_version 与 app 目录 1.33.2，`needsDbUpgrade=false`，NC 35.0.3，PHP 8.5.13。岗位表 **46 行**（roster 中 rowId>0 的岗位记录）；health：缺失部门组 9、无部门组 3、无主管部门 0、范围不一致 2、失效岗位 0（与 §26 相同）。md5：`org_config` `91e70498…`、`org_config_prev` 空、`org_config_at` `696b7d8e…`、managed_groups `3f96f37c…`（均与 §26 相同）。nextcloud.log 653 行 |
+| dry-run | 1.33.2 → 1.33.3；门禁通过；清单 48 个文件；对比 删除 0 / 新增 0 / 修改 4（info.xml、css/ui.css、js/app.js、templates/main.php） |
+| 部署 | main 上 `scripts/deploy.sh`（sanity + test 门禁全过，**未跳过**）；属主 1000:100 + ACL 一致；www-data 可读；`occ upgrade`「Updated <reports> to 1.33.3」→ 重启 → `needsDbUpgrade=false`；48 个文件 md5 全一致、无清单外文件；app:list 1.33.3。备份 `backup/reports/reports.bak.20261204202402`（=1.33.2）；按 KEEP=3 自动删除 `reports.bak.20261202220219`（1.32.2） |
+| verify.sh | **15 项全过** |
+| 接口抽查 | 临时令牌固定名 `hark-deploy`，每账号用完按名字列出后删除（本次 id 195–202），4 个账号残留 0，chenfei 原有 id 130 未动。4 账号 × 10 GET（同 §19）：**部署前后 40 个状态码全部相同**；9 个 API × 4 账号返回内容 md5 全部不变；只有各账号 /overview 页面变了（静态资源 `?v=` 版本哈希 c59524f3 → 60e4ba71 / 868a7955 → 36ca3dcb，及每次请求本就不同的 requesttoken / pageLoad），页面结构无其他差异 |
+| 新布局确认 | 未在生产截图（需要另建登录会话，属生产写入，按规则跳过）；改用：生产实际下发的 `css/ui.css`、`css/style.css`、`js/app.js` 与 main（staging 已截图验收的 1.33.3）md5 完全一致，页面引用的版本哈希已更新（浏览器缓存随之失效） |
+| 数据不变 | 岗位表 46 行；`org_config`、`org_config_prev`、`org_config_at`、managed_groups md5 与上线前完全相同；health 不变 |
+| 日志 | 新增 214 行，绝大多数是 upgrade 期间临时调成 debug 级别的 level 0/1；level 4 / Fatal 0；level 3 只有 app store 连不上；level 2 只有 appstore 响应无效、contactsinteraction 迁移重放（upgrade 常规）；`docker logs` 无 Fatal / Warning |
+
+- 回滚到 1.33.2：`scripts/deploy.sh --rollback 20261204202402`（纯前端，无迁移）。再往回：1.32.4 `--rollback 20261203191031`、1.32.3 `--rollback 20261202231937`。
+- staging：挂 main（`/vol2/1000/Projects/nc-reports/reports`），installed_version 1.33.3。
+- 清理：fnOS `/tmp/hark-1333`（dry-run / 部署日志、抽查响应体、抽查脚本）已删；QNAP 主机与容器 `/tmp` 无本次文件；暂存目录 `.stage-*` 已被 deploy.sh 自身收走。
+- 遗留同 §26：health 范围不一致 2、缺失部门组 9、无部门组 3（业务数据）；§24 低优先级项。
