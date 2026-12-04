@@ -2179,3 +2179,40 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - 用户确认后再在 NAS main 上 `git merge --no-ff feat/nc-native`，删 worktree 与分支。**staging 现挂本分支**（1.33.5）；切回 main：`flock ~/ncr-staging/.lock -c 'bash /vol2/1000/Projects/nc-reports/scripts/staging-up.sh /vol2/1000/Projects/nc-reports/reports'`（版本后退会自动把 installed_version 设回 1.33.4）。
 - 上线（需用户另行批准）：纯前端，无迁移；deploy 清单 49 → 48（删除 `css/feishu.css`；修改 `info.xml`、`templates/main.php`、`css/ui.css`、`css/style.css`、`js/app.js`）。回滚用 deploy.sh 生成的备份回 1.33.4。
 
+## 32. 1.33.6 手机端导航 / 交互也改成 Nextcloud 原生（2026-12-05 凌晨，只到 staging，未合并、未部署）
+
+用户 12-05 01:30「手机也要改」：手机上的导航和交互也要和 NC 35 自带应用（文件、设置）在手机上一样。同分支 `feat/nc-native`（接 §31 的 `e8db4c8`），版本 1.33.6。**宽屏外观不变**（1440 截图 33 张与 1.33.5 逐像素一致）；不改 PHP 接口 / 权限 / 口径 / 数据。
+
+### 原生实测（staging NC 35.0.3，390×844，文件 / 个人设置）
+- 断点：宽 < 1024（`--breakpoint-mobile`）左栏变抽屉、默认收起；≥ 1024 是左栏。
+- 抽屉：宽 300（max = 100vw − 8 − 34 − 4）、`position:absolute` 盖在内容上、z-index 1400、背景 `--color-main-background-blur` + `--filter-background-blur`（毛玻璃，浅色 rgba(255,255,255,.8) / 深色 rgba(23,23,23,.85)）、右侧 1px `--color-border`；**没有遮罩**。收起 = `margin-inline-start: -300px`；动画 `transform / margin` 各 `--animation-quick`（100ms）。
+- 开合按钮 NcAppNavigationToggle：34×34 tertiary，底色 `--color-main-background`，圆角 8，图标 MDI dock-left（20px）；`top 8 / inset-inline-end −8 / margin-inline-end −34` → 收起时在内容区左上角（x 7, y 8），打开后贴在抽屉右边（x 307）。文案「打开导览[n]」/「关闭导航」，aria-expanded，快捷键 n。
+- 条目 padding 8、间距 4、项高 34、圆角 8；底部区 `app-navigation-entry__settings` padding 0 8 8、无分隔线（文件应用最底下是「文件设置」）。点条目、点抽屉外、Esc 都收起；左缘右滑打开、左滑收起。
+- 标题栏 `.files-list__header`：34 高、margin 8 8 8 50；面包屑当前项 15 / 500、左内边距 16。内容区贴边（`#content-vue` 无圆角、无外边距）。
+- 确认框（`OC.dialogs.confirm`，NcDialog small）在 ≤512 **不是全屏**：居中卡片、`width: fit-content`、最多 90%、圆角 `--border-radius-element`（8），标题靠左，按钮区仍右对齐一排。
+- `--default-clickable-area` 在手机（is_mobile + touch）上仍是 34：原生按钮 / 条目 / 开合键都是 34，没有 44 的规则。
+- 提示条 `OCP.Toast` 在手机上是原生自己画的（右下角），本应用本来就调它，无需改。
+
+### 做法
+- `templates/main.php`：`<nav class="mrf-nav app-navigation" id="mrf-nav">` 下包一层 `app-navigation__content`（`#mrf-nav-content`，宽屏 `display:contents` 不影响布局），列表 / 条目加原生类名（`app-navigation__list` / `app-navigation-entry-wrapper` / `app-navigation-entry-link` / `app-navigation-entry-icon` / `app-navigation-entry__name`），底部区加 `app-navigation-entry__settings`；新增 `app-navigation-toggle-wrapper` + `app-navigation-toggle` 按钮（带 `button-vue` 类，避开核心对裸 `button` 的样式）；「设置」在底部区再放一份（窄屏显示、列表里那份窄屏隐藏；宽屏反之）。核心 CSS 对这些类名没有全局样式（只有 `#app-navigation` id 规则和 nc-vue 的 scoped 规则），NC 35 核心也不再有旧式 `#app-navigation` 的 JS（Snap.js 已删），所以样式和开合逻辑是本应用自己按实测值写的。
+- `js/app.js`：`initNavDrawer()`（在 `#mrf-view` 判定之前，无权限页也能用）：matchMedia `(max-width: 1023px)`；切换 `mrf-nav--open` / `app-navigation--close`、aria-expanded / 文案、收起时内容 `inert + aria-hidden`；点条目 / 点外面 / Esc（弹窗开着时不抢）收起；n 键开合（输入框里不响应）；滑动：横向 ≥ 70px 且大于纵向，起点 < 150px 才算打开手势，起点在可横向滚动的表格里不算（免得滑表格误开）；跨断点时复位。`setToolbar()`：页面不给标题时（设置页）用左栏当前项名字补一个 `mrf-only-narrow` 标题，只在窄屏显示。
+- `css/style.css`：窄屏块从「顶部横排导航」改为单栏结构（`grid-template-rows: minmax(0,1fr)`、`.mrf` relative），断点 1024 → 1023（与原生一致；正好 1024 宽从横排变成左栏）。
+- `css/ui.css`：宽屏外框断点 1025 → 1024；新增「14b」抽屉 / 开合键 / 标题栏（8 8 8 50、页名 15 / 500 左 16、手机上始终显示）；`#mrf.mrf` 手机不留边（原 10/14/36 内边距去掉，只留底部安全区）；`#content.app-reports` 手机去掉核心给旧模板的 8px 圆角；≤520 项目列表标题栏收起条数让页名完整；弹窗 ≤512 由全屏改为 NcDialog 居中卡片（带输入框的给 400 宽，受 90% 限制）。删除原 ≤520 横排导航规则与 ≤1024 底线规则。
+- `appinfo/info.xml` 1.33.6。
+
+### 提交
+`1d9bda1` 抽屉 + 标题栏 + 弹窗 + 版本 → `942e4e3` 首轮 390 复查（#content 直角、项目列表标题栏不截断）→ 本节。
+
+### 验证（staging 挂本 worktree，installed_version 1.33.6）
+- test.sh 204 / 790 全绿；permcheck 1603 格符合 1603（「拒绝但码为 400」19 照旧），不符 0；verify 16 项全过。
+- 截图 `shots/ncm-2`：6 视角 × 7 页 × 1440 / 390（66 张，manifest-light.json）+ 深色 gm / am / admin × 4 页 × 390 / 1440（24 张，manifest-dark.json），溢出 0、截断 0、异常 0。1440 浅色 33 张与 1.33.5（`ncn-2`）逐像素相同。抽屉开 / 关、弹窗（浅 / 深）另截（`/tmp/hark-ncm/chk` 脚本），JS 报错 0；实测我方抽屉 / 开合键 / 条目坐标与原生一致（抽屉 0,44,300×800；开合键 7,52 → 307,52；首条目 x 8；标题栏 50,52）。
+
+### 与原生仍不同的地方
+- 抽屉里没有原生文件应用顶部的搜索框（本应用搜索在各页标题栏里），所以首个条目在 y 8 而不是在搜索框下面。
+- 焦点陷阱：原生手机抽屉打开时用 focus-trap 把 Tab 限在抽屉内；这里只做了 inert（收起时进不去）、Esc 收起并把焦点还给开合键，打开时没有锁 Tab。
+- 宽屏仍没有原生左栏的「收起左栏」按钮（用户要求宽屏外观不变）。
+- 其余（下拉、复选框、表格字号、KPI 大数字、截图字体）同 §31。
+
+### 待定
+- 用户确认后在 NAS main 上 `git merge --no-ff feat/nc-native`（含 1.33.5 + 1.33.6），删 worktree 与分支；staging 切回 main 冒烟。**staging 现挂本分支 1.33.6**；切回 main：`flock ~/ncr-staging/.lock -c 'bash /vol2/1000/Projects/nc-reports/scripts/staging-up.sh /vol2/1000/Projects/nc-reports/reports'`。
+- 上线需用户另行批准：纯前端、无迁移；deploy 清单 48 个文件（删 `css/feishu.css`；改 `info.xml`、`templates/main.php`、`css/ui.css`、`css/style.css`、`js/app.js`），回滚用 deploy.sh 备份回 1.33.4。
