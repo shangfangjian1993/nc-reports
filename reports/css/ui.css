@@ -155,26 +155,32 @@ body[data-themes*="dark"] #mrf {
 	display: none !important;
 }
 
-/* ---------- 0. 应用外框：照 NC 35 —— 左栏是叠在背景上的半透明层，内容区白底、左侧大圆角 ---------- */
-
-.mrf-scroll {
-	background-color: var(--color-main-background-blur, var(--color-main-background));
-	-webkit-backdrop-filter: var(--filter-background-blur, none);
-	backdrop-filter: var(--filter-background-blur, none);
-}
+/* ---------- 0. 应用外框：照 NC 35 —— 左栏是叠在背景上的半透明层，内容区白底、左侧大圆角 ----------
+   只在左右分栏（>1024）时这样画；窄屏是 1.32.4 的「顶部横排导航 + 下方内容」，沿用 style.css 的白底 + 浅色导航条。 */
 
 #mrf .mrf-nav {
-	background: transparent;
-	border-right: 0;
 	/* NC 左栏把文字色的「次要色」换成在模糊底上也够对比的那一档 */
 	--color-text-maxcontrast: var(--color-text-maxcontrast-background-blur, var(--color-text-maxcontrast-default));
 }
 
-#mrf .mrf-main {
-	background: var(--color-main-background);
-	border-start-start-radius: var(--body-container-radius);
-	border-end-start-radius: var(--body-container-radius);
-	overflow: hidden;
+@media (min-width: 1025px) {
+	.mrf-scroll {
+		background-color: var(--color-main-background-blur, var(--color-main-background));
+		-webkit-backdrop-filter: var(--filter-background-blur, none);
+		backdrop-filter: var(--filter-background-blur, none);
+	}
+
+	#mrf .mrf-nav {
+		background: transparent;
+		border-right: 0;
+	}
+
+	#mrf .mrf-main {
+		background: var(--color-main-background);
+		border-start-start-radius: var(--body-container-radius);
+		border-end-start-radius: var(--body-container-radius);
+		overflow: hidden;
+	}
 }
 
 /* ---------- 1. 标题与正文字号 ---------- */
@@ -230,8 +236,31 @@ body[data-themes*="dark"] #mrf {
 	color: var(--ds-ink-2);
 }
 
+/* 提示块：照 NcNoteCard —— 左侧 4px 状态色竖条、浅底、小圆角、正文色；锁定提示用 warning */
 #mrf .mrf-notice {
+	padding: var(--ds-2) var(--ds-3);
+	border: 0;
+	border-inline-start: var(--default-grid-baseline) solid var(--color-element-info);
+	border-radius: var(--border-radius-small);
+	background: var(--color-info);
+	color: var(--ds-ink);
 	font-size: var(--ds-fs);
+}
+
+#mrf .mrf-notice.is-lock {
+	border: 0;
+	border-inline-start: var(--default-grid-baseline) solid var(--color-element-warning);
+	border-radius: var(--border-radius-small);
+	background: var(--color-warning);
+	font-size: var(--ds-fs);
+}
+
+#mrf .mrf-notice.is-lock b {
+	font-weight: bold;
+}
+
+#mrf .mrf-notice.is-lock span {
+	color: var(--ds-ink);
 }
 
 #mrf .mrf-muted,
@@ -795,11 +824,12 @@ body[data-themes*="dark"] #mrf {
 
 /* ---------- 7. 列表 / 表格：照文件列表 —— 表头无底色、次要色、正常字重；行 1px 分隔、悬停浅灰 ---------- */
 
+/* 表头吸顶，所以底色保持内容区背景（不透明）；字号与本行单元格一致（13，列宽沿用 1.32.4） */
 #mrf .mrf-pthead {
 	border-radius: 0;
-	background: transparent;
+	background: var(--color-main-background);
 	border-bottom: 1px solid var(--ds-line);
-	font-size: var(--ds-fs);
+	font-size: var(--ds-fs-aux);
 	font-weight: 400;
 	color: var(--ds-ink-2);
 }
@@ -883,7 +913,7 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-mtable th {
-	background: transparent;
+	background: var(--color-main-background);
 	border: 0;
 	border-bottom: 1px solid var(--ds-line);
 	border-radius: 0;
@@ -1247,6 +1277,49 @@ body[data-themes*="dark"] #mrf {
 	border-color: var(--ds-line);
 }
 
+/* 任务勾选：照 NcCheckboxRadioSwitch 的复选框（主题色描边方框，勾选 = 主题色实心 + 反白对勾）。
+   位置与占位不变；Nextcloud 核心给 <button> 的最小尺寸 / 底色在这里清掉。 */
+#mrf .mrf-tick {
+	box-sizing: border-box;
+	width: 18px;
+	height: 18px;
+	min-width: 0;
+	min-height: 0;
+	margin: 3px;
+	padding: 0;
+	border: 2px solid var(--color-primary-element);
+	border-radius: var(--border-radius-small);
+	background: transparent;
+	color: transparent;
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 1;
+	box-shadow: none;
+}
+
+#mrf .mrf-tick:hover {
+	background: var(--ds-tint-8);
+	border-color: var(--color-primary-element);
+}
+
+#mrf .mrf-tick.on {
+	background: var(--color-primary-element);
+	border-color: var(--color-primary-element);
+	color: var(--color-primary-element-text);
+}
+
+/* 窄屏触控：小按钮回到标准 34（NcButton 默认尺寸），勾选框放大到 22 */
+@media screen and (max-width: 1023px) {
+	#mrf .mrf-btn.sm {
+		min-height: var(--ds-h-ctl);
+	}
+
+	#mrf .mrf-tick {
+		width: 22px;
+		height: 22px;
+	}
+}
+
 /* ---------- 12. 组织 / 设置：只统一字号、字色 ---------- */
 
 #mrf .mrf-orgdept-head b,
@@ -1397,10 +1470,6 @@ body[data-themes*="dark"] #mrf {
 	#mrf .mrf-nav {
 		border-bottom: 1px solid var(--ds-line);
 	}
-
-	#mrf .mrf-main {
-		border-radius: 0;
-	}
 }
 
 /* ---------- 12c. 工具栏搜索 / 下拉：同 NcTextField / NcSelect ---------- */
@@ -1468,7 +1537,7 @@ body[data-themes*="dark"] #mrf {
 	transform: scale(.98);
 }
 
-.mrf-dialog-close {
+.mrf-dialog-back .mrf-dialog-close {
 	position: absolute;
 	top: 4px;
 	inset-inline-end: var(--default-grid-baseline);
@@ -1487,14 +1556,15 @@ body[data-themes*="dark"] #mrf {
 	border-radius: var(--border-radius-element);
 	background: transparent;
 	color: var(--color-main-text);
+	font-weight: var(--font-weight-element, 500);
 	cursor: pointer;
 }
 
-.mrf-dialog-close:hover {
+.mrf-dialog-back .mrf-dialog-close:hover {
 	background: color-mix(in srgb, var(--color-primary-element) 8%, transparent);
 }
 
-.mrf-dialog-close svg {
+.mrf-dialog-back .mrf-dialog-close svg {
 	width: 20px;
 	height: 20px;
 	fill: currentColor;
@@ -1597,7 +1667,7 @@ body[data-themes*="dark"] #mrf {
 }
 
 /* 弹窗按钮：NcButton（tertiary 取消 / primary 确定 / error 危险） */
-.mrf-dialog-foot .mrf-btn {
+.mrf-dialog-back .mrf-dialog-foot .mrf-btn {
 	box-sizing: border-box;
 	display: inline-flex;
 	align-items: center;
@@ -1624,32 +1694,32 @@ body[data-themes*="dark"] #mrf {
 	transition-duration: .1s;
 }
 
-.mrf-dialog-foot .mrf-btn:hover {
+.mrf-dialog-back .mrf-dialog-foot .mrf-btn:hover {
 	background: var(--color-primary-element-hover);
 }
 
-.mrf-dialog-foot .mrf-btn.ghost {
+.mrf-dialog-back .mrf-dialog-foot .mrf-btn.ghost {
 	background: transparent;
 	border-color: transparent;
 	color: var(--color-main-text);
 }
 
-.mrf-dialog-foot .mrf-btn.ghost:hover {
+.mrf-dialog-back .mrf-dialog-foot .mrf-btn.ghost:hover {
 	background: color-mix(in srgb, var(--color-primary-element) 8%, transparent);
 }
 
-.mrf-dialog-foot .mrf-btn.danger {
+.mrf-dialog-back .mrf-dialog-foot .mrf-btn.danger {
 	background: var(--color-error);
 	border-color: var(--color-error-hover);
 	color: var(--color-error-text);
 }
 
-.mrf-dialog-foot .mrf-btn.danger:hover {
+.mrf-dialog-back .mrf-dialog-foot .mrf-btn.danger:hover {
 	background: var(--color-error-hover);
 }
 
-.mrf-dialog-foot .mrf-btn:focus-visible,
-.mrf-dialog-close:focus-visible {
+.mrf-dialog-back .mrf-dialog-foot .mrf-btn:focus-visible,
+.mrf-dialog-back .mrf-dialog-close:focus-visible {
 	outline: 2px solid var(--color-main-text);
 	outline-offset: 0;
 	box-shadow: 0 0 0 4px var(--color-main-background);
