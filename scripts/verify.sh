@@ -41,7 +41,7 @@ nas() {
 }
 
 echo "== 1. 本地文件 =="
-for f in appinfo/info.xml appinfo/routes.php templates/main.php js/app.js css/style.css css/ui.css; do
+for f in appinfo/info.xml appinfo/routes.php templates/main.php js/app.js css/style.css css/ui.css css/feishu.css; do
   if [ -f "$APPDIR/$f" ]; then ok "$f"; else bad "$f 缺失"; fi
 done
 
@@ -70,7 +70,7 @@ fi
 
 echo "== 4. md5 一致性 =="
 # JS / CSS / info.xml
-for f in js/app.js css/style.css css/ui.css appinfo/info.xml; do
+for f in js/app.js css/style.css css/ui.css css/feishu.css appinfo/info.xml; do
   L="$(md5sum "$APPDIR/$f" | cut -d' ' -f1)"
   R="$(nas "md5sum $REMOTE/$f 2>/dev/null" | cut -d' ' -f1)"
   if [ -n "$R" ] && [ "$L" = "$R" ]; then

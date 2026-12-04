@@ -2089,3 +2089,28 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - staging：挂 main（`/vol2/1000/Projects/nc-reports/reports`），installed_version 1.33.3。
 - 清理：fnOS `/tmp/hark-1333`（dry-run / 部署日志、抽查响应体、抽查脚本）已删；QNAP 主机与容器 `/tmp` 无本次文件；暂存目录 `.stage-*` 已被 deploy.sh 自身收走。
 - 遗留同 §26：health 范围不一致 2、缺失部门组 9、无部门组 3（业务数据）；§24 低优先级项。
+
+## 29. 1.33.4 飞书视觉层（A / B 两版，分支 `feat/feishu-look`，未合并、未部署）
+
+用户 12-04 20:55：「飞书风格没看到啊」——1.33.3 与 1.32.4 截图几乎一样。分支 `feat/feishu-look`（基于 main `9707d2e` = 生产 1.33.3），worktree `~/ncr-wt/feishu`。**只加一层 CSS + 模板一行开关**，不改 PHP 逻辑 / 接口 / 口径 / 权限 / JS，不动 1.32.4 布局（结构、区块顺序、单栏、左侧导航、手机顶部横排导航、设置下划线标签、向导分步框、8 阶段块、看板一行一条、表格行列）。
+
+### 做法
+- 新文件 `reports/css/feishu.css`（最后加载，覆盖 style.css / ui.css）。所有规则挂在 `#mrf.fs-look` 下；B 版另挂 `#mrf.fs-look.fs-panels`。
+- 开关：`templates/main.php` 里 `$feishuPanels = true;`（默认 B 版）；改成 `false` 即 A 版（改 PHP 模板后 staging 需 `docker restart` 清 opcache）。
+- 令牌：在 `#mrf` 内把 NC 主色 / 文字 / 边线变量、ui.css 的 `--ds-*`、style.css 的 `--mrf-*` 都指向飞书值；深色模式把 NC 变量还原（`inherit`），飞书令牌改映射 NC 深色变量，强调色换 #4C88FF。
+- A 版值：强调 #3370FF（悬停 #4E83FD / 按下 #245BDB）；文字 #1F2329 / #646A73 / #8F959E；分割线 #DEE0E3；表头 #F5F6F7；悬停 #F2F3F5；标签浅底 蓝 #E1EAFF / 绿 #D9F5D6 / 橙 #FEEAD2 / 红 #FDE2E2 / 灰 #EFF0F1 配深字（#245BDB / #237B19 / #A54D00 / #C02A26 / #4E5560，对比度均 ≥ 4.5），圆角 4；按钮 32 高、圆角 6；输入框 1px #D0D3D6、圆角 6、聚焦蓝边 + 2px 淡蓝光晕；KPI 28 / 600；区块标题 16 / 600（「我的任务」原 2px 主色竖条改透明，位置不变）；字体 PingFang SC / 苹方优先。
+- B 版：顶层 `.mrf-panel` 与 KPI 条原地加白底、1px #DEE0E3、圆角 8、内边距 16×20（手机 16），区块间距 16，内容区 `.mrf-main` 底 #F5F6F7；嵌套的 `.mrf-panel` 不再套；周报填写整张表单是一个原有区块，按一个面板处理（板块之间仍用原分隔线）。
+
+### 提交
+`f0dd5f9` 飞书层 + 开关 + verify.sh 纳入 feishu.css → `eb98352` 版本 1.33.4 → `d7f5803` 首轮复查（NC 原生按钮浅底字保持深色；KPI 目标达成行窄列换行）→ `fc98494` 项目名保持 20 → 本节。
+
+### 验证（staging 挂本 worktree）
+- `scripts/test.sh`：204 tests / 790 assertions 全绿。
+- permcheck：1603 格，符合 1603（「拒绝但码为 400」19 照旧），不符 0。
+- verify（`NAS_SSH=local REMOTE=<worktree>/reports DOCKER=docker APP_CONTAINER=ncr-staging-app-1 OCC_USER=`）：16 项全过（新增 feishu.css md5 一项）。
+- 截图：A、B 各 66 张（`shots/fs-a`、`fs-b`）+ 深色 12 张（`fs-a-dark`、`fs-b-dark`），异常 0、溢出 0、截断 0。
+- 截图环境的 Linux 没有苹方，中文落到 Noto Sans CJK，且半粗字重显示不明显；Mac / iPhone 上会用苹方半粗。
+
+### 待定
+- 用户在 A / B 之间选定后再 `merge --no-ff` 进 main（选 A 就先把开关改 `false` 再合并）。**staging 现挂本分支**（1.33.4）；切回 main：`flock ~/ncr-staging/.lock -c 'bash scripts/staging-up.sh /vol2/1000/Projects/nc-reports/reports'`（版本后退会自动把 installed_version 设回 1.33.3）。
+- 上线：纯前端，新增 1 个文件（deploy 清单 48 → 49）、改 3 个文件（info.xml、templates/main.php、新 css）；回滚用 deploy.sh 生成的备份。

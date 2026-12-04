@@ -8,8 +8,12 @@ use OCP\Util;
 Util::addStyle('reports', 'style');
 // 1.33 视觉风格层（1.33.3 起只管字号/颜色/标签/按钮/输入框/表头等风格，布局沿用 style.css 的 1.32.4 原生布局），最后加载
 Util::addStyle('reports', 'ui');
+// 1.33.4 飞书视觉层（配色 / 字体 / 标签 / 按钮 / 输入框 / 表头；B 版另加区块面板），最后加载
+Util::addStyle('reports', 'feishu');
 Util::addScript('reports', 'app');
 
+// 飞书视觉开关：true = B 版（区块白底面板 + 浅灰内容区）；false = A 版（只换配色 / 字体 / 标签，不加面板）
+$feishuPanels = true;
 $page = $_['page'] ?? 'dashboard';
 $allowed = (bool)($_['allowed'] ?? false);
 $excluded = (bool)($_['excluded'] ?? false);
@@ -50,7 +54,9 @@ $icons = [
 ];
 ?>
 <div id="mrf-scroll" class="mrf-scroll">
-<div id="mrf" class="mrf"
+<div id="mrf" class="mrf fs-look<?php if ($feishuPanels) {
+	p(' fs-panels');
+} ?>"
 	 data-page="<?php p($page); ?>"
 	 data-project-id="<?php p((string)($_['projectId'] ?? '')); ?>"
 	 data-manager="<?php p(($_['isManager'] ?? false) ? '1' : '0'); ?>"
