@@ -223,6 +223,11 @@ body[data-themes*="dark"] #mrf.fs-look {
 	border-left: 0;
 }
 
+/* 项目详情页头的项目名保持 20 半粗（在 .mrf-panel 里，别被上面的 16 压小） */
+#mrf.fs-look .mrf-projhead h2 {
+	font-size: 20px;
+}
+
 /* 「我的任务」原来左侧 2px 主色竖条：去掉竖条，只留原位置（宽度不变） */
 #mrf.fs-look .mrf-taskpanel {
 	border-left-color: transparent;
