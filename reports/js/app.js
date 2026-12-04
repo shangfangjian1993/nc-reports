@@ -7,6 +7,134 @@
 		return;
 	}
 
+	/* ---------- 手机应用导航：NcAppNavigation 抽屉（1.33.6） ----------
+	 * 照 NC 35 文件 / 设置在手机上的行为（staging 390 宽实测）：
+	 *  - < 1024（--breakpoint-mobile）默认收起；左上角 dock-left 按钮开合，aria-expanded / 文案「打开导览[n]」「关闭导航」同原生；
+	 *  - 点导航条目、点抽屉外、按 Esc 都收起；快捷键 n 开合（焦点在输入框里时不响应）；
+	 *  - 从屏幕左侧往右滑打开、往左滑收起（原生 useSwipe：横向超过 70px，起点在左侧 150px 内才算打开手势；
+	 *    这里另外跳过可横向滚动的表格，免得滑表格时误开）；
+	 *  - 收起时抽屉内容 inert + aria-hidden，键盘和读屏都进不去；≥ 1024 恢复宽屏左栏，不受影响。
+	 * 没有遮罩：原生抽屉就是毛玻璃盖在内容上，不压暗。 */
+	(function initNavDrawer() {
+		var nav = document.getElementById('mrf-nav');
+		var btn = document.getElementById('mrf-nav-toggle');
+		var content = document.getElementById('mrf-nav-content');
+		if (!nav || !btn || !content || !window.matchMedia) {
+			return;
+		}
+		var mq = window.matchMedia('(max-width: 1023px)');
+		var open = false;
+
+		function apply() {
+			var mobile = mq.matches;
+			var shown = !mobile || open;
+			nav.classList.toggle('mrf-nav--open', mobile && open);
+			nav.classList.toggle('app-navigation--close', !shown);
+			btn.setAttribute('aria-expanded', shown ? 'true' : 'false');
+			var label = shown ? '关闭导航' : '打开导览[n]';
+			btn.setAttribute('aria-label', label);
+			btn.setAttribute('title', label);
+			if (shown) {
+				content.removeAttribute('inert');
+				content.removeAttribute('aria-hidden');
+				content.inert = false;
+			} else {
+				content.setAttribute('inert', '');
+				content.setAttribute('aria-hidden', 'true');
+				content.inert = true;
+			}
+		}
+		function setOpen(v) {
+			open = !!v;
+			apply();
+		}
+
+		btn.addEventListener('click', function (e) {
+			e.stopPropagation();
+			setOpen(!open);
+		});
+		Array.prototype.forEach.call(nav.querySelectorAll('.mrf-nav-link'), function (a) {
+			a.addEventListener('click', function () {
+				if (mq.matches) {
+					setOpen(false);
+				}
+			});
+		});
+		document.addEventListener('click', function (e) {
+			if (mq.matches && open && !nav.contains(e.target)) {
+				setOpen(false);
+			}
+		});
+		document.addEventListener('keydown', function (e) {
+			if (!mq.matches) {
+				return;
+			}
+			if (e.key === 'Escape' && open && !document.querySelector('.mrf-dialog-back')) {
+				setOpen(false);
+				btn.focus();
+				return;
+			}
+			var t = e.target;
+			var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+			if ((e.key === 'n' || e.key === 'N') && !typing && !e.ctrlKey && !e.metaKey && !e.altKey
+				&& !document.querySelector('.mrf-dialog-back')) {
+				setOpen(!open);
+			}
+		});
+
+		function inXScroll(el) {
+			for (var n = el; n && n !== document.body; n = n.parentElement) {
+				if (n.scrollWidth > n.clientWidth + 1) {
+					var ox = window.getComputedStyle(n).overflowX;
+					if (ox === 'auto' || ox === 'scroll') {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+		var sx = null;
+		var sy = 0;
+		var sScroll = false;
+		document.addEventListener('touchstart', function (e) {
+			if (!mq.matches || e.touches.length !== 1) {
+				sx = null;
+				return;
+			}
+			sx = e.touches[0].clientX;
+			sy = e.touches[0].clientY;
+			sScroll = inXScroll(e.target);
+		}, {passive: true});
+		document.addEventListener('touchend', function (e) {
+			if (sx === null || !e.changedTouches.length) {
+				return;
+			}
+			var dx = e.changedTouches[0].clientX - sx;
+			var dy = e.changedTouches[0].clientY - sy;
+			var startX = sx;
+			sx = null;
+			if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy)) {
+				return;
+			}
+			if (dx > 0 && !open && startX < 150 && !sScroll) {
+				setOpen(true);
+			} else if (dx < 0 && open) {
+				setOpen(false);
+			}
+		}, {passive: true});
+
+		var onChange = function () {
+			open = false;
+			apply();
+		};
+		if (mq.addEventListener) {
+			mq.addEventListener('change', onChange);
+		} else if (mq.addListener) {
+			mq.addListener(onChange);
+		}
+		apply();
+	})();
+
 	var view = document.getElementById('mrf-view');
 	if (!view) {
 		return;
@@ -217,10 +345,18 @@
 					+ '<em class="mrf-dialog-warn" data-warn></em>'
 					+ '</label>';
 			}
-			back.innerHTML = '<div class="mrf-dialog" role="dialog" aria-modal="true">'
-				+ '<h3>' + esc(opt.title || '确认操作') + '</h3>'
-				+ (opt.body ? '<p>' + esc(opt.body) + '</p>' : '')
+			// 1.33.5：结构照 Nextcloud 的 NcDialog / NcModal —— 标题居中、右上角关闭键、正文、按钮区右对齐
+			// （取消 = tertiary，确定 = primary，危险操作 = error）。行为与之前完全相同。
+			var titleId = 'mrf-dialog-title-' + Date.now();
+			back.innerHTML = '<div class="mrf-dialog" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '">'
+				+ '<button type="button" class="mrf-dialog-close" data-cancel aria-label="关闭" title="关闭">'
+				+ '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/></svg>'
+				+ '</button>'
+				+ '<h2 class="mrf-dialog-title" id="' + titleId + '">' + esc(opt.title || '确认操作') + '</h2>'
+				+ '<div class="mrf-dialog-body">'
+				+ (opt.body ? '<p class="mrf-dialog-text">' + esc(opt.body) + '</p>' : '')
 				+ field
+				+ '</div>'
 				+ '<div class="mrf-dialog-foot">'
 				+ '<button type="button" class="mrf-btn ghost" data-cancel>' + esc(opt.cancelText || '取消') + '</button>'
 				+ '<button type="button" class="mrf-btn' + (opt.danger ? ' danger' : '') + '" data-ok>'
@@ -262,8 +398,10 @@
 				out[opt.input.name || 'note'] = val;
 				close(out);
 			});
-			back.querySelector('[data-cancel]').addEventListener('click', function () {
-				close(false);
+			Array.prototype.forEach.call(back.querySelectorAll('[data-cancel]'), function (el) {
+				el.addEventListener('click', function () {
+					close(false);
+				});
 			});
 			back.addEventListener('click', function (e) {
 				if (e.target === back) {
@@ -293,6 +431,43 @@
 	 */
 	function toastAction(message, opt) {
 		opt = opt || {};
+		// 1.33.5：优先用 Nextcloud 原生提示条（@nextcloud/dialogs，OCP.Toast），撤销按钮照原生 showUndo 的样子
+		if (window.OCP && window.OCP.Toast && typeof window.OCP.Toast.message === 'function') {
+			try {
+				var node = document.createElement('span');
+				node.className = 'mrf-toast-node';
+				var txt = document.createElement('span');
+				txt.textContent = message;
+				node.appendChild(txt);
+				var ncToast = null;
+				var hasAction = opt.actionText && typeof opt.onAction === 'function';
+				if (hasAction) {
+					var undo = document.createElement('button');
+					undo.type = 'button';
+					undo.className = 'toast-undo-button';
+					undo.textContent = opt.actionText;
+					undo.addEventListener('click', function (ev) {
+						ev.stopPropagation();
+						opt.onAction();
+						if (ncToast && ncToast.hideToast) {
+							ncToast.hideToast();
+						}
+					});
+					node.appendChild(undo);
+				}
+				ncToast = window.OCP.Toast.message(node, {
+					type: opt.error ? 'toast-error' : (hasAction ? 'toast-undo' : 'toast-success'),
+					timeout: opt.ms || (hasAction ? 6000 : 7000)
+				});
+				return function () {
+					if (ncToast && ncToast.hideToast) {
+						ncToast.hideToast();
+					}
+				};
+			} catch (e) {
+				// 原生接口异常时退回下面的自绘提示条
+			}
+		}
 		var el = document.createElement('div');
 		el.className = 'mrf-toast' + (opt.error ? ' is-error' : '') + ' has-action';
 		el.innerHTML = '<span>' + esc(message) + '</span>';
@@ -449,9 +624,13 @@
 			bar.classList.toggle('is-empty',
 				!title && !meta && !actionLabel && !metaText && !midHtml);
 		}
+		// 1.33.6：手机上导航收进抽屉，标题栏得一直告诉用户「现在在哪页」——页面自己不给标题时（设置页），
+		// 用左栏当前项的名字补一个，只在窄屏显示（宽屏这行仍按原样隐藏，外观不变）
+		var navCur = document.querySelector('#mrf-nav .mrf-nav-nav .mrf-nav-link.is-active .app-navigation-entry__name');
+		var fallback = !title && navCur ? navCur.textContent.trim() : '';
 		start.innerHTML = (title
 			? '<span class="mrf-toolbar-title">' + esc(title) + '</span>'
-			: '')
+			: (fallback ? '<span class="mrf-toolbar-title mrf-only-narrow">' + esc(fallback) + '</span>' : ''))
 			+ (meta ? '<span class="mrf-toolbar-meta">' + esc(meta) + '</span>' : '')
 			+ (metaText ? '<span class="mrf-toolbar-meta">' + esc(metaText) + '</span>' : '');
 		if (mid) {
@@ -492,6 +671,19 @@
 	}
 
 	function toast(message, isError) {
+		// 1.33.5：Nextcloud 原生提示条（OCP.Toast = @nextcloud/dialogs 的 showSuccess / showError）
+		if (window.OCP && window.OCP.Toast) {
+			try {
+				if (isError) {
+					window.OCP.Toast.error(String(message));
+				} else {
+					window.OCP.Toast.success(String(message));
+				}
+				return;
+			} catch (e) {
+				// 退回自绘
+			}
+		}
 		var el = document.createElement('div');
 		el.className = 'mrf-toast' + (isError ? ' is-error' : '');
 		el.textContent = message;
@@ -943,33 +1135,46 @@
 		var html = '<section class="mrf-panel mrf-deptpanel">';
 		html += '<div class="mrf-panel-head"><h2>' + esc(title) + '<span class="mrf-count">' + esc(badge) + '</span></h2>'
 			+ '<a href="' + url('/projects') + '">项目明细</a></div>';
-		html += '<div class="mrf-panel-body"><div class="mrf-deptboard">';
+		// 1.33.7：固定列「部门｜在管｜推进｜储备」，列头一次，数字右对齐等宽；无值写「—」
+		var showWeek = rows.some(function (d) {
+			return !!d.weekInvest;
+		});
+		var cols = [
+			['在管', 'activeAmount', 'activeCount'],
+			['推进', 'pipelineAmount', 'pipelineCount'],
+			['储备', 'reserveAmount', 'reserveCount']
+		];
+		html += '<div class="mrf-panel-body"><div class="mrf-dtab' + (showWeek ? ' has-week' : '') + '" role="table" aria-label="' + esc(title) + '">';
+		html += '<div class="mrf-dtab-head" role="row"><span role="columnheader">部门</span>';
+		cols.forEach(function (c) {
+			html += '<span role="columnheader">' + c[0] + '</span>';
+		});
+		if (showWeek) {
+			html += '<span role="columnheader">本周投放</span>';
+		}
+		html += '</div>';
 		rows.forEach(function (d) {
 			var href = url('/projects') + '?dept=' + encodeURIComponent(d.id);
-			html += '<a class="mrf-deptcard" href="' + href + '">';
 			// 人数只在组织页展示（1.32.4）：这里按主岗每人一次，组织页按岗位位置，两处数字对不上
-			html += '<div class="mrf-deptcard-head"><b>' + esc(d.name) + '</b></div>';
-			// 主数字：没在管资产就整行不出现 —— 四个部门全写「—」更吵
-			if (d.activeAmount) {
-				html += '<div class="mrf-deptcard-main"><span>在管</span>'
-					+ '<b>' + amt(d.activeAmount) + '<em>万元</em></b></div>';
+			html += '<a class="mrf-dtab-row" role="row" href="' + href + '">'
+				+ '<span class="mrf-dtab-name" role="cell">' + esc(d.name) + '</span>';
+			cols.forEach(function (c) {
+				var a = d[c[1]] || 0;
+				var n = d[c[2]] || 0;
+				html += '<span class="mrf-dtab-num" role="cell">';
+				if (a || n) {
+					html += '<b>' + amt(a) + ' 万</b><i> · </i><em>' + n + ' 个</em>';
+				} else {
+					html += '<b class="is-empty">—</b>';
+				}
+				// 手机上数字下面的小标签（桌面隐藏，列头已说明）
+				html += '<small>' + c[0] + (a || n ? ' · ' + n + ' 个' : '') + '</small></span>';
+			});
+			if (showWeek) {
+				html += '<span class="mrf-dtab-num" role="cell">'
+					+ (d.weekInvest ? '<b>' + amt(d.weekInvest) + ' 万</b>' : '<b class="is-empty">—</b>')
+					+ '<small>本周投放</small></span>';
 			}
-			// 一行摘要：只列有数的项，全空就整行不出现
-			var parts = [];
-			if (d.pipelineCount) {
-				parts.push('推进 ' + amt(d.pipelineAmount) + ' 万 / ' + d.pipelineCount + ' 个');
-			}
-			if (d.reserveCount) {
-				parts.push('储备 ' + amt(d.reserveAmount) + ' 万 / ' + d.reserveCount + ' 个');
-			}
-			if (d.weekInvest) {
-				parts.push('本周投放 ' + amt(d.weekInvest) + ' 万');
-			}
-			// 1.33.3：回到 1.32.4 的行式看板，推进 / 储备 / 本周投放同一行用「 · 」连
-			html += '<div class="mrf-deptcard-meta">'
-				+ (parts.length ? '<span>' + parts.join(' · ') + '</span>' : '')
-				+ '</div>';
-			// 汇报进度不再在这里出现 —— 已并入「提交进度」板块，避免同一信息三处重复
 			html += '</a>';
 		});
 		html += '</div>';
@@ -1019,15 +1224,22 @@
 		}
 		var html = '<section class="mrf-panel">';
 		html += '<div class="mrf-panel-head"><h2>阶段分布</h2></div>';
-		html += '<div class="mrf-panel-body"><div class="mrf-dist">';
+		// 1.33.7：每行加一条 NC 原生进度条外观的条，长度 = 金额 / 各阶段最大金额
+		var maxAmt = 0;
+		Object.keys(by).forEach(function (k) {
+			maxAmt = Math.max(maxAmt, by[k].count ? (by[k].amount || 0) : 0);
+		});
+		html += '<div class="mrf-panel-body"><div class="mrf-dist has-bar">';
 		STAGES.forEach(function (s) {
 			var item = by[s.key];
 			if (!item || !item.count) {
 				return;
 			}
+			var pct = maxAmt > 0 ? Math.round((item.amount || 0) / maxAmt * 1000) / 10 : 0;
 			html += '<div class="mrf-dist-row is-stage-' + s.key + '"><span>' + s.label + '</span>'
 				+ '<b>' + item.count + '</b>'
-				+ '<em>' + num(item.amount) + ' 万</em></div>';
+				+ '<em>' + num(item.amount) + ' 万</em>'
+				+ '<span class="mrf-dist-bar" role="presentation"><i style="width:' + pct + '%"></i></span></div>';
 		});
 		html += '</div></div></section>';
 		return html;
@@ -4093,19 +4305,28 @@
 				}
 				if (e.target.hasAttribute('data-delrole')) {
 					var rid = e.target.getAttribute('data-delrole');
-					if (window.confirm && !window.confirm('删除这条岗位？')) {
-						return;
-					}
-					e.target.disabled = true;
-					api('/api/member/role/' + encodeURIComponent(rid), 'DELETE').then(function (res) {
-						applyRoster(res);
-						refreshMem();
-						memMsg(uid + ' − ' + ((res.result || {}).label || ''));
-						toast('已删除岗位');
-					}).catch(function (err) {
-						e.target.disabled = false;
-						toast(err.message, true);
-						memMsg('删除岗位失败：' + err.message);
+					// 1.33.5：原生 window.confirm 换成与其他确认一致的 Nextcloud 风格弹窗（取消 = 不删，行为不变）
+					var delBtn = e.target;
+					confirmDialog({
+						title: '删除岗位',
+						body: '删除这条岗位？',
+						okText: '删除',
+						danger: true
+					}).then(function (ok) {
+						if (!ok) {
+							return;
+						}
+						delBtn.disabled = true;
+						api('/api/member/role/' + encodeURIComponent(rid), 'DELETE').then(function (res) {
+							applyRoster(res);
+							refreshMem();
+							memMsg(uid + ' − ' + ((res.result || {}).label || ''));
+							toast('已删除岗位');
+						}).catch(function (err) {
+							delBtn.disabled = false;
+							toast(err.message, true);
+							memMsg('删除岗位失败：' + err.message);
+						});
 					});
 					return;
 				}
