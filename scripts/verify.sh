@@ -41,9 +41,11 @@ nas() {
 }
 
 echo "== 1. 本地文件 =="
-for f in appinfo/info.xml appinfo/routes.php templates/main.php js/app.js css/style.css css/ui.css css/feishu.css; do
+for f in appinfo/info.xml appinfo/routes.php templates/main.php js/app.js css/style.css css/ui.css; do
   if [ -f "$APPDIR/$f" ]; then ok "$f"; else bad "$f 缺失"; fi
 done
+# 1.33.5 起飞书视觉层已删除（外观回归 Nextcloud 原生），本地与远端都不应再有 css/feishu.css
+if [ -e "$APPDIR/css/feishu.css" ]; then bad "css/feishu.css 应已删除（1.33.5 起不再使用）"; else ok "css/feishu.css 已删除"; fi
 
 echo "== 2. PHP 语法检查（本机 docker：${PHP_IMAGE:-php:8.5-cli}）=="
 if out="$(docker run --rm -u "$(id -u):$(id -g)" -v "$APPDIR:/app:ro" -w /app "${PHP_IMAGE:-php:8.5-cli}" sh -c '
@@ -70,7 +72,7 @@ fi
 
 echo "== 4. md5 一致性 =="
 # JS / CSS / info.xml
-for f in js/app.js css/style.css css/ui.css css/feishu.css appinfo/info.xml; do
+for f in js/app.js css/style.css css/ui.css appinfo/info.xml; do
   L="$(md5sum "$APPDIR/$f" | cut -d' ' -f1)"
   R="$(nas "md5sum $REMOTE/$f 2>/dev/null" | cut -d' ' -f1)"
   if [ -n "$R" ] && [ "$L" = "$R" ]; then
@@ -79,6 +81,12 @@ for f in js/app.js css/style.css css/ui.css css/feishu.css appinfo/info.xml; do
     bad "$f 本地=$L 远端=${R:-（读不到）}"
   fi
 done
+
+if [ -n "$(nas "ls $REMOTE/css/feishu.css 2>/dev/null")" ]; then
+  bad "远端仍有 css/feishu.css（1.33.5 起应删除）"
+else
+  ok "远端没有 css/feishu.css"
+fi
 
 # PHP 文件也要逐个比对：版本号一样不代表代码传上去了
 PHP_MISMATCH=0

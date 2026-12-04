@@ -1680,7 +1680,7 @@
 	background: var(--mrf-toast-bg);
 	color: var(--mrf-toast-ink);
 	font-size: 15px;
-	box-shadow: 0 8px 26px rgba(0, 0, 0, .22);
+	box-shadow: 0 0 6px 0 var(--color-box-shadow);
 	transition: opacity .2s ease, transform .2s ease;
 }
 
@@ -3540,7 +3540,7 @@
 	border: 1px solid var(--mrf-line);
 	border-radius: var(--mrf-r-2);
 	background: var(--mrf-bg);
-	box-shadow: 0 8px 20px rgba(0, 0, 0, .1);
+	box-shadow: 0 0 10px var(--color-box-shadow);
 }
 
 .mrf-bulkbar[hidden] {
@@ -5057,15 +5057,15 @@
 /* 深色主题：只改 token，具体规则不用动 */
 @media (prefers-color-scheme: dark) {
 	.mrf {
-		--mrf-danger: #ff9b9b;
-		--mrf-warn-text: #fdb022;
-		--mrf-ok-text: #7ee2a0;
+		--mrf-danger: var(--color-error-text);
+		--mrf-warn-text: var(--color-warning-text);
+		--mrf-ok-text: var(--color-success-text);
 		--mrf-danger-soft: color-mix(in srgb, var(--mrf-danger) 24%, transparent);
 		--mrf-danger-faint: color-mix(in srgb, var(--mrf-danger) 14%, transparent);
 		--mrf-warn-soft: color-mix(in srgb, var(--mrf-warn) 22%, transparent);
 		--mrf-ok-soft: color-mix(in srgb, var(--mrf-ok) 22%, transparent);
-		--mrf-toast-bg: #f2f3f5;
-		--mrf-toast-ink: #16181d;
+		--mrf-toast-bg: var(--color-main-background);
+		--mrf-toast-ink: var(--color-main-text);
 	}
 }
 
@@ -5238,7 +5238,7 @@
 	align-items: center;
 	justify-content: center;
 	padding: 20px;
-	background: rgba(20, 24, 32, .42);
+	background: rgba(0, 0, 0, .5);
 	opacity: 1;
 	transition: opacity var(--mrf-dur-2) var(--mrf-ease);
 }
@@ -5255,7 +5255,7 @@
 	border-radius: var(--mrf-r-3, 14px);
 	background: var(--mrf-bg);
 	color: var(--mrf-ink);
-	box-shadow: 0 20px 60px -20px rgba(0, 0, 0, .5);
+	box-shadow: 0 0 40px rgba(0, 0, 0, .2);
 	transform: translateY(0);
 	transition: transform var(--mrf-dur-2) var(--mrf-ease);
 }

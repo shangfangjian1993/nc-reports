@@ -217,10 +217,18 @@
 					+ '<em class="mrf-dialog-warn" data-warn></em>'
 					+ '</label>';
 			}
-			back.innerHTML = '<div class="mrf-dialog" role="dialog" aria-modal="true">'
-				+ '<h3>' + esc(opt.title || '确认操作') + '</h3>'
-				+ (opt.body ? '<p>' + esc(opt.body) + '</p>' : '')
+			// 1.33.5：结构照 Nextcloud 的 NcDialog / NcModal —— 标题居中、右上角关闭键、正文、按钮区右对齐
+			// （取消 = tertiary，确定 = primary，危险操作 = error）。行为与之前完全相同。
+			var titleId = 'mrf-dialog-title-' + Date.now();
+			back.innerHTML = '<div class="mrf-dialog" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '">'
+				+ '<button type="button" class="mrf-dialog-close" data-cancel aria-label="关闭" title="关闭">'
+				+ '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/></svg>'
+				+ '</button>'
+				+ '<h2 class="mrf-dialog-title" id="' + titleId + '">' + esc(opt.title || '确认操作') + '</h2>'
+				+ '<div class="mrf-dialog-body">'
+				+ (opt.body ? '<p class="mrf-dialog-text">' + esc(opt.body) + '</p>' : '')
 				+ field
+				+ '</div>'
 				+ '<div class="mrf-dialog-foot">'
 				+ '<button type="button" class="mrf-btn ghost" data-cancel>' + esc(opt.cancelText || '取消') + '</button>'
 				+ '<button type="button" class="mrf-btn' + (opt.danger ? ' danger' : '') + '" data-ok>'
@@ -262,8 +270,10 @@
 				out[opt.input.name || 'note'] = val;
 				close(out);
 			});
-			back.querySelector('[data-cancel]').addEventListener('click', function () {
-				close(false);
+			Array.prototype.forEach.call(back.querySelectorAll('[data-cancel]'), function (el) {
+				el.addEventListener('click', function () {
+					close(false);
+				});
 			});
 			back.addEventListener('click', function (e) {
 				if (e.target === back) {
@@ -293,6 +303,43 @@
 	 */
 	function toastAction(message, opt) {
 		opt = opt || {};
+		// 1.33.5：优先用 Nextcloud 原生提示条（@nextcloud/dialogs，OCP.Toast），撤销按钮照原生 showUndo 的样子
+		if (window.OCP && window.OCP.Toast && typeof window.OCP.Toast.message === 'function') {
+			try {
+				var node = document.createElement('span');
+				node.className = 'mrf-toast-node';
+				var txt = document.createElement('span');
+				txt.textContent = message;
+				node.appendChild(txt);
+				var ncToast = null;
+				var hasAction = opt.actionText && typeof opt.onAction === 'function';
+				if (hasAction) {
+					var undo = document.createElement('button');
+					undo.type = 'button';
+					undo.className = 'toast-undo-button';
+					undo.textContent = opt.actionText;
+					undo.addEventListener('click', function (ev) {
+						ev.stopPropagation();
+						opt.onAction();
+						if (ncToast && ncToast.hideToast) {
+							ncToast.hideToast();
+						}
+					});
+					node.appendChild(undo);
+				}
+				ncToast = window.OCP.Toast.message(node, {
+					type: opt.error ? 'toast-error' : (hasAction ? 'toast-undo' : 'toast-success'),
+					timeout: opt.ms || (hasAction ? 6000 : 7000)
+				});
+				return function () {
+					if (ncToast && ncToast.hideToast) {
+						ncToast.hideToast();
+					}
+				};
+			} catch (e) {
+				// 原生接口异常时退回下面的自绘提示条
+			}
+		}
 		var el = document.createElement('div');
 		el.className = 'mrf-toast' + (opt.error ? ' is-error' : '') + ' has-action';
 		el.innerHTML = '<span>' + esc(message) + '</span>';
@@ -492,6 +539,19 @@
 	}
 
 	function toast(message, isError) {
+		// 1.33.5：Nextcloud 原生提示条（OCP.Toast = @nextcloud/dialogs 的 showSuccess / showError）
+		if (window.OCP && window.OCP.Toast) {
+			try {
+				if (isError) {
+					window.OCP.Toast.error(String(message));
+				} else {
+					window.OCP.Toast.success(String(message));
+				}
+				return;
+			} catch (e) {
+				// 退回自绘
+			}
+		}
 		var el = document.createElement('div');
 		el.className = 'mrf-toast' + (isError ? ' is-error' : '');
 		el.textContent = message;
@@ -4093,19 +4153,28 @@
 				}
 				if (e.target.hasAttribute('data-delrole')) {
 					var rid = e.target.getAttribute('data-delrole');
-					if (window.confirm && !window.confirm('删除这条岗位？')) {
-						return;
-					}
-					e.target.disabled = true;
-					api('/api/member/role/' + encodeURIComponent(rid), 'DELETE').then(function (res) {
-						applyRoster(res);
-						refreshMem();
-						memMsg(uid + ' − ' + ((res.result || {}).label || ''));
-						toast('已删除岗位');
-					}).catch(function (err) {
-						e.target.disabled = false;
-						toast(err.message, true);
-						memMsg('删除岗位失败：' + err.message);
+					// 1.33.5：原生 window.confirm 换成与其他确认一致的 Nextcloud 风格弹窗（取消 = 不删，行为不变）
+					var delBtn = e.target;
+					confirmDialog({
+						title: '删除岗位',
+						body: '删除这条岗位？',
+						okText: '删除',
+						danger: true
+					}).then(function (ok) {
+						if (!ok) {
+							return;
+						}
+						delBtn.disabled = true;
+						api('/api/member/role/' + encodeURIComponent(rid), 'DELETE').then(function (res) {
+							applyRoster(res);
+							refreshMem();
+							memMsg(uid + ' − ' + ((res.result || {}).label || ''));
+							toast('已删除岗位');
+						}).catch(function (err) {
+							delBtn.disabled = false;
+							toast(err.message, true);
+							memMsg('删除岗位失败：' + err.message);
+						});
 					});
 					return;
 				}
