@@ -1055,6 +1055,157 @@ body[data-themes*="dark"] #mrf {
 	color: var(--ds-ink-2);
 }
 
+/* ---------- 9b. 部门看板固定列 + 阶段分布条（1.33.7） ----------
+   部门看板：「部门｜在管｜推进｜储备」四列，列头只出现一次（小字、次要色），
+   数字右对齐、等宽数字；金额与个数同列「20,600 万 · 5 个」，无值「—」。
+   照文件列表的行：44 高、1px 分隔、悬停浅灰；不加卡片、阴影。 */
+
+#mrf .mrf-dtab {
+	--mrf-dtab-cols: minmax(0, 1fr) repeat(3, minmax(112px, 168px));
+	display: flex;
+	flex-direction: column;
+}
+
+#mrf .mrf-dtab.has-week {
+	--mrf-dtab-cols: minmax(0, 1fr) repeat(4, minmax(104px, 152px));
+}
+
+#mrf .mrf-dtab-head,
+#mrf .mrf-dtab-row {
+	display: grid;
+	grid-template-columns: var(--mrf-dtab-cols);
+	column-gap: var(--ds-4);
+	align-items: center;
+}
+
+#mrf .mrf-dtab-head {
+	padding: 0 0 var(--ds-1);
+	border-bottom: 1px solid var(--ds-line);
+	font-size: var(--ds-fs-aux);
+	color: var(--ds-ink-2);
+}
+
+#mrf .mrf-dtab-head > span:not(:first-child) {
+	text-align: end;
+}
+
+#mrf .mrf-dtab-row {
+	min-height: var(--default-clickable-area, 34px);
+	padding: var(--ds-2) 0;
+	border-bottom: 1px solid var(--ds-line);
+	color: var(--ds-ink);
+	text-decoration: none;
+	font-size: var(--ds-fs);
+}
+
+#mrf .mrf-dtab-row:last-child {
+	border-bottom: 0;
+}
+
+#mrf .mrf-dtab-row:hover,
+#mrf .mrf-dtab-row:focus-visible {
+	background: var(--ds-hover);
+}
+
+#mrf .mrf-dtab-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: var(--ds-fw-el);
+}
+
+#mrf .mrf-dtab-num {
+	min-width: 0;
+	text-align: end;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+#mrf .mrf-dtab-num > b {
+	font-weight: 400;
+}
+
+#mrf .mrf-dtab-num > b.is-empty,
+#mrf .mrf-dtab-num > i,
+#mrf .mrf-dtab-num > em {
+	font-style: normal;
+	color: var(--ds-ink-2);
+}
+
+#mrf .mrf-dtab-num > small {
+	display: none;
+}
+
+/* 阶段分布：「阶段名｜个数｜金额｜条」，条照 NcProgressBar —— 高 6、胶囊、主题色，底色 background-dark */
+#mrf .mrf-dist.has-bar .mrf-dist-row {
+	grid-template-columns: minmax(3em, 1fr) 34px 84px minmax(64px, 240px);
+	column-gap: var(--ds-2);
+}
+
+#mrf .mrf-dist-bar {
+	display: block;
+	height: 6px;
+	overflow: hidden;
+	border-radius: var(--ds-r-pill);
+	background: var(--color-background-dark);
+}
+
+#mrf .mrf-dist-bar > i {
+	display: block;
+	height: 100%;
+	border-radius: var(--ds-r-pill);
+	background: var(--color-primary-element);
+}
+
+/* 手机（≤ 600）：部门名一行，下面三个数字一行，小标签在数字下；不拆长串 */
+@media (max-width: 600px) {
+	#mrf .mrf-dtab {
+		--mrf-dtab-cols: repeat(3, minmax(0, 1fr));
+	}
+
+	#mrf .mrf-dtab.has-week {
+		--mrf-dtab-cols: repeat(4, minmax(0, 1fr));
+	}
+
+	#mrf .mrf-dtab-head {
+		display: none;
+	}
+
+	#mrf .mrf-dtab-row {
+		row-gap: var(--ds-1);
+		padding: var(--ds-3) 0;
+	}
+
+	#mrf .mrf-dtab-name {
+		grid-column: 1 / -1;
+	}
+
+	#mrf .mrf-dtab-num {
+		display: flex;
+		flex-direction: column;
+		text-align: start;
+		overflow: hidden;
+	}
+
+	#mrf .mrf-dtab-num > i,
+	#mrf .mrf-dtab-num > em {
+		display: none;
+	}
+
+	#mrf .mrf-dtab-num > small {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-size: var(--ds-fs-aux);
+		color: var(--ds-ink-2);
+	}
+
+	#mrf .mrf-dist.has-bar .mrf-dist-row {
+		grid-template-columns: minmax(3em, 1fr) 24px 80px minmax(56px, 96px);
+	}
+}
+
 /* ---------- 10. 周报（填写 / 团队 / 历史）：只统一字号、字色与状态色 ---------- */
 
 #mrf .mrf-form-head h2 {

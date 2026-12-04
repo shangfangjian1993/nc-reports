@@ -1135,33 +1135,46 @@
 		var html = '<section class="mrf-panel mrf-deptpanel">';
 		html += '<div class="mrf-panel-head"><h2>' + esc(title) + '<span class="mrf-count">' + esc(badge) + '</span></h2>'
 			+ '<a href="' + url('/projects') + '">项目明细</a></div>';
-		html += '<div class="mrf-panel-body"><div class="mrf-deptboard">';
+		// 1.33.7：固定列「部门｜在管｜推进｜储备」，列头一次，数字右对齐等宽；无值写「—」
+		var showWeek = rows.some(function (d) {
+			return !!d.weekInvest;
+		});
+		var cols = [
+			['在管', 'activeAmount', 'activeCount'],
+			['推进', 'pipelineAmount', 'pipelineCount'],
+			['储备', 'reserveAmount', 'reserveCount']
+		];
+		html += '<div class="mrf-panel-body"><div class="mrf-dtab' + (showWeek ? ' has-week' : '') + '" role="table" aria-label="' + esc(title) + '">';
+		html += '<div class="mrf-dtab-head" role="row"><span role="columnheader">部门</span>';
+		cols.forEach(function (c) {
+			html += '<span role="columnheader">' + c[0] + '</span>';
+		});
+		if (showWeek) {
+			html += '<span role="columnheader">本周投放</span>';
+		}
+		html += '</div>';
 		rows.forEach(function (d) {
 			var href = url('/projects') + '?dept=' + encodeURIComponent(d.id);
-			html += '<a class="mrf-deptcard" href="' + href + '">';
 			// 人数只在组织页展示（1.32.4）：这里按主岗每人一次，组织页按岗位位置，两处数字对不上
-			html += '<div class="mrf-deptcard-head"><b>' + esc(d.name) + '</b></div>';
-			// 主数字：没在管资产就整行不出现 —— 四个部门全写「—」更吵
-			if (d.activeAmount) {
-				html += '<div class="mrf-deptcard-main"><span>在管</span>'
-					+ '<b>' + amt(d.activeAmount) + '<em>万元</em></b></div>';
+			html += '<a class="mrf-dtab-row" role="row" href="' + href + '">'
+				+ '<span class="mrf-dtab-name" role="cell">' + esc(d.name) + '</span>';
+			cols.forEach(function (c) {
+				var a = d[c[1]] || 0;
+				var n = d[c[2]] || 0;
+				html += '<span class="mrf-dtab-num" role="cell">';
+				if (a || n) {
+					html += '<b>' + amt(a) + ' 万</b><i> · </i><em>' + n + ' 个</em>';
+				} else {
+					html += '<b class="is-empty">—</b>';
+				}
+				// 手机上数字下面的小标签（桌面隐藏，列头已说明）
+				html += '<small>' + c[0] + (a || n ? ' · ' + n + ' 个' : '') + '</small></span>';
+			});
+			if (showWeek) {
+				html += '<span class="mrf-dtab-num" role="cell">'
+					+ (d.weekInvest ? '<b>' + amt(d.weekInvest) + ' 万</b>' : '<b class="is-empty">—</b>')
+					+ '<small>本周投放</small></span>';
 			}
-			// 一行摘要：只列有数的项，全空就整行不出现
-			var parts = [];
-			if (d.pipelineCount) {
-				parts.push('推进 ' + amt(d.pipelineAmount) + ' 万 / ' + d.pipelineCount + ' 个');
-			}
-			if (d.reserveCount) {
-				parts.push('储备 ' + amt(d.reserveAmount) + ' 万 / ' + d.reserveCount + ' 个');
-			}
-			if (d.weekInvest) {
-				parts.push('本周投放 ' + amt(d.weekInvest) + ' 万');
-			}
-			// 1.33.3：回到 1.32.4 的行式看板，推进 / 储备 / 本周投放同一行用「 · 」连
-			html += '<div class="mrf-deptcard-meta">'
-				+ (parts.length ? '<span>' + parts.join(' · ') + '</span>' : '')
-				+ '</div>';
-			// 汇报进度不再在这里出现 —— 已并入「提交进度」板块，避免同一信息三处重复
 			html += '</a>';
 		});
 		html += '</div>';
@@ -1211,15 +1224,22 @@
 		}
 		var html = '<section class="mrf-panel">';
 		html += '<div class="mrf-panel-head"><h2>阶段分布</h2></div>';
-		html += '<div class="mrf-panel-body"><div class="mrf-dist">';
+		// 1.33.7：每行加一条 NC 原生进度条外观的条，长度 = 金额 / 各阶段最大金额
+		var maxAmt = 0;
+		Object.keys(by).forEach(function (k) {
+			maxAmt = Math.max(maxAmt, by[k].count ? (by[k].amount || 0) : 0);
+		});
+		html += '<div class="mrf-panel-body"><div class="mrf-dist has-bar">';
 		STAGES.forEach(function (s) {
 			var item = by[s.key];
 			if (!item || !item.count) {
 				return;
 			}
+			var pct = maxAmt > 0 ? Math.round((item.amount || 0) / maxAmt * 1000) / 10 : 0;
 			html += '<div class="mrf-dist-row is-stage-' + s.key + '"><span>' + s.label + '</span>'
 				+ '<b>' + item.count + '</b>'
-				+ '<em>' + num(item.amount) + ' 万</em></div>';
+				+ '<em>' + num(item.amount) + ' 万</em>'
+				+ '<span class="mrf-dist-bar" role="presentation"><i style="width:' + pct + '%"></i></span></div>';
 		});
 		html += '</div></div></section>';
 		return html;
