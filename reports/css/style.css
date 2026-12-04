@@ -5709,41 +5709,15 @@
 	white-space: nowrap;
 }
 
-/* ---------- 分栏响应式：窄屏回到上下结构 ---------- */
+/* ---------- 分栏响应式：窄屏（< 1024，NC 35 的 --breakpoint-mobile）左栏收成抽屉 ----------
+   1.33.6：不再是顶部横排导航。左栏改成 NcAppNavigation 的抽屉：绝对定位盖在内容上、默认收起，
+   左上角按钮开合（外观与开合规则见 ui.css「14b」）。这里只管结构：单栏，内容区占满整高。 */
 
-@media (max-width: 1024px) {
+@media (max-width: 1023px) {
 	.mrf {
+		position: relative;
 		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: auto minmax(0, 1fr);
-	}
-
-	.mrf-nav {
-		flex-direction: row;
-		align-items: center;
-		gap: 10px;
-		height: auto;
-		padding: 8px 14px;
-		overflow-x: auto;
-		overflow-y: hidden;
-		border-right: 0;
-		border-bottom: 1px solid var(--mrf-line);
-	}
-
-
-
-	.mrf-nav-nav {
-		flex-direction: row;
-		gap: 2px;
-	}
-
-	.mrf-nav-link {
-		/* 图标容器 34x34，项高必须跟上，否则图标会撑破 */
-		min-height: 34px;
-		padding: 0 12px 0 0;
-	}
-
-	.mrf-nav-foot {
-		display: none;
+		grid-template-rows: minmax(0, 1fr);
 	}
 
 	/* 布局重构后左右内边距统一由 .mrf-view 的 24px 提供，
@@ -5755,18 +5729,6 @@
 }
 
 @media (max-width: 520px) {
-	.mrf-nav {
-		gap: 8px;
-		padding: 6px 10px;
-	}
-
-
-
-	.mrf-nav-link {
-		padding: 0 10px;
-		font-size: var(--mrf-fs-2);
-	}
-
 	/* 窄屏收回小缩进：48px 在 390px 屏上会把内容挤没了 */
 	.mrf-scroller > .mrf-view {
 		padding: 0 12px 20px;

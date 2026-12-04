@@ -156,14 +156,14 @@ body[data-themes*="dark"] #mrf {
 }
 
 /* ---------- 0. 应用外框：照 NC 35 —— 左栏是叠在背景上的半透明层，内容区白底、左侧大圆角 ----------
-   只在左右分栏（>1024）时这样画；窄屏是 1.32.4 的「顶部横排导航 + 下方内容」，沿用 style.css 的白底 + 浅色导航条。 */
+   只在左右分栏（≥ 1024）时这样画；窄屏（< 1024）左栏是抽屉，见「14b」。 */
 
 #mrf .mrf-nav {
 	/* NC 左栏把文字色的「次要色」换成在模糊底上也够对比的那一档 */
 	--color-text-maxcontrast: var(--color-text-maxcontrast-background-blur, var(--color-text-maxcontrast-default));
 }
 
-@media (min-width: 1025px) {
+@media (min-width: 1024px) {
 	.mrf-scroll {
 		background-color: var(--color-main-background-blur, var(--color-main-background));
 		-webkit-backdrop-filter: var(--filter-background-blur, none);
@@ -1471,11 +1471,19 @@ body[data-themes*="dark"] #mrf {
 	color: var(--ds-ink-2);
 }
 
-/* 窄屏横排导航（布局保留 1.32.4）：条目外观同上；底部分隔线换成 NC 边框色 */
-@media (max-width: 1024px) {
-	#mrf .mrf-nav {
-		border-bottom: 1px solid var(--ds-line);
-	}
+/* 宽屏：抽屉用的包裹层不参与布局（display: contents），开合按钮、底部「设置」副本都不显示 —— 宽屏外观与 1.33.5 完全一致 */
+#mrf .mrf-nav-content {
+	display: contents;
+}
+
+#mrf .mrf-nav-toggle-wrap,
+#mrf .mrf-nav-foot-settings {
+	display: none;
+}
+
+/* 标题栏里给手机补的页名（设置页自己不出标题），宽屏不显示 */
+#mrf .mrf-toolbar-title.mrf-only-narrow {
+	display: none;
 }
 
 /* ---------- 12c. 工具栏搜索 / 下拉：同 NcTextField / NcSelect ---------- */
@@ -1731,20 +1739,28 @@ body[data-themes*="dark"] #mrf {
 	box-shadow: 0 0 0 4px var(--color-main-background);
 }
 
-/* 手机（≤512）：照 NcModal —— 弹窗铺满、无圆角，标题靠左给关闭键让位 */
+/* 手机（≤512）：照 NcDialog（small）在 390 宽的实测 —— 不铺满：居中卡片、宽度随内容（最多 90%）、
+   圆角 --border-radius-element（8）、高不超过 90%；标题靠左给右上角关闭键让位；按钮区仍右对齐一排。
+   （1.33.5 按 NcModal 写成了全屏，NC 35 的确认框在手机上其实是居中小卡片，这里改正。） */
 @media only screen and (max-width: 512px) {
 	.mrf-dialog-back {
-		align-items: stretch;
+		align-items: center;
 	}
 
 	.mrf-dialog {
-		position: absolute;
-		top: var(--header-height);
-		width: 100%;
-		max-width: none;
-		height: calc(100% - var(--header-height));
-		max-height: none;
-		border-radius: 0;
+		position: relative;
+		top: auto;
+		width: fit-content;
+		min-width: min(280px, 90%);
+		max-width: 90%;
+		height: auto;
+		max-height: 90%;
+		border-radius: var(--border-radius-element);
+	}
+
+	/* 带输入框的弹窗（退回说明等）按原生 small 的 400 宽给满（受 90% 限制），不让多行文本框缩成一小块 */
+	.mrf-dialog:has(.mrf-dialog-field) {
+		width: 400px;
 	}
 
 	.mrf-dialog .mrf-dialog-title,
@@ -1892,37 +1908,206 @@ body[data-themes*="dark"] #mrf {
 	}
 }
 
-/* 手机应用导航：保持 1.32.4 的横排形式（图标 + 文字），只收紧间距，让 5 项都在屏内，不再滚出屏外 */
-@media (max-width: 520px) {
+/* ---------- 14b. 手机应用导航：照 NcAppNavigation 的抽屉（1.33.6） ----------
+   staging NC 35.0.3 文件 / 个人设置 390 宽实测：
+   · 断点：< 1024（--breakpoint-mobile）收成抽屉，默认收起；≥ 1024 是左栏。
+   · 抽屉：宽 300（不超过 100vw − 8 − 34 − 4）、position:absolute 盖在内容上、z-index 1400、
+     背景 --color-main-background-blur + --filter-background-blur（毛玻璃），右侧 1px --color-border；
+     没有遮罩。收起 = margin-inline-start 负一个宽度；开合动画 transform / margin 各 --animation-quick（100ms）。
+   · 开合按钮（NcAppNavigationToggle）：34×34 tertiary、底色 --color-main-background、圆角 8、图标 MDI dock-left 20；
+     定位 top 8、inset-inline-end −8、margin-inline-end −34 —— 收起时落在内容区左上角（x 7 / y 8），打开后贴在抽屉右边。
+   · 条目：padding 8、间距 4、项高 34、圆角 8（同宽屏）；底部区 app-navigation-entry__settings padding 0 8 8、无分隔线。
+   · 点条目 / 点抽屉外 / Esc 都会收起（js：initNavDrawer）。 */
+@media (max-width: 1023px) {
+	/* 应用容器不留边：原生 .app-content 在手机上贴满屏宽（style.css 旧的 10 / 14 / 36 内边距是给横排导航留的），
+	   只保留底部安全区；左右留白交给内容区自己的 12px（≤ 520）/ 48px */
+	#mrf.mrf {
+		padding: 0 0 env(safe-area-inset-bottom, 0px);
+	}
+
 	#mrf .mrf-nav {
-		padding-left: 6px;
-		padding-right: 6px;
-		overflow-x: visible;
+		--app-navigation-padding: calc(var(--default-grid-baseline) * 2);
+		--app-navigation-max-width: calc(100vw - (var(--app-navigation-padding) + var(--default-clickable-area) + var(--default-grid-baseline)));
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		inset-inline-start: 0;
+		z-index: 1400;
+		display: block;
+		box-sizing: border-box;
+		width: 300px;
+		max-width: var(--app-navigation-max-width);
+		height: 100%;
+		margin: 0;
+		margin-inline-start: 0;
+		padding: 0;
+		gap: 0;
+		overflow: visible;
+		border: 0;
+		border-inline-end: 1px solid var(--color-border);
+		background-color: var(--color-main-background-blur, var(--color-main-background));
+		-webkit-backdrop-filter: var(--filter-background-blur, none);
+		backdrop-filter: var(--filter-background-blur, none);
+		transition: transform var(--animation-quick, 100ms), margin var(--animation-quick, 100ms);
+		user-select: none;
+	}
+
+	#mrf .mrf-nav:not(.mrf-nav--open) {
+		margin-inline-start: calc(-1 * min(300px, var(--app-navigation-max-width)));
+	}
+
+	#mrf .mrf-nav-content {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		min-height: 0;
 	}
 
 	#mrf .mrf-nav-nav {
 		flex: 1 1 auto;
-		min-width: 0;
-		justify-content: space-between;
-		gap: 0;
+		flex-direction: column;
+		gap: var(--default-grid-baseline);
+		min-height: 0;
+		margin: 0;
+		padding: var(--app-navigation-padding);
+		overflow-x: hidden;
+		overflow-y: auto;
 	}
 
 	#mrf .mrf-nav-nav > li {
-		flex: 0 1 auto;
+		flex: 0 0 auto;
 		min-width: 0;
 	}
 
 	#mrf .mrf-nav-link {
 		gap: 0;
-		padding: 0 6px 0 2px;
+		min-height: var(--default-clickable-area);
+		padding: 0 9px 0 0;
 		white-space: nowrap;
 	}
 
-	/* 图标容器 34 → 26（图形 18px），省出的宽度留给项与项之间 */
 	#mrf .mrf-nav-icon {
-		flex: 0 0 26px;
-		width: 26px;
-		height: 26px;
-		padding: 4px;
+		flex: 0 0 var(--default-clickable-area);
+		width: var(--default-clickable-area);
+		height: var(--default-clickable-area);
+		padding: 7px;
+	}
+
+	/* 底部区：岗位信息 + 「设置」（设置从上面列表挪到最底下，照文件应用的「文件设置」） */
+	#mrf .mrf-nav-li-settings {
+		display: none;
+	}
+
+	#mrf .mrf-nav-foot {
+		display: flex;
+		flex: 0 0 auto;
+		flex-direction: column;
+		gap: var(--default-grid-baseline);
+		margin: 0;
+		padding: 0 var(--app-navigation-padding) var(--app-navigation-padding);
+		border: 0;
+	}
+
+	#mrf .mrf-nav-foot .mrf-nav-role,
+	#mrf .mrf-nav-foot .mrf-nav-dept {
+		padding-inline: 10px;
+	}
+
+	#mrf .mrf-nav-foot .mrf-nav-dept {
+		padding-bottom: var(--default-grid-baseline);
+	}
+
+	#mrf .mrf-nav-foot-settings {
+		display: flex;
+	}
+
+	/* 开合按钮 */
+	#mrf .mrf-nav-toggle-wrap {
+		display: block;
+		position: absolute;
+		top: var(--app-navigation-padding);
+		inset-inline-end: calc(0px - var(--app-navigation-padding));
+		width: var(--default-clickable-area);
+		height: var(--default-clickable-area);
+		margin-inline-end: calc(-1 * var(--default-clickable-area));
+	}
+
+	#mrf .mrf-nav-toggle {
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: var(--default-clickable-area);
+		height: var(--default-clickable-area);
+		min-width: var(--default-clickable-area);
+		min-height: var(--default-clickable-area);
+		margin: 0;
+		padding: 0;
+		border: 1px solid transparent;
+		border-radius: var(--border-radius-element);
+		background-color: var(--color-main-background);
+		color: var(--color-main-text);
+		font-size: var(--default-font-size);
+		font-weight: var(--font-weight-element, 500);
+		box-shadow: none;
+		cursor: pointer;
+		transition-property: color, border-color, background-color;
+		transition-duration: .1s;
+		transition-timing-function: linear;
+	}
+
+	#mrf .mrf-nav-toggle:hover {
+		background-color: var(--color-background-hover);
+	}
+
+	#mrf .mrf-nav-toggle:focus-visible {
+		outline: 2px solid var(--color-main-text);
+		outline-offset: 0;
+		box-shadow: 0 0 0 4px var(--color-main-background);
+	}
+
+	#mrf .mrf-nav-toggle svg {
+		width: 20px;
+		height: 20px;
+		fill: currentColor;
+	}
+
+	/* 标题栏：照 .files-list__header —— 34 高、margin 8 8 8 50（左边给开合按钮让出 8 + 34 + 8），
+	   当前页名照面包屑当前项（15 / 500、左内边距 16）；手机上这一行始终在（设置页也在），开合按钮就落在这一行里 */
+	#mrf .mrf-toolbar,
+	#mrf .mrf-toolbar.is-empty,
+	#mrf .mrf-toolbar:not(:has(.mrf-toolbar-meta, .mrf-toolbar-mid > *, .mrf-toolbar-end > *)) {
+		display: flex;
+		box-sizing: border-box;
+		height: var(--default-clickable-area);
+		min-height: var(--default-clickable-area);
+		margin: var(--app-navigation-padding, 8px) 8px 8px calc(var(--default-clickable-area) + 2 * var(--default-grid-baseline) * 2);
+		padding: 0;
+		overflow: visible;
+	}
+
+	#mrf .mrf-toolbar-start {
+		flex: 0 1 auto;
+		min-width: 0;
+		margin-inline-end: var(--default-grid-baseline);
+	}
+
+	#mrf .mrf-toolbar-title,
+	#mrf .mrf-toolbar-title.mrf-only-narrow {
+		display: block;
+		flex: 0 1 auto;
+		min-width: 0;
+		padding-inline-start: 16px;
+		font-size: var(--default-font-size);
+		font-weight: var(--font-weight-element, 500);
+		line-height: var(--default-clickable-area);
+		color: var(--color-main-text);
+	}
+
+	#mrf .mrf-toolbar-meta {
+		flex: 0 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 }

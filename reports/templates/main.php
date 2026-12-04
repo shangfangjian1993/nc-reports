@@ -66,30 +66,37 @@ $icons = [
 	 data-can-configure="<?php p(!empty($_['canConfigure']) ? '1' : '0'); ?>"
 	 data-can-edit-roles="<?php p(!empty($_['canEditRoles']) ? '1' : '0'); ?>">
 
-	<?php /* 左侧导航：跟 Nextcloud 的 app-navigation 一样，白底 + 右侧细线 */ ?>
-	<nav class="mrf-nav" aria-label="主导航">
-		<ul class="mrf-nav-nav">
+	<?php /* 左侧导航：跟 Nextcloud 的 app-navigation 一样。
+	          1.33.6：窄屏（< 1024，NC 35 的 --breakpoint-mobile）改成 NcAppNavigation 的抽屉 ——
+	          结构和类名照原生（app-navigation / app-navigation-toggle-wrapper / app-navigation-toggle /
+	          app-navigation__content / app-navigation-entry…），左上角 dock-left 图标按钮开合，
+	          底部（app-navigation-entry__settings）放岗位信息和「设置」入口。宽屏外观不变。 */ ?>
+	<nav class="mrf-nav app-navigation" id="mrf-nav" aria-label="主导航">
+		<div class="mrf-nav-content app-navigation__content" id="mrf-nav-content">
+		<ul class="mrf-nav-nav app-navigation__list">
 			<?php foreach ($tabs as $key => $label): ?>
-				<li>
+				<li class="app-navigation-entry-wrapper<?php if ($key === 'settings') {
+					p(' mrf-nav-li-settings');
+				} ?>">
 					<a href="<?php p($urls[$key] ?? '#'); ?>"
-					   class="mrf-nav-link<?php if ($active === $key) {
+					   class="mrf-nav-link app-navigation-entry-link<?php if ($active === $key) {
 					   	p(' is-active');
 					   } ?>"
 					   <?php if ($active === $key) {
 					   	echo 'aria-current="page"';
 					   } ?>>
-						<svg class="mrf-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+						<svg class="mrf-nav-icon app-navigation-entry-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor"
 						     stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
 						     aria-hidden="true"><?php
 							echo $icons[$key] ?? '';
 						?></svg>
-						<span><?php p($label); ?></span>
+						<span class="app-navigation-entry__name"><?php p($label); ?></span>
 					</a>
 				</li>
 			<?php endforeach; ?>
 		</ul>
 
-		<div class="mrf-nav-foot">
+		<div class="mrf-nav-foot app-navigation-entry__settings">
 			<?php
 			// 1.32.3：兼岗的人每个岗位各列一行（岗位 + 管辖范围），与后端 Policy 的并集一致；单岗位保持原样
 			$navRoles = is_array($role['roles'] ?? null) ? $role['roles'] : [];
@@ -112,6 +119,34 @@ $icons = [
 					<span class="mrf-nav-dept"><?php p($role['deptLabel']); ?></span>
 				<?php endif; ?>
 			<?php endif; ?>
+			<?php if (isset($tabs['settings'])): ?>
+				<?php /* 手机抽屉底部的「设置」入口（照文件应用的「文件设置」放在最底下）；宽屏隐藏，宽屏仍在上面列表里 */ ?>
+				<a href="<?php p($urls['settings'] ?? '#'); ?>"
+				   class="mrf-nav-link mrf-nav-foot-settings app-navigation-entry-link<?php if ($active === 'settings') {
+				   	p(' is-active');
+				   } ?>"
+				   <?php if ($active === 'settings') {
+				   	echo 'aria-current="page"';
+				   } ?>>
+					<svg class="mrf-nav-icon app-navigation-entry-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+					     stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+					     aria-hidden="true"><?php
+						echo $icons['settings'];
+					?></svg>
+					<span class="app-navigation-entry__name"><?php p($tabs['settings']); ?></span>
+				</a>
+			<?php endif; ?>
+		</div>
+		</div>
+
+		<?php /* NcAppNavigationToggle：窄屏才显示；关着时停在内容区左上角，打开后贴在抽屉右边。图标 = MDI dock-left（原生同款） */ ?>
+		<div class="mrf-nav-toggle-wrap app-navigation-toggle-wrapper">
+			<button type="button" id="mrf-nav-toggle"
+			        class="mrf-nav-toggle app-navigation-toggle button-vue button-vue--size-normal button-vue--icon-only button-vue--vue-tertiary button-vue--tertiary"
+			        aria-controls="mrf-nav-content" aria-expanded="false" aria-keyshortcuts="n"
+			        aria-label="打开导览[n]" title="打开导览[n]">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4H4A2 2 0 0 0 2 6V18A2 2 0 0 0 4 20H20A2 2 0 0 0 22 18V6A2 2 0 0 0 20 4M20 18H9V6H20Z"/></svg>
+			</button>
 		</div>
 	</nav>
 

@@ -7,6 +7,134 @@
 		return;
 	}
 
+	/* ---------- 手机应用导航：NcAppNavigation 抽屉（1.33.6） ----------
+	 * 照 NC 35 文件 / 设置在手机上的行为（staging 390 宽实测）：
+	 *  - < 1024（--breakpoint-mobile）默认收起；左上角 dock-left 按钮开合，aria-expanded / 文案「打开导览[n]」「关闭导航」同原生；
+	 *  - 点导航条目、点抽屉外、按 Esc 都收起；快捷键 n 开合（焦点在输入框里时不响应）；
+	 *  - 从屏幕左侧往右滑打开、往左滑收起（原生 useSwipe：横向超过 70px，起点在左侧 150px 内才算打开手势；
+	 *    这里另外跳过可横向滚动的表格，免得滑表格时误开）；
+	 *  - 收起时抽屉内容 inert + aria-hidden，键盘和读屏都进不去；≥ 1024 恢复宽屏左栏，不受影响。
+	 * 没有遮罩：原生抽屉就是毛玻璃盖在内容上，不压暗。 */
+	(function initNavDrawer() {
+		var nav = document.getElementById('mrf-nav');
+		var btn = document.getElementById('mrf-nav-toggle');
+		var content = document.getElementById('mrf-nav-content');
+		if (!nav || !btn || !content || !window.matchMedia) {
+			return;
+		}
+		var mq = window.matchMedia('(max-width: 1023px)');
+		var open = false;
+
+		function apply() {
+			var mobile = mq.matches;
+			var shown = !mobile || open;
+			nav.classList.toggle('mrf-nav--open', mobile && open);
+			nav.classList.toggle('app-navigation--close', !shown);
+			btn.setAttribute('aria-expanded', shown ? 'true' : 'false');
+			var label = shown ? '关闭导航' : '打开导览[n]';
+			btn.setAttribute('aria-label', label);
+			btn.setAttribute('title', label);
+			if (shown) {
+				content.removeAttribute('inert');
+				content.removeAttribute('aria-hidden');
+				content.inert = false;
+			} else {
+				content.setAttribute('inert', '');
+				content.setAttribute('aria-hidden', 'true');
+				content.inert = true;
+			}
+		}
+		function setOpen(v) {
+			open = !!v;
+			apply();
+		}
+
+		btn.addEventListener('click', function (e) {
+			e.stopPropagation();
+			setOpen(!open);
+		});
+		Array.prototype.forEach.call(nav.querySelectorAll('.mrf-nav-link'), function (a) {
+			a.addEventListener('click', function () {
+				if (mq.matches) {
+					setOpen(false);
+				}
+			});
+		});
+		document.addEventListener('click', function (e) {
+			if (mq.matches && open && !nav.contains(e.target)) {
+				setOpen(false);
+			}
+		});
+		document.addEventListener('keydown', function (e) {
+			if (!mq.matches) {
+				return;
+			}
+			if (e.key === 'Escape' && open && !document.querySelector('.mrf-dialog-back')) {
+				setOpen(false);
+				btn.focus();
+				return;
+			}
+			var t = e.target;
+			var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+			if ((e.key === 'n' || e.key === 'N') && !typing && !e.ctrlKey && !e.metaKey && !e.altKey
+				&& !document.querySelector('.mrf-dialog-back')) {
+				setOpen(!open);
+			}
+		});
+
+		function inXScroll(el) {
+			for (var n = el; n && n !== document.body; n = n.parentElement) {
+				if (n.scrollWidth > n.clientWidth + 1) {
+					var ox = window.getComputedStyle(n).overflowX;
+					if (ox === 'auto' || ox === 'scroll') {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+		var sx = null;
+		var sy = 0;
+		var sScroll = false;
+		document.addEventListener('touchstart', function (e) {
+			if (!mq.matches || e.touches.length !== 1) {
+				sx = null;
+				return;
+			}
+			sx = e.touches[0].clientX;
+			sy = e.touches[0].clientY;
+			sScroll = inXScroll(e.target);
+		}, {passive: true});
+		document.addEventListener('touchend', function (e) {
+			if (sx === null || !e.changedTouches.length) {
+				return;
+			}
+			var dx = e.changedTouches[0].clientX - sx;
+			var dy = e.changedTouches[0].clientY - sy;
+			var startX = sx;
+			sx = null;
+			if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy)) {
+				return;
+			}
+			if (dx > 0 && !open && startX < 150 && !sScroll) {
+				setOpen(true);
+			} else if (dx < 0 && open) {
+				setOpen(false);
+			}
+		}, {passive: true});
+
+		var onChange = function () {
+			open = false;
+			apply();
+		};
+		if (mq.addEventListener) {
+			mq.addEventListener('change', onChange);
+		} else if (mq.addListener) {
+			mq.addListener(onChange);
+		}
+		apply();
+	})();
+
 	var view = document.getElementById('mrf-view');
 	if (!view) {
 		return;
@@ -496,9 +624,13 @@
 			bar.classList.toggle('is-empty',
 				!title && !meta && !actionLabel && !metaText && !midHtml);
 		}
+		// 1.33.6：手机上导航收进抽屉，标题栏得一直告诉用户「现在在哪页」——页面自己不给标题时（设置页），
+		// 用左栏当前项的名字补一个，只在窄屏显示（宽屏这行仍按原样隐藏，外观不变）
+		var navCur = document.querySelector('#mrf-nav .mrf-nav-nav .mrf-nav-link.is-active .app-navigation-entry__name');
+		var fallback = !title && navCur ? navCur.textContent.trim() : '';
 		start.innerHTML = (title
 			? '<span class="mrf-toolbar-title">' + esc(title) + '</span>'
-			: '')
+			: (fallback ? '<span class="mrf-toolbar-title mrf-only-narrow">' + esc(fallback) + '</span>' : ''))
 			+ (meta ? '<span class="mrf-toolbar-meta">' + esc(meta) + '</span>' : '')
 			+ (metaText ? '<span class="mrf-toolbar-meta">' + esc(metaText) + '</span>' : '');
 		if (mid) {
