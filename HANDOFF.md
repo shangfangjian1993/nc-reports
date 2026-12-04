@@ -2139,3 +2139,43 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - staging：挂 main（`/vol2/1000/Projects/nc-reports/reports`），installed_version 1.33.4。
 - 清理：fnOS `/tmp/hark-1334`（dry-run / 部署 / verify 日志、抽查脚本与响应体）已删；QNAP 主机与容器 `/tmp` 无本次文件；暂存目录 `.stage-*` 已被 deploy.sh 收走。
 - 遗留同 §28：health 范围不一致 2、缺失部门组 9、无部门组 3（业务数据）；§24 低优先级项。
+
+
+## 31. 1.33.5 外观回归 Nextcloud 原生（2026-12-05 凌晨，只到 staging，未合并、未部署）
+
+用户 12-05 00:26「所有的字体、颜色、导航栏、弹出框效果等，都跟原生保持一致」，00:28 澄清「保持跟 nextcloud 一样」。分支 `feat/nc-native`（基于 main `0ec780d` = 生产 1.33.4），worktree `~/ncr-wt/ncnative`。**布局不动**（仍是 1.32.4：结构、区块顺序、单栏、左侧导航位置、手机顶部横排导航、设置下划线标签、向导分步框、8 阶段块、看板一行一条、表格行列），不改 PHP 接口 / 权限 / 口径 / 数据。
+
+### 做法
+- 删除 `css/feishu.css`；`templates/main.php` 去掉 `$feishuPanels` 开关与 `fs-look fs-panels`（`#mrf` 回到 `class="mrf"`）。
+- `css/ui.css` 重写为「Nextcloud 原生外观层」（仍最后加载）：不写任何色值 / 字体名，全部取 NC 35 变量。数值来自 staging 实测（文件应用、个人 / 管理设置、`OC.dialogs.confirm`、core / @nextcloud/vue 的 CSS）：
+  - 字体 `var(--font-face)`；正文 `--default-font-size`（15）、辅助 `--font-size-small`（13）；页面标题 20 / `--font-weight-heading`（= 设置页 `settings-section__name`）；区块标题 16 / bold（= `settings-subsection__name`）。
+  - 颜色：主题色 `--color-primary-element`（及 -hover / -light / -light-hover / -light-text / -text）；状态 `--color-success|warning|error|info` 浅底 + `-text` 深字，阶段色点用 `--color-element-*`；分隔线 `--color-border`；悬停 `--color-background-hover`。管理员改主题色、深色 / 高对比主题自动跟随。
+  - 外框（>1024）：左栏 = `--color-main-background-blur` 叠在 NC 背景上（同原生），内容区白底、左侧 `--body-container-radius` 圆角；窄屏沿用 1.32.4 白底 + 浅色导航条。
+  - 导航 = NcAppNavigationItem：34 高、圆角 `--border-radius-element`、15 / 500 正文色；悬停主题色 8%；选中主题色 16% + 左侧 3px 主题色竖条（上下缩 8px），文字仍是正文色。
+  - 按钮 = NcButton：34 高（small 24，窄屏回到 34）、圆角 8、1px 边 + 2px 底边、字重 500；`.mrf-btn` primary、`.ghost` secondary、`.danger` error、图标按钮 tertiary。
+  - 输入框 / 下拉 / 多行 = NcTextField：34 高、圆角 8、box-shadow 边框（浅色 0 -1px、深色 0 1px），悬停 1px、聚焦 2px 正文色 + 4px 背景色间隙；复选框 `accent-color` 主题色；任务勾选改 NcCheckbox 方框。
+  - 标签 = NcChip 形（24 高、胶囊、13）；板块序号 / 设置标签计数 = NcCounterBubble；提示块 = NcNoteCard（左 4px 状态色）；表头照文件列表（无底色、次要色、正常字重、吸顶时仍不透明）；空状态 = NcEmptyContent（64 图标 40%、标题 20 / 600）；加载 = 核心 icon-loading 转圈（28px、0.8s）。
+- 弹窗：`confirmDialog` 改为 NcDialog / NcModal 结构与样式（遮罩 .5、容器 400 宽、圆角 `--border-radius-container`、阴影 0 0 40px .2、标题 21 / 600 居中、右上角关闭键、按钮区右对齐间距 6：取消 tertiary / 确定 primary / 危险 error；≤512 铺满）。Promise / 输入必填 / Esc / 点遮罩关闭等行为不变。设置页「删除岗位」的 `window.confirm` 改用同一弹窗。
+- 提示：`toast()` 改用原生 `OCP.Toast.success / error`（@nextcloud/dialogs，右上角、默认 7 秒）；`toastAction()`（带撤销）改用 `OCP.Toast.message(node, {type:'toast-undo'})`，撤销键用原生 `toast-undo-button` 类；OCP 不可用时退回自绘（样式也照 NC toast）。
+- style.css 只改了几处颜色：深色模式里写死的 5 个色值、弹窗遮罩 / 阴影、提示条阴影、批量条阴影 → NC 变量。
+- verify.sh：去掉 feishu.css 的存在 / md5 检查，改为检查本地与远端都**没有** `css/feishu.css`（16 项）。
+
+### 提交
+`f70f240` 删除飞书层 + ui.css 重写 + 弹窗 / 提示 + verify → `deb3552` 首轮截图复查（外框只在宽屏、吸顶表头不透明、关闭键防核心样式覆盖、NcCheckbox 勾选、NcNoteCard、窄屏小按钮 34）→ `432dd23` 搬回 1.33.4 的「目标达成」窄列换行修正 → 本节。
+
+### 验证（staging 挂本 worktree，installed_version 1.33.5）
+- test.sh 204 / 790 全绿；permcheck 1603 格符合 1603（「拒绝但码为 400」19 照旧），不符 0；verify 16 项全过。
+- 截图 `shots/ncn-2`：6 视角 × 7 页 × 1440 / 390（66 张）+ 深色 24 张，溢出 0、截断 0、异常 0；弹窗 / 提示另截（浅 / 深、1440 / 390）。对照 1.33.4 截图在 `shots/ncn-1334`（staging 临时挂 main 截的）。
+
+### 与原生仍不同的地方（有意保留）
+- 手机：原生把左栏收进汉堡菜单，这里按用户 12-03 的要求保留顶部横排导航（条目外观已按原生）。
+- 原生下拉是 NcSelect（vue-select）弹层，这里仍是浏览器原生 `<select>`，只把外框做成 NcSelect 的样子；应用里没有自绘的操作菜单。
+- 复选框用浏览器 checkbox + 主题色（不是 NcCheckboxRadioSwitch 的 SVG 图标）。
+- 项目列表单元格 / 表头是 13（原生文件列表 15）：列宽沿用 1.32.4 固定值，15 会挤压金额 / 负责人列。
+- KPI 大数字 28 / 600：原生没有对应组件，保留。
+- 截图环境是 Linux 的 Noto Sans CJK；Mac / Windows 用户看到的是 NC 的系统字体栈（苹方 / 微软雅黑），粗体层次更明显。
+
+### 待定
+- 用户确认后再在 NAS main 上 `git merge --no-ff feat/nc-native`，删 worktree 与分支。**staging 现挂本分支**（1.33.5）；切回 main：`flock ~/ncr-staging/.lock -c 'bash /vol2/1000/Projects/nc-reports/scripts/staging-up.sh /vol2/1000/Projects/nc-reports/reports'`（版本后退会自动把 installed_version 设回 1.33.4）。
+- 上线（需用户另行批准）：纯前端，无迁移；deploy 清单 49 → 48（删除 `css/feishu.css`；修改 `info.xml`、`templates/main.php`、`css/ui.css`、`css/style.css`、`js/app.js`）。回滚用 deploy.sh 生成的备份回 1.33.4。
+
