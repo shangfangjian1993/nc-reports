@@ -2,8 +2,9 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-05
-> 仓库版本：**1.33.8**（工作区，**未提交、未部署**；生产 1.33.7，见 §34；版本号以 `reports/appinfo/info.xml` 为准）
+> 仓库版本：main **1.33.8**（`4cf727d`，未部署，§36）；分支 `feat/design-tokens` **1.33.9**（设计令牌，未合并、未部署，§37）；生产 1.33.7，见 §34；版本号以 `reports/appinfo/info.xml` 为准
 > 本轮改动：设置页接上乐观锁 `expectedAt`（§36）；上一轮 1.33.5–1.33.7 已合并并上线，见 §34。
+> 分支 `feat/design-tokens`：1.33.9 设计令牌（`css/tokens.css` + `docs/DESIGN.md`，外观零变化），见 §37。
 > 单测：`bash scripts/test.sh` → **206 tests / 796 assertions**（1.33.8 新增 2 例；更早的历史数字见各节）
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
@@ -2297,3 +2298,27 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 **验证**：PHPUnit **206 tests / 796 assertions** 全绿（PHP 8.4.28 与 8.5.13 各跑一遍；1.33.7 为 204 / 790）；`node --check reports/js/app.js` 通过；`scripts/sanity.sh` 静态部分通过。
 
 **上线（若做）**：纯代码，无迁移；deploy 清单 48 个文件（修改 `info.xml`、`js/app.js`、`lib/Service/Settings.php`），回滚用 deploy.sh 备份回 1.33.7。
+
+## 37. 1.33.9 设计令牌（2026-12-05，分支 `feat/design-tokens`，未合并、未部署）
+
+用户 12-05 11:39：「以后不管改什么，以现在的设计为基础，把前端设计统一好，生成设计令牌」。基准 = 生产 1.33.7 外观（NC 35 原生 + 1.32.4 布局）。目标外观零变化，只把设计落到令牌上。
+（原计划写作 §35 / 版本 1.33.8；期间 main 已用掉 §35、§36 与 1.33.8，故顺延为 §37 / 1.33.9，基于 main `4cf727d`。）
+
+**改动（纯前端 + 文档 + 门禁，无迁移、无接口变化）**：
+- 新增 `reports/css/tokens.css`（`templates/main.php` 最先加载：tokens → style → ui）：**109 个 `--mrf-*` 令牌**——颜色 42 · 字体 19 · 遮罩/阴影/聚焦 12 · 间距 9 · 尺寸 9 · 层级 7 · 动效 6 · 圆角 5。颜色/字体/圆角/控件高一律 `var(--NC变量, NC35浅色实测回退值)`；作用域 `#mrf, .mrf-dialog-back, .mrf-toast`。断点 1024 / 600 以注释约定（CSS 变量不能进 media query）。
+- `style.css` / `ui.css` / `app.js`：写死值换令牌，**只做解析后值完全相等的替换**（脚本 `transform.py`，不在仓库）。共 1309 处：旧 `--ds-*` 与旧 `--mrf-*` 同义词统一改名 461、NC 变量 → 令牌 223、字面量 → 令牌 617（字号 188、间距 217、字重 114、行高 27、动效 36、尺寸 17、层级 8、圆角 6、颜色 4）、去掉令牌冗余回退 6、app.js 内联 1 + 死选择器 1。不在 4px 网格上的历史值（2/6/10/14px 等约 400 处）**保留未改**，避免外观变化。
+- 删死样式：style.css 90 个选择器、ui.css 9 个（`.mrf-deptcard*`、`.mrf-deptboard`、`.mrf-rolebadge`、`.mrf-roleline*`、`.mrf-setbar` 等，JS/模板无引用）；style.css 里被 ui.css 完全覆盖的旧深色 token 块、旧确认对话框块；ui.css `#mrf` 里的 `--ds-*` 定义块与深色块（已并入 tokens.css）。
+- `docs/DESIGN.md`（设计原则、令牌表、组件规范、「改前端只用令牌、新值先加令牌」规则）与 `docs/design-tokens.json`（同一份令牌，供工具用）。
+- `scripts/design-tokens-check.js`，`scripts/test.sh` 新增「2/3+ 设计令牌检查」：style/ui 不得写死颜色（允许清单在脚本里）、用到的 `--mrf-*` 必须在 tokens.css 定义、不得再用 `--ds-*`、加载顺序、json 与 tokens.css 同步。
+- `info.xml` 1.33.9。
+
+**验证**：
+- `scripts/test.sh` 全绿：令牌检查 109 个 / 失败 0；PHPUnit 206 tests / 796 assertions。
+- staging（`NAS_SSH=local`）verify 16/16；`scripts/sanity.sh` 静态自检全部通过；permcheck 1603 格全部符合、不符 0（400 dept-required 19 格同以往）。
+- 外观：1.33.8 main 与 1.33.9 分支在同一 staging 数据上抓 computed style（gm 浅/深 + am 浅 × 1440/390 × 概览/项目/详情/删除弹窗/周报/团队/设置 + 手机抽屉，45 个视图、13265 个元素/伪元素 × 43 属性）：**差异 0**（仅弹窗标题随机 id 不同）。桌面概览、手机抽屉截图两版字节一致。
+- 首轮改版曾出两处回归，已修并由上面的比对兜住：①自定义属性声明名没跟着改名（阶段色点全变灰）；②删空 @media 时吃掉了下一段注释的开头，使 `.mrf-scopetag` 规则失效。教训：脚本批量改 CSS 后必须做 computed-style 全量比对，不能只看截图。
+
+**以后改前端**：只用 `tokens.css` 里的令牌；需要新值先加令牌并同步 `docs/DESIGN.md` 与 `docs/design-tokens.json`，test.sh 会拦。
+
+**上线（若做）**：合并 `feat/design-tokens` 到 main 后按常规 deploy.sh；纯前端无迁移，新增文件 `css/tokens.css` 随整目录部署；回滚用 deploy.sh 备份。staging 目前挂在本分支（见报告），切回 main：
+`flock ~/ncr-staging/.lock -c '/vol2/1000/Projects/nc-reports/scripts/staging-up.sh /vol2/1000/Projects/nc-reports/reports'`

@@ -4,6 +4,7 @@
 #   1. php -l          reports/ 下全部 *.php（PHP 8.5）
 #      xml 完整性   reports/appinfo/*.xml（simplexml）
 #   2. node --check    reports/js/*.js
+#      设计令牌检查 scripts/design-tokens-check.js（1.33.9 起）
 #   3. phpunit         reports/tests（PHP 8.5 + phpunit + nextcloud/ocp；不需要 Nextcloud 实例，
 #                      OCP\Server::get() 由测试里的内存替身接住，见 reports/tests/bootstrap.php）
 #
@@ -89,6 +90,9 @@ drun "$NODE_IMAGE" sh -c '
 	echo "node --check: $n 个文件，$bad 个失败"
 	[ "$n" -gt 0 ] && [ "$bad" -eq 0 ]
 '
+
+log "2/3+ 设计令牌检查 scripts/design-tokens-check.js（不写死颜色、令牌已定义、加载顺序、文档同步；见 docs/DESIGN.md）"
+drun "$NODE_IMAGE" node scripts/design-tokens-check.js
 
 log "3/3 phpunit（$PHP_IMAGE）"
 if ! VENDOR="$(find_vendor)"; then
