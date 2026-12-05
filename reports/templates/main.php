@@ -5,6 +5,8 @@
 
 use OCP\Util;
 
+// 1.33.9 起：设计令牌最先加载，style.css / ui.css 只引用 --mrf-* 令牌（见 docs/DESIGN.md）
+Util::addStyle('reports', 'tokens');
 Util::addStyle('reports', 'style');
 // 1.33.5 起：Nextcloud 原生外观层（字体 / 颜色 / 导航 / 按钮 / 输入框 / 标签 / 表格 / 弹窗全部取 NC 35 主题变量），
 // 只管风格，布局沿用 style.css 的 1.32.4 原生布局；最后加载

@@ -2385,7 +2385,7 @@
 			html += '<div class="mrf-team-num"><b>' + data.submitted + '</b>'
 				+ '<span>/ ' + data.total + ' 人已提交</span></div>';
 			html += '<div class="mrf-bar"><i style="width:' + pct + '%"></i></div>';
-			html += '<p class="mrf-hint" style="margin:8px 0 10px">' + (isCur ? '本周' : '该周') + esc(scopeWord() === '我' ? '' : scopeWord())
+			html += '<p class="mrf-hint" style="margin:var(--mrf-sp-2) 0 10px">' + (isCur ? '本周' : '该周') + esc(scopeWord() === '我' ? '' : scopeWord())
 				+ '投放 ' + numUnit(invest, ' 万元') + ' · 起租 ' + numUnit(lease, ' 笔') + '</p>';
 
 			// 全辖按二级部门分组；区域总监、业务主管按三级部门分组（兼岗：各岗位覆盖的部门都列，名单由后端按并集给出）
@@ -4856,7 +4856,7 @@
 		});
 		view.classList.add('is-enter');
 
-		view.querySelectorAll('.mrf-kpi > b, .mrf-deptcard-main b, .mrf-setstats b, .mrf-sumbar b').forEach(countUp);
+		view.querySelectorAll('.mrf-kpi > b, .mrf-setstats b, .mrf-sumbar b').forEach(countUp);
 
 		view.querySelectorAll('.mrf-bar i').forEach(function (bar) {
 			var target = bar.style.width;

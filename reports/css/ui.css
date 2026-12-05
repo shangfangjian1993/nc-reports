@@ -13,142 +13,10 @@
    ============================================================ */
 
 #mrf {
-	/* 间距：Nextcloud 4px 网格 */
-	--ds-1: var(--default-grid-baseline);
-	--ds-2: calc(var(--default-grid-baseline) * 2);
-	--ds-3: calc(var(--default-grid-baseline) * 3);
-	--ds-4: calc(var(--default-grid-baseline) * 4);
-	--ds-5: calc(var(--default-grid-baseline) * 6);
-	--ds-6: calc(var(--default-grid-baseline) * 8);
-
-	/* 圆角：NC 35 元素 8 / 小 4 / 容器 12 / 胶囊 */
-	--ds-r-sm: var(--border-radius-small);
-	--ds-r: var(--border-radius-element);
-	--ds-r-lg: var(--border-radius-container);
-	--ds-r-pill: var(--border-radius-pill);
-
-	/* 字号：正文 = --default-font-size（15）· 辅助 = --font-size-small（13）
-	   页面标题 = 设置页 settings-section__name 20 · 区块标题 = settings-subsection__name 16 */
-	--ds-fs-title: 20px;
-	--ds-fs-h: 16px;
-	--ds-fs: var(--default-font-size);
-	--ds-fs-aux: var(--font-size-small);
-	--ds-fs-num: 28px;
-	--ds-fw-h: var(--font-weight-heading);
-	--ds-fw-el: var(--font-weight-element);
-
-	/* 颜色：全部是 NC 语义变量 */
-	--ds-ink: var(--color-main-text);
-	--ds-ink-2: var(--color-text-maxcontrast);
-	--ds-ink-3: var(--color-text-maxcontrast);
-	--ds-line: var(--color-border);
-	--ds-line-2: var(--color-border-dark);
-	--ds-line-max: var(--color-border-maxcontrast);
-	--ds-fill: var(--color-background-dark);
-	--ds-hover: var(--color-background-hover);
-	--ds-card: var(--color-main-background);
-
-	--ds-primary: var(--color-primary-element);
-	--ds-primary-ink: var(--color-primary-element-text);
-	--ds-primary-soft: var(--color-primary-element-light);
-	--ds-primary-soft-ink: var(--color-primary-element-light-text);
-	--ds-primary-text: var(--color-primary-element);
-	--ds-tint-8: color-mix(in srgb, var(--color-primary-element) 8%, transparent);
-	--ds-tint-16: color-mix(in srgb, var(--color-primary-element) 16%, transparent);
-	--ds-tint-22: color-mix(in srgb, var(--color-primary-element) 22%, transparent);
-
-	/* 状态色：NC 的 success / warning / error / info 四组（浅底 + 深字），深色模式由 NC 自己切换 */
-	--ds-ok-bg: var(--color-success);
-	--ds-ok: var(--color-success-text);
-	--ds-warn-bg: var(--color-warning);
-	--ds-warn: var(--color-warning-text);
-	--ds-danger-bg: var(--color-error);
-	--ds-danger: var(--color-error-text);
-	--ds-danger-strong: var(--color-text-error, var(--color-element-error));
-	--ds-info-bg: var(--color-info);
-	--ds-info: var(--color-info-text);
-	--ds-mute-bg: var(--color-background-dark);
-
-	/* 控件：NcButton / NcTextField 34，small 24 */
-	--ds-h-ctl: var(--default-clickable-area);
-	--ds-h-ctl-sm: var(--clickable-area-small);
-
-	/* 输入框边框：NcTextField 的 box-shadow 画法（浅色 0 -1px，深色 0 1px） */
-	--ds-input-border: var(--color-border-maxcontrast);
-	--ds-input-shadow: 0 -1px var(--ds-input-border), 0 0 0 1px color-mix(in srgb, var(--ds-input-border), 65% transparent);
-
-	/* 焦点：NC 统一的「2px 正文色描边 + 4px 背景色间隙」 */
-	--ds-focus-outline: 2px solid var(--color-main-text);
-	--ds-focus-gap: 0 0 0 4px var(--color-main-background);
-
-	/* style.css 里引用的旧令牌，同步成 NC 值 */
-	--mrf-r-1: var(--border-radius-element);
-	--mrf-r-2: var(--border-radius-element);
-	--mrf-r-3: var(--border-radius-container);
-	--mrf-radius: var(--border-radius-container);
-	--mrf-r-pill: var(--border-radius-pill);
-	--mrf-fs-1: var(--font-size-small);
-	--mrf-fs-2: var(--default-font-size);
-	--mrf-fs-3: var(--default-font-size);
-	--mrf-fs-4: var(--ds-fs-h);
-	--mrf-fs-5: var(--ds-fs-title);
-	--mrf-bg: var(--color-main-background);
-	--mrf-ink: var(--color-main-text);
-	--mrf-muted: var(--color-text-maxcontrast);
-	--mrf-fg-muted: var(--color-text-maxcontrast);
-	--mrf-line: var(--color-border);
-	--mrf-border: var(--color-border-dark);
-	--mrf-border-dark: var(--color-border-dark);
-	--mrf-soft: var(--color-background-hover);
-	--mrf-hover: var(--color-background-hover);
-	--mrf-primary: var(--color-primary-element);
-	--mrf-primary-ink: var(--color-primary-element-text);
-	--mrf-ring: var(--ds-focus-gap);
-	--mrf-shadow-1: 0 0 10px var(--color-box-shadow);
-	--mrf-danger: var(--color-error-text);
-	--mrf-danger-text: var(--color-error-text);
-	--mrf-danger-solid: var(--color-element-error);
-	--mrf-danger-ink: var(--color-primary-element-text);
-	--mrf-danger-soft: var(--color-error);
-	--mrf-danger-faint: var(--color-error);
-	--mrf-warn: var(--color-element-warning);
-	--mrf-warn-text: var(--color-warning-text);
-	--mrf-warn-ink: var(--color-warning-text);
-	--mrf-warn-soft: var(--color-warning);
-	--mrf-warn-line: var(--color-warning-hover);
-	--mrf-ok: var(--color-element-success);
-	--mrf-ok-text: var(--color-success-text);
-	--mrf-ok-ink: var(--color-success-text);
-	--mrf-ok-soft: var(--color-success);
-	--mrf-toast-bg: var(--color-main-background);
-	--mrf-toast-ink: var(--color-main-text);
-
-	font-family: var(--font-face);
-	font-size: var(--ds-fs);
-	line-height: var(--default-line-height);
-	color: var(--ds-ink);
-}
-
-/* 深色：NcTextField 的边框改用下沿高光；style.css 里的深色硬编码色值改回 NC 变量 */
-@media (prefers-color-scheme: dark) {
-	body[data-themes="default"] #mrf,
-	body[data-themes=""] #mrf {
-		--ds-input-shadow: 0 1px var(--ds-input-border), 0 0 0 1px color-mix(in srgb, var(--ds-input-border), 65% transparent);
-		--mrf-danger: var(--color-error-text);
-		--mrf-warn-text: var(--color-warning-text);
-		--mrf-ok-text: var(--color-success-text);
-		--mrf-toast-bg: var(--color-main-background);
-		--mrf-toast-ink: var(--color-main-text);
-	}
-}
-
-body[data-themes*="dark"] #mrf {
-	--ds-input-shadow: 0 1px var(--ds-input-border), 0 0 0 1px color-mix(in srgb, var(--ds-input-border), 65% transparent);
-	--mrf-danger: var(--color-error-text);
-	--mrf-warn-text: var(--color-warning-text);
-	--mrf-ok-text: var(--color-success-text);
-	--mrf-toast-bg: var(--color-main-background);
-	--mrf-toast-ink: var(--color-main-text);
+	font-family: var(--mrf-font);
+	font-size: var(--mrf-fs);
+	line-height: var(--mrf-lh);
+	color: var(--mrf-ink);
 }
 
 #mrf [hidden] {
@@ -176,7 +44,7 @@ body[data-themes*="dark"] #mrf {
 	}
 
 	#mrf .mrf-main {
-		background: var(--color-main-background);
+		background: var(--mrf-bg);
 		border-start-start-radius: var(--body-container-radius);
 		border-end-start-radius: var(--body-container-radius);
 		overflow: hidden;
@@ -186,126 +54,126 @@ body[data-themes*="dark"] #mrf {
 /* ---------- 1. 标题与正文字号 ---------- */
 
 #mrf .mrf-toolbar-title {
-	font-size: var(--ds-fs-title);
-	font-weight: var(--ds-fw-h);
-	color: var(--ds-ink);
+	font-size: var(--mrf-fs-title);
+	font-weight: var(--mrf-fw-semibold);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-toolbar-meta {
-	font-size: var(--ds-fs);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-panel h2,
 #mrf .mrf-panel-head h2 {
-	font-size: var(--ds-fs-h);
-	font-weight: bold;
-	color: var(--ds-ink);
+	font-size: var(--mrf-fs-h);
+	font-weight: var(--mrf-fw-bold);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-panel h3 {
-	font-size: var(--ds-fs);
-	font-weight: bold;
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-bold);
 }
 
 #mrf .mrf-panel-head .mrf-count {
-	font-size: var(--ds-fs-aux);
-	font-weight: 400;
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-regular);
+	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-panel-head a,
 #mrf .mrf-ph-right a {
-	font-size: var(--ds-fs);
-	color: var(--ds-primary-text);
+	font-size: var(--mrf-fs);
+	color: var(--mrf-primary);
 }
 
 #mrf .mrf-panel-sub {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-hero h2 {
-	font-size: var(--ds-fs-h);
-	font-weight: bold;
+	font-size: var(--mrf-fs-h);
+	font-weight: var(--mrf-fw-bold);
 }
 
 #mrf .mrf-hero p {
-	font-size: var(--ds-fs);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs);
+	color: var(--mrf-muted);
 }
 
 /* 提示块：照 NcNoteCard —— 左侧 4px 状态色竖条、浅底、小圆角、正文色；锁定提示用 warning */
 #mrf .mrf-notice {
-	padding: var(--ds-2) var(--ds-3);
+	padding: var(--mrf-sp-2) var(--mrf-sp-3);
 	border: 0;
-	border-inline-start: var(--default-grid-baseline) solid var(--color-element-info);
-	border-radius: var(--border-radius-small);
-	background: var(--color-info);
-	color: var(--ds-ink);
-	font-size: var(--ds-fs);
+	border-inline-start: var(--mrf-sp-1) solid var(--mrf-info);
+	border-radius: var(--mrf-r-sm);
+	background: var(--mrf-info-soft);
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
 }
 
 #mrf .mrf-notice.is-lock {
 	border: 0;
-	border-inline-start: var(--default-grid-baseline) solid var(--color-element-warning);
-	border-radius: var(--border-radius-small);
-	background: var(--color-warning);
-	font-size: var(--ds-fs);
+	border-inline-start: var(--mrf-sp-1) solid var(--mrf-warn);
+	border-radius: var(--mrf-r-sm);
+	background: var(--mrf-warn-soft);
+	font-size: var(--mrf-fs);
 }
 
 #mrf .mrf-notice.is-lock b {
-	font-weight: bold;
+	font-weight: var(--mrf-fw-bold);
 }
 
 #mrf .mrf-notice.is-lock span {
-	color: var(--ds-ink);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-muted,
 #mrf .mrf-hint {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 /* ---------- 2. KPI（布局沿用 1.32.4：数字在上、指标名在下，竖线分区） ---------- */
 
 #mrf .mrf-kpi b,
 #mrf .mrf-kpi > b {
-	font-size: var(--ds-fs-num);
-	font-weight: var(--ds-fw-h);
-	color: var(--ds-ink);
+	font-size: var(--mrf-fs-kpi);
+	font-weight: var(--mrf-fw-semibold);
+	color: var(--mrf-ink);
 	font-variant-numeric: tabular-nums;
 	letter-spacing: 0;
 }
 
 #mrf .mrf-kpi > b small {
 	margin-left: 2px;
-	font-size: var(--ds-fs);
-	font-weight: 400;
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-regular);
+	color: var(--mrf-muted);
 	letter-spacing: 0;
 }
 
 /* 空值「—」：比真数字小一号，但行高与真数字一致，指标名不掉行 */
 #mrf .mrf-kpi > b.is-empty {
-	font-size: var(--ds-fs-title);
-	font-weight: 400;
+	font-size: var(--mrf-fs-title);
+	font-weight: var(--mrf-fw-regular);
 	line-height: 32px;
-	color: var(--ds-ink-2);
+	color: var(--mrf-muted);
 	opacity: 1;
 }
 
 #mrf .mrf-kpi > span {
-	font-size: var(--ds-fs);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-kpi > em {
 	font-style: normal;
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 /* 环比小标签：涨红跌绿沿用 style.css 的颜色类，底色用 NC 的浅灰 */
@@ -314,15 +182,15 @@ body[data-themes*="dark"] #mrf {
 	align-items: center;
 	height: 20px;
 	padding: 0 6px;
-	border-radius: var(--ds-r-pill);
-	font-size: var(--ds-fs-aux);
+	border-radius: var(--mrf-r-pill);
+	font-size: var(--mrf-fs-aux);
 	font-variant-numeric: tabular-nums;
-	background: var(--ds-mute-bg);
+	background: var(--mrf-fill);
 }
 
 #mrf .mrf-kpi .mrf-target-rate .mrf-tr-top b {
-	font-size: var(--ds-fs-aux);
-	font-weight: var(--ds-fw-el);
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-medium);
 	letter-spacing: 0;
 }
 
@@ -334,20 +202,20 @@ body[data-themes*="dark"] #mrf {
 
 #mrf .mrf-target-rate .mrf-tr-top em {
 	font-style: normal;
-	color: var(--ds-ink-2);
+	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
 
 /* ---------- 3. 进度条：NcProgressBar（浅灰轨道 + 主题色、胶囊） ---------- */
 
 #mrf .mrf-bar {
-	background: var(--color-background-darker, var(--ds-fill));
-	border-radius: var(--ds-r-pill);
+	background: var(--mrf-track);
+	border-radius: var(--mrf-r-pill);
 }
 
 #mrf .mrf-bar > i {
-	background: var(--ds-primary);
-	border-radius: var(--ds-r-pill);
+	background: var(--mrf-primary);
+	border-radius: var(--mrf-r-pill);
 }
 
 /* ---------- 4. 标签 / 徽标：NcChip 形（24 高、胶囊、小字），状态用 NC 语义浅底 ---------- */
@@ -359,61 +227,52 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-teamrow-state {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--ds-1);
+	gap: var(--mrf-sp-1);
 	height: 24px;
-	padding: 0 var(--ds-2);
+	padding: 0 var(--mrf-sp-2);
 	border: 0;
-	border-radius: var(--ds-r-pill);
-	font-size: var(--ds-fs-aux);
-	font-weight: 400;
+	border-radius: var(--mrf-r-pill);
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-regular);
 	line-height: 24px;
 	white-space: nowrap;
 	box-sizing: border-box;
 }
 
-#mrf .mrf-pill.ok { background: var(--ds-ok-bg); color: var(--ds-ok); }
-#mrf .mrf-pill.wait { background: var(--ds-warn-bg); color: var(--ds-warn); }
-#mrf .mrf-pill.risk { background: var(--ds-danger-bg); color: var(--ds-danger); }
-#mrf .mrf-pill.mute { background: var(--ds-mute-bg); color: var(--ds-ink); }
-#mrf .mrf-pill.info { background: var(--ds-info-bg); color: var(--ds-info); }
-
-/* 阶段色点：储备灰 · 立项/尽调信息蓝 · 风审/审批警告橙 · 签约/起租成功绿 · 租后主题色（全部 NC 元素色） */
-#mrf {
-	--ds-st-reserve: var(--color-text-maxcontrast);
-	--ds-st-early: var(--color-element-info);
-	--ds-st-review: var(--color-element-warning);
-	--ds-st-deal: var(--color-element-success);
-	--ds-st-post: var(--color-primary-element);
-}
+#mrf .mrf-pill.ok { background: var(--mrf-ok-soft); color: var(--mrf-ok-text); }
+#mrf .mrf-pill.wait { background: var(--mrf-warn-soft); color: var(--mrf-warn-text); }
+#mrf .mrf-pill.risk { background: var(--mrf-danger-soft); color: var(--mrf-danger); }
+#mrf .mrf-pill.mute { background: var(--mrf-fill); color: var(--mrf-ink); }
+#mrf .mrf-pill.info { background: var(--mrf-info-soft); color: var(--mrf-info-text); }
 
 #mrf .mrf-pill[class*="stage-"]::before {
 	content: "";
 	flex: 0 0 auto;
 	width: 6px;
 	height: 6px;
-	border-radius: 50%;
-	background: var(--ds-st, var(--ds-st-reserve));
+	border-radius: var(--mrf-r-round);
+	background: var(--mrf-st, var(--mrf-st-reserve));
 }
 
 #mrf .mrf-pill[class*="stage-"] {
-	background: var(--ds-mute-bg);
-	color: var(--ds-ink);
+	background: var(--mrf-fill);
+	color: var(--mrf-ink);
 }
 
-#mrf .stage-reserve { --ds-st: var(--ds-st-reserve); }
-#mrf .stage-initiate, #mrf .stage-dd { --ds-st: var(--ds-st-early); }
-#mrf .stage-risk, #mrf .stage-approve { --ds-st: var(--ds-st-review); }
-#mrf .stage-sign, #mrf .stage-fund { --ds-st: var(--ds-st-deal); }
-#mrf .stage-post { --ds-st: var(--ds-st-post); }
+#mrf .stage-reserve { --mrf-st: var(--mrf-st-reserve); }
+#mrf .stage-initiate, #mrf .stage-dd { --mrf-st: var(--mrf-st-early); }
+#mrf .stage-risk, #mrf .stage-approve { --mrf-st: var(--mrf-st-review); }
+#mrf .stage-sign, #mrf .stage-fund { --mrf-st: var(--mrf-st-deal); }
+#mrf .stage-post { --mrf-st: var(--mrf-st-post); }
 
 #mrf .mrf-chip {
-	background: var(--ds-mute-bg);
-	color: var(--ds-ink);
+	background: var(--mrf-fill);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-scopetag.is-warn {
-	background: var(--ds-warn-bg);
-	color: var(--ds-warn);
+	background: var(--mrf-warn-soft);
+	color: var(--mrf-warn-text);
 }
 
 /* 周报板块序号：NcCounterBubble（主色浅底、粗体、胶囊） */
@@ -422,13 +281,13 @@ body[data-themes*="dark"] #mrf {
 	place-items: center;
 	min-width: 22px;
 	height: 22px;
-	padding: 0 calc(var(--default-grid-baseline) * 1.5);
+	padding: 0 calc(var(--mrf-sp-1) * 1.5);
 	box-sizing: border-box;
-	border-radius: var(--ds-r-pill);
-	background: var(--ds-primary-soft);
-	color: var(--ds-primary-soft-ink);
-	font-size: var(--ds-fs-aux);
-	font-weight: 700;
+	border-radius: var(--mrf-r-pill);
+	background: var(--mrf-primary-soft);
+	color: var(--mrf-primary-soft-ink);
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-bold);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -437,35 +296,35 @@ body[data-themes*="dark"] #mrf {
 	align-items: center;
 	height: 20px;
 	padding: 0 6px;
-	border-radius: var(--ds-r-sm);
-	background: var(--ds-mute-bg);
-	color: var(--ds-ink-2);
-	font-size: var(--ds-fs-aux);
+	border-radius: var(--mrf-r-sm);
+	background: var(--mrf-fill);
+	color: var(--mrf-muted);
+	font-size: var(--mrf-fs-aux);
 	font-variant-numeric: tabular-nums;
 }
 
 /* 团队周报逐人状态：按语义着色 */
 #mrf .mrf-teamrow-state {
-	background: var(--ds-mute-bg);
-	color: var(--ds-ink);
+	background: var(--mrf-fill);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-teamrow-state.is-submitted,
-#mrf .mrf-teamrow-state.is-closed { background: var(--ds-ok-bg); color: var(--ds-ok); }
+#mrf .mrf-teamrow-state.is-closed { background: var(--mrf-ok-soft); color: var(--mrf-ok-text); }
 #mrf .mrf-teamrow-state.is-missing,
-#mrf .mrf-teamrow-state.is-draft { background: var(--ds-warn-bg); color: var(--ds-warn); }
-#mrf .mrf-teamrow-state.is-returned { background: var(--ds-info-bg); color: var(--ds-info); }
-#mrf .mrf-teamrow-state.is-locked { background: var(--ds-mute-bg); color: var(--ds-ink); }
+#mrf .mrf-teamrow-state.is-draft { background: var(--mrf-warn-soft); color: var(--mrf-warn-text); }
+#mrf .mrf-teamrow-state.is-returned { background: var(--mrf-info-soft); color: var(--mrf-info-text); }
+#mrf .mrf-teamrow-state.is-locked { background: var(--mrf-fill); color: var(--mrf-ink); }
 
 #mrf .mrf-teamrow-state small,
 #mrf .mrf-closed {
 	margin-left: 2px;
-	font-size: var(--ds-fs-aux);
+	font-size: var(--mrf-fs-aux);
 	opacity: .8;
 }
 
 #mrf .mrf-chip.is-draft small {
-	color: var(--ds-warn);
+	color: var(--mrf-warn-text);
 }
 
 /* ---------- 5. 按钮：NcButton（34 高、圆角 8、1px 边 + 2px 底边、字重 500） ----------
@@ -474,62 +333,62 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-btn {
 	box-sizing: border-box;
 	height: auto;
-	min-height: var(--ds-h-ctl);
-	min-width: var(--ds-h-ctl);
+	min-height: var(--mrf-h-ctl);
+	min-width: var(--mrf-h-ctl);
 	padding-block: 1px 0;
-	padding-inline: var(--ds-3);
-	border: 1px solid var(--color-primary-element-hover);
+	padding-inline: var(--mrf-sp-3);
+	border: 1px solid var(--mrf-primary-hover);
 	border-bottom-width: 2px;
-	border-radius: var(--ds-r);
-	background: var(--color-primary-element);
-	color: var(--color-primary-element-text);
-	font-family: var(--font-face);
-	font-size: var(--ds-fs);
-	font-weight: var(--ds-fw-el);
-	line-height: 1.2;
+	border-radius: var(--mrf-r);
+	background: var(--mrf-primary);
+	color: var(--mrf-primary-ink);
+	font-family: var(--mrf-font);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
+	line-height: var(--mrf-lh-tight);
 	box-shadow: none;
 	filter: none;
 	transition-property: color, border-color, background-color;
-	transition-duration: .1s;
+	transition-duration: var(--mrf-dur-1);
 	transition-timing-function: linear;
 }
 
 #mrf .mrf-btn:hover:not(:disabled) {
-	background: var(--color-primary-element-hover);
-	border-color: var(--color-primary-element-hover);
-	color: var(--color-primary-element-text);
+	background: var(--mrf-primary-hover);
+	border-color: var(--mrf-primary-hover);
+	color: var(--mrf-primary-ink);
 }
 
 #mrf .mrf-btn.ghost {
-	background: var(--color-primary-element-light);
-	border-color: var(--color-primary-element-light-hover);
-	color: var(--color-primary-element-light-text);
+	background: var(--mrf-primary-soft);
+	border-color: var(--mrf-primary-soft-hover);
+	color: var(--mrf-primary-soft-ink);
 }
 
 #mrf .mrf-btn.ghost:hover:not(:disabled) {
-	background: var(--color-primary-element-light-hover);
-	border-color: var(--color-primary-element-light-hover);
-	color: var(--color-primary-element-light-text);
+	background: var(--mrf-primary-soft-hover);
+	border-color: var(--mrf-primary-soft-hover);
+	color: var(--mrf-primary-soft-ink);
 }
 
 #mrf .mrf-btn.danger {
-	background: var(--color-error);
-	border-color: var(--color-error-hover);
-	color: var(--color-error-text);
+	background: var(--mrf-danger-soft);
+	border-color: var(--mrf-danger-soft-hover);
+	color: var(--mrf-danger);
 }
 
 #mrf .mrf-btn.danger:hover:not(:disabled) {
-	background: var(--color-error-hover);
-	border-color: var(--color-error-hover);
-	color: var(--color-error-text);
+	background: var(--mrf-danger-soft-hover);
+	border-color: var(--mrf-danger-soft-hover);
+	color: var(--mrf-danger);
 }
 
 #mrf .mrf-btn.sm {
-	min-height: var(--ds-h-ctl-sm);
-	min-width: var(--ds-h-ctl-sm);
-	padding-inline: var(--ds-2);
-	font-size: var(--ds-fs);
-	border-radius: var(--border-radius);
+	min-height: var(--mrf-h-ctl-sm);
+	min-width: var(--mrf-h-ctl-sm);
+	padding-inline: var(--mrf-sp-2);
+	font-size: var(--mrf-fs);
+	border-radius: var(--mrf-r-sm);
 }
 
 #mrf .mrf-btn:disabled {
@@ -547,15 +406,14 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-memchip:focus-visible,
 #mrf .mrf-setnav-btn:focus-visible,
 #mrf .mrf-nav-link:focus-visible {
-	outline: var(--ds-focus-outline);
+	outline: var(--mrf-focus-outline);
 	outline-offset: 0;
-	box-shadow: var(--ds-focus-gap);
+	box-shadow: var(--mrf-focus-gap);
 }
 
-#mrf .mrf-link,
 #mrf .mrf-back {
-	font-size: var(--ds-fs);
-	color: var(--ds-primary-text);
+	font-size: var(--mrf-fs);
+	color: var(--mrf-primary);
 	text-decoration: none;
 }
 
@@ -567,14 +425,14 @@ body[data-themes*="dark"] #mrf {
 	padding: 0;
 	border: 0;
 	background: transparent;
-	color: var(--ds-primary-text);
-	font-size: var(--ds-fs-aux);
-	font-weight: 400;
+	color: var(--mrf-primary);
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-regular);
 }
 
 #mrf .mrf-btn.mrf-rowfill:hover {
 	background: transparent;
-	color: var(--ds-primary-text);
+	color: var(--mrf-primary);
 	text-decoration: underline;
 }
 
@@ -583,9 +441,9 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-icon,
 #mrf .mrf-row-del {
 	border: 0;
-	border-radius: var(--ds-r);
+	border-radius: var(--mrf-r);
 	background: transparent;
-	color: var(--ds-ink);
+	color: var(--mrf-ink);
 	box-shadow: none;
 }
 
@@ -593,8 +451,8 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-x:hover:not(:disabled),
 #mrf .mrf-row-del:hover:not(:disabled),
 #mrf .mrf-icon.is-del:hover:not(:disabled) {
-	background: var(--ds-tint-8);
-	color: var(--ds-ink);
+	background: var(--mrf-tint-8);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-icon:disabled {
@@ -605,20 +463,20 @@ body[data-themes*="dark"] #mrf {
 /* 「+ 添加一行」「+ 三级部门」：NcButton secondary */
 #mrf .mrf-rowadd,
 #mrf .mrf-add-l3 {
-	border: 1px solid var(--color-primary-element-light-hover);
+	border: 1px solid var(--mrf-primary-soft-hover);
 	border-bottom-width: 2px;
-	border-radius: var(--ds-r);
-	background: var(--color-primary-element-light);
-	color: var(--color-primary-element-light-text);
-	font-weight: var(--ds-fw-el);
+	border-radius: var(--mrf-r);
+	background: var(--mrf-primary-soft);
+	color: var(--mrf-primary-soft-ink);
+	font-weight: var(--mrf-fw-medium);
 	box-shadow: none;
 }
 
 #mrf .mrf-rowadd:hover,
 #mrf .mrf-add-l3:hover {
-	border-color: var(--color-primary-element-light-hover);
-	background: var(--color-primary-element-light-hover);
-	color: var(--color-primary-element-light-text);
+	border-color: var(--mrf-primary-soft-hover);
+	background: var(--mrf-primary-soft-hover);
+	color: var(--mrf-primary-soft-ink);
 }
 
 /* 选择类按钮（心情、带入的项目、人员归属筛选）：NcCheckboxRadioSwitch 按钮型 ——
@@ -626,12 +484,12 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-mood,
 #mrf .mrf-chip.as-btn,
 #mrf .mrf-memchip {
-	border: 1px solid var(--ds-line-max);
-	border-radius: var(--ds-r);
-	background: var(--ds-card);
-	color: var(--ds-ink);
-	font-size: var(--ds-fs);
-	font-weight: var(--ds-fw-el);
+	border: 1px solid var(--mrf-line-max);
+	border-radius: var(--mrf-r);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
 	box-shadow: none;
 	cursor: pointer;
 }
@@ -639,36 +497,36 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-mood:hover,
 #mrf .mrf-chip.as-btn:hover,
 #mrf .mrf-memchip:hover {
-	border-color: var(--ds-line-max);
-	color: var(--ds-ink);
-	background: var(--ds-hover);
+	border-color: var(--mrf-line-max);
+	color: var(--mrf-ink);
+	background: var(--mrf-hover);
 }
 
 #mrf .mrf-mood.is-on,
 #mrf .mrf-memchip.is-active {
-	border-color: var(--ds-primary);
-	background: var(--ds-primary-soft);
-	color: var(--ds-primary-soft-ink);
-	font-weight: var(--ds-fw-el);
+	border-color: var(--mrf-primary);
+	background: var(--mrf-primary-soft);
+	color: var(--mrf-primary-soft-ink);
+	font-weight: var(--mrf-fw-medium);
 }
 
 #mrf .mrf-mood.is-on[data-mood="顺利"],
 #mrf .mrf-mood.is-on[data-mood="正常"] {
-	border-color: var(--color-border-success, var(--color-element-success));
-	background: var(--ds-ok-bg);
-	color: var(--ds-ok);
+	border-color: var(--mrf-ok-border);
+	background: var(--mrf-ok-soft);
+	color: var(--mrf-ok-text);
 }
 
 #mrf .mrf-mood.is-on[data-mood="有风险"],
 #mrf .mrf-mood.is-on[data-mood="受阻"] {
-	border-color: var(--color-border-error, var(--color-element-error));
-	background: var(--ds-danger-bg);
-	color: var(--ds-danger);
+	border-color: var(--mrf-danger-border);
+	background: var(--mrf-danger-soft);
+	color: var(--mrf-danger);
 }
 
 #mrf .mrf-memchip em {
 	font-style: normal;
-	font-size: var(--ds-fs-aux);
+	font-size: var(--mrf-fs-aux);
 	color: inherit;
 	opacity: .8;
 	font-variant-numeric: tabular-nums;
@@ -677,23 +535,23 @@ body[data-themes*="dark"] #mrf {
 /* 排序：NcButton tertiary；当前排序 = secondary */
 #mrf .mrf-fbtn {
 	border: 0;
-	border-radius: var(--ds-r);
+	border-radius: var(--mrf-r);
 	background: transparent;
-	color: var(--ds-ink);
-	font-size: var(--ds-fs);
-	font-weight: var(--ds-fw-el);
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
 	box-shadow: none;
 }
 
 #mrf .mrf-fbtn:hover {
-	background: var(--ds-tint-8);
-	color: var(--ds-ink);
+	background: var(--mrf-tint-8);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-fbtn.is-on {
-	background: var(--ds-primary-soft);
-	color: var(--ds-primary-soft-ink);
-	font-weight: var(--ds-fw-el);
+	background: var(--mrf-primary-soft);
+	color: var(--mrf-primary-soft-ink);
+	font-weight: var(--mrf-fw-medium);
 }
 
 /* ---------- 6. 输入框：NcTextField / NcSelect（34 高、圆角 8、box-shadow 边框，聚焦 2px 正文色） ---------- */
@@ -710,19 +568,19 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-tb-select,
 #mrf .mrf-cell-select {
 	box-sizing: border-box;
-	height: var(--ds-h-ctl);
+	height: var(--mrf-h-ctl);
 	min-height: 0;
 	margin: 0;
-	padding: 0 var(--ds-3);
+	padding: 0 var(--mrf-sp-3);
 	border: 0;
-	border-radius: var(--ds-r);
-	background-color: var(--color-main-background);
-	color: var(--ds-ink);
-	font-family: var(--font-face);
-	font-size: var(--ds-fs);
-	font-weight: 400;
-	line-height: var(--ds-h-ctl);
-	box-shadow: var(--ds-input-shadow);
+	border-radius: var(--mrf-r);
+	background-color: var(--mrf-bg);
+	color: var(--mrf-ink);
+	font-family: var(--mrf-font);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-regular);
+	line-height: var(--mrf-h-ctl);
+	box-shadow: var(--mrf-input-shadow);
 	outline: none;
 }
 
@@ -740,29 +598,29 @@ body[data-themes*="dark"] #mrf {
 
 #mrf textarea {
 	box-sizing: border-box;
-	padding: var(--ds-2) var(--ds-3);
+	padding: var(--mrf-sp-2) var(--mrf-sp-3);
 	border: 0;
-	border-radius: var(--ds-r);
-	background: var(--color-main-background);
-	color: var(--ds-ink);
-	font-family: var(--font-face);
-	font-size: var(--ds-fs);
-	line-height: var(--default-line-height);
-	box-shadow: var(--ds-input-shadow);
+	border-radius: var(--mrf-r);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	font-family: var(--mrf-font);
+	font-size: var(--mrf-fs);
+	line-height: var(--mrf-lh);
+	box-shadow: var(--mrf-input-shadow);
 }
 
 #mrf input:hover:not(:disabled):not([type="checkbox"]):not([type="radio"]):not(:focus),
 #mrf select:hover:not(:disabled):not(:focus),
 #mrf textarea:hover:not(:disabled):not(:focus) {
 	border-color: transparent;
-	box-shadow: 0 0 0 1px var(--ds-input-border);
+	box-shadow: 0 0 0 1px var(--mrf-input-border);
 }
 
 #mrf input:focus:not([type="checkbox"]):not([type="radio"]),
 #mrf select:focus,
 #mrf textarea:focus {
 	border-color: transparent;
-	box-shadow: 0 0 0 2px var(--color-main-text), 0 0 0 4px var(--color-main-background);
+	box-shadow: 0 0 0 2px var(--mrf-ink), 0 0 0 4px var(--mrf-bg);
 	outline: none;
 }
 
@@ -771,7 +629,7 @@ body[data-themes*="dark"] #mrf {
 #mrf textarea.is-bad,
 #mrf select.is-bad,
 .mrf-dialog textarea.is-bad {
-	box-shadow: 0 0 0 2px var(--color-border-error, var(--color-element-error)) !important;
+	box-shadow: 0 0 0 2px var(--mrf-danger-border) !important;
 }
 
 #mrf input:disabled,
@@ -783,27 +641,27 @@ body[data-themes*="dark"] #mrf {
 
 #mrf input::placeholder,
 #mrf textarea::placeholder {
-	color: var(--ds-ink-2);
+	color: var(--mrf-muted);
 }
 
 /* 复选框 / 单选：跟 NcCheckboxRadioSwitch 一样用主题色 */
 #mrf input[type="checkbox"],
 #mrf input[type="radio"] {
-	accent-color: var(--color-primary-element);
+	accent-color: var(--mrf-primary);
 	box-shadow: none;
 }
 
 #mrf .mrf-field > label,
 #mrf .mrf-metric-label {
-	font-size: var(--ds-fs);
-	font-weight: 400;
-	color: var(--ds-ink);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-regular);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-tip {
-	font-size: var(--ds-fs-aux);
-	font-weight: 400;
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-regular);
+	color: var(--mrf-muted);
 }
 
 /* 周报数字输入：输入框本身已有边框，去掉 1.32.4 下划线式外框的底线与聚焦光晕，避免双线（排布不变） */
@@ -818,14 +676,14 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-metric-input input {
-	font-size: var(--ds-fs);
-	font-weight: 400;
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-regular);
 }
 
 #mrf .mrf-metric-input em {
 	font-style: normal;
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 /* ---------- 7. 列表 / 表格：照文件列表 —— 表头无底色、次要色、正常字重；行 1px 分隔、悬停浅灰 ---------- */
@@ -833,35 +691,35 @@ body[data-themes*="dark"] #mrf {
 /* 表头吸顶，所以底色保持内容区背景（不透明）；字号与本行单元格一致（13，列宽沿用 1.32.4） */
 #mrf .mrf-pthead {
 	border-radius: 0;
-	background: var(--color-main-background);
-	border-bottom: 1px solid var(--ds-line);
-	font-size: var(--ds-fs-aux);
-	font-weight: 400;
-	color: var(--ds-ink-2);
+	background: var(--mrf-bg);
+	border-bottom: 1px solid var(--mrf-line);
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-regular);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-prow {
-	border-color: var(--ds-line);
+	border-color: var(--mrf-line);
 }
 
 #mrf .mrf-prow:hover {
-	background: var(--ds-hover);
+	background: var(--mrf-hover);
 }
 
 #mrf .mrf-prow-name {
-	font-size: var(--ds-fs);
-	font-weight: 400;
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-regular);
 }
 
 #mrf .mrf-prow-desc {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-prow-type,
 #mrf .mrf-prow-dept,
 #mrf .mrf-prow-owner {
-	color: var(--ds-ink-2);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-pthead > span:nth-child(4),
@@ -870,46 +728,46 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-prow-amt {
-	color: var(--ds-ink);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-prow-amt em {
 	font-style: normal;
-	color: var(--ds-ink-2);
+	color: var(--mrf-muted);
 }
 
 /* 两列「名称 · 数值」小表（阶段分布、岗位构成、提交差额）：只统一字色与等宽数字 */
 #mrf .mrf-dist-row {
-	border-color: var(--ds-line);
-	font-size: var(--ds-fs);
+	border-color: var(--mrf-line);
+	font-size: var(--mrf-fs);
 }
 
 #mrf .mrf-dist-row > span {
-	color: var(--ds-ink);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-dist-row > span small {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-dist-row > b {
-	font-weight: 400;
+	font-weight: var(--mrf-fw-regular);
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-dist-row > em {
 	font-style: normal;
-	color: var(--ds-ink-2);
+	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-dist-row > em.is-warn {
-	color: var(--ds-warn);
+	color: var(--mrf-warn-text);
 }
 
 #mrf details.mrf-pendingfold > summary {
-	color: var(--ds-primary-text);
+	color: var(--mrf-primary);
 }
 
 /* 人员归属等表格 */
@@ -919,13 +777,13 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-mtable th {
-	background: var(--color-main-background);
+	background: var(--mrf-bg);
 	border: 0;
-	border-bottom: 1px solid var(--ds-line);
+	border-bottom: 1px solid var(--mrf-line);
 	border-radius: 0;
-	font-size: var(--ds-fs);
-	font-weight: 400;
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-regular);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-mtable th:first-child,
@@ -935,11 +793,11 @@ body[data-themes*="dark"] #mrf {
 
 #mrf .mrf-mtable td {
 	border-top: 0;
-	border-bottom: 1px solid var(--ds-line);
+	border-bottom: 1px solid var(--mrf-line);
 }
 
 #mrf .mrf-mtable tbody tr:hover > td {
-	background: var(--ds-hover);
+	background: var(--mrf-hover);
 }
 
 #mrf .mrf-mtable tbody tr:last-child > td {
@@ -947,8 +805,8 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-pager {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 /* ---------- 8. 空状态：NcEmptyContent（64 图标 40% 不透明、标题 20 / 600、说明次要色居中） ---------- */
@@ -963,7 +821,7 @@ body[data-themes*="dark"] #mrf {
 	margin: 0 auto 15px;
 	border-radius: 0;
 	background: transparent;
-	color: var(--ds-ink);
+	color: var(--mrf-ink);
 	font-size: 48px;
 	line-height: 64px;
 	opacity: .4;
@@ -971,88 +829,51 @@ body[data-themes*="dark"] #mrf {
 
 #mrf .mrf-empty-state b {
 	margin-bottom: 10px;
-	font-size: 20px;
-	font-weight: var(--ds-fw-h);
+	font-size: var(--mrf-fs-title);
+	font-weight: var(--mrf-fw-semibold);
 	line-height: 30px;
 	text-align: center;
 }
 
 #mrf .mrf-empty-state p {
-	font-size: var(--ds-fs);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs);
+	color: var(--mrf-muted);
 	text-align: center;
 	text-wrap: balance;
 }
 
 #mrf .mrf-main > .mrf-empty p {
-	color: var(--ds-ink);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-main > .mrf-empty p.mrf-hint {
-	color: var(--ds-ink-2);
-	font-size: var(--ds-fs-aux);
+	color: var(--mrf-muted);
+	font-size: var(--mrf-fs-aux);
 }
 
 /* ---------- 8b. 加载：NC 核心 icon-loading 转圈（28px、2px 环、0.8s） ---------- */
 
 #mrf .mrf-loading {
-	color: var(--ds-ink-2);
-	font-size: var(--ds-fs);
+	color: var(--mrf-muted);
+	font-size: var(--mrf-fs);
 }
 
 #mrf .mrf-loading::before {
 	box-sizing: border-box;
 	width: 28px;
 	height: 28px;
-	border: 2px solid var(--color-loading-light);
-	border-top-color: var(--color-loading-dark);
+	border: 2px solid var(--mrf-loading-light);
+	border-top-color: var(--mrf-loading-dark);
 	border-radius: 100%;
-	filter: var(--background-invert-if-dark);
+	filter: var(--mrf-invert-if-dark);
 	animation: mrf-spin .8s linear infinite;
 }
 
 /* ---------- 9. 概览 · 部门看板（行结构沿用 1.32.4，只统一字号与等宽数字） ---------- */
 
-#mrf .mrf-deptcard {
-	color: var(--ds-ink);
-}
-
-#mrf .mrf-deptcard:hover {
-	background: var(--ds-hover);
-}
-
-#mrf .mrf-deptcard-head b {
-	font-size: var(--ds-fs);
-	font-weight: var(--ds-fw-el);
-}
-
-#mrf .mrf-deptcard-main span {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
-}
-
-#mrf .mrf-deptcard-main b {
-	font-size: var(--ds-fs-title);
-	font-weight: var(--ds-fw-h);
-	font-variant-numeric: tabular-nums;
-}
-
-#mrf .mrf-deptcard-main b em {
-	font-style: normal;
-	font-size: var(--ds-fs-aux);
-	font-weight: 400;
-	color: var(--ds-ink-2);
-}
-
-#mrf .mrf-deptcard-meta {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
-	font-variant-numeric: tabular-nums;
-}
-
 #mrf .mrf-deptboard-foot {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 /* ---------- 9b. 部门看板固定列 + 阶段分布条（1.33.7） ----------
@@ -1074,15 +895,15 @@ body[data-themes*="dark"] #mrf {
 #mrf .mrf-dtab-row {
 	display: grid;
 	grid-template-columns: var(--mrf-dtab-cols);
-	column-gap: var(--ds-4);
+	column-gap: var(--mrf-sp-4);
 	align-items: center;
 }
 
 #mrf .mrf-dtab-head {
-	padding: 0 0 var(--ds-1);
-	border-bottom: 1px solid var(--ds-line);
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	padding: 0 0 var(--mrf-sp-1);
+	border-bottom: 1px solid var(--mrf-line);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-dtab-head > span:not(:first-child) {
@@ -1090,12 +911,12 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-dtab-row {
-	min-height: var(--default-clickable-area, 34px);
-	padding: var(--ds-2) 0;
-	border-bottom: 1px solid var(--ds-line);
-	color: var(--ds-ink);
+	min-height: var(--mrf-h-ctl);
+	padding: var(--mrf-sp-2) 0;
+	border-bottom: 1px solid var(--mrf-line);
+	color: var(--mrf-ink);
 	text-decoration: none;
-	font-size: var(--ds-fs);
+	font-size: var(--mrf-fs);
 }
 
 #mrf .mrf-dtab-row:last-child {
@@ -1104,7 +925,7 @@ body[data-themes*="dark"] #mrf {
 
 #mrf .mrf-dtab-row:hover,
 #mrf .mrf-dtab-row:focus-visible {
-	background: var(--ds-hover);
+	background: var(--mrf-hover);
 }
 
 #mrf .mrf-dtab-name {
@@ -1112,7 +933,7 @@ body[data-themes*="dark"] #mrf {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	font-weight: var(--ds-fw-el);
+	font-weight: var(--mrf-fw-medium);
 }
 
 #mrf .mrf-dtab-num {
@@ -1123,14 +944,14 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-dtab-num > b {
-	font-weight: 400;
+	font-weight: var(--mrf-fw-regular);
 }
 
 #mrf .mrf-dtab-num > b.is-empty,
 #mrf .mrf-dtab-num > i,
 #mrf .mrf-dtab-num > em {
 	font-style: normal;
-	color: var(--ds-ink-2);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-dtab-num > small {
@@ -1140,22 +961,22 @@ body[data-themes*="dark"] #mrf {
 /* 阶段分布：「阶段名｜个数｜金额｜条」，条照 NcProgressBar —— 高 6、胶囊、主题色，底色 background-dark */
 #mrf .mrf-dist.has-bar .mrf-dist-row {
 	grid-template-columns: minmax(3em, 1fr) 34px 84px minmax(64px, 240px);
-	column-gap: var(--ds-2);
+	column-gap: var(--mrf-sp-2);
 }
 
 #mrf .mrf-dist-bar {
 	display: block;
-	height: 6px;
+	height: var(--mrf-bar-h);
 	overflow: hidden;
-	border-radius: var(--ds-r-pill);
-	background: var(--color-background-dark);
+	border-radius: var(--mrf-r-pill);
+	background: var(--mrf-fill);
 }
 
 #mrf .mrf-dist-bar > i {
 	display: block;
 	height: 100%;
-	border-radius: var(--ds-r-pill);
-	background: var(--color-primary-element);
+	border-radius: var(--mrf-r-pill);
+	background: var(--mrf-primary);
 }
 
 /* 手机（≤ 600）：部门名一行，下面三个数字一行，小标签在数字下；不拆长串 */
@@ -1173,8 +994,8 @@ body[data-themes*="dark"] #mrf {
 	}
 
 	#mrf .mrf-dtab-row {
-		row-gap: var(--ds-1);
-		padding: var(--ds-3) 0;
+		row-gap: var(--mrf-sp-1);
+		padding: var(--mrf-sp-3) 0;
 	}
 
 	#mrf .mrf-dtab-name {
@@ -1197,8 +1018,8 @@ body[data-themes*="dark"] #mrf {
 		display: block;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		font-size: var(--ds-fs-aux);
-		color: var(--ds-ink-2);
+		font-size: var(--mrf-fs-aux);
+		color: var(--mrf-muted);
 	}
 
 	#mrf .mrf-dist.has-bar .mrf-dist-row {
@@ -1209,95 +1030,95 @@ body[data-themes*="dark"] #mrf {
 /* ---------- 10. 周报（填写 / 团队 / 历史）：只统一字号、字色与状态色 ---------- */
 
 #mrf .mrf-form-head h2 {
-	font-size: var(--ds-fs-h);
-	font-weight: bold;
+	font-size: var(--mrf-fs-h);
+	font-weight: var(--mrf-fw-bold);
 }
 
 #mrf .mrf-form-head p {
-	font-size: var(--ds-fs);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-blk-head h3 {
-	font-size: var(--ds-fs-h);
-	font-weight: bold;
+	font-size: var(--mrf-fs-h);
+	font-weight: var(--mrf-fw-bold);
 }
 
 #mrf .mrf-blk.is-subtle .mrf-blk-head h3 {
-	font-size: var(--ds-fs);
+	font-size: var(--mrf-fs);
 }
 
 #mrf .mrf-blk-note {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-row.is-head > span {
-	font-size: var(--ds-fs-aux);
-	font-weight: 400;
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-regular);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-rowfoot,
 #mrf .mrf-rowstat {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-pullbar > span {
-	font-size: var(--ds-fs);
-	color: var(--ds-ink);
+	font-size: var(--mrf-fs);
+	color: var(--mrf-ink);
 }
 
 /* 历史周报行：照 NcListItem —— 悬停浅灰，当前项主题色 16% 浅底 */
 #mrf .mrf-hist-item {
 	border: 0;
-	border-radius: var(--ds-r);
+	border-radius: var(--mrf-r);
 	background: transparent;
-	color: var(--ds-ink);
-	font-size: var(--ds-fs);
-	font-weight: 400;
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-regular);
 	box-shadow: none;
 }
 
 #mrf .mrf-hist-item:hover {
-	background: var(--ds-hover);
+	background: var(--mrf-hover);
 }
 
 #mrf .mrf-hist-item.is-on,
 #mrf .mrf-hist-item[aria-current] {
-	background: var(--ds-tint-16);
+	background: var(--mrf-tint-16);
 }
 
 #mrf .mrf-hist-item .wk {
-	font-size: var(--ds-fs);
+	font-size: var(--mrf-fs);
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-hist-item .dt {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-teamdept-head b {
-	font-size: var(--ds-fs);
-	font-weight: bold;
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-bold);
 }
 
 #mrf .mrf-teamdept-head > span {
-	font-size: var(--ds-fs-aux);
+	font-size: var(--mrf-fs-aux);
 	font-variant-numeric: tabular-nums;
-	color: var(--ds-ink-2);
+	color: var(--mrf-muted);
 }
 
-#mrf .mrf-teamdept-head > span.is-warn { color: var(--ds-warn); }
-#mrf .mrf-teamdept-head > span.is-ok { color: var(--ds-ok); }
+#mrf .mrf-teamdept-head > span.is-warn { color: var(--mrf-warn-text); }
+#mrf .mrf-teamdept-head > span.is-ok { color: var(--mrf-ok-text); }
 
 #mrf .mrf-teamdept-ok {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ok);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-ok-text);
 }
 
 /* 团队周报姓名：1.32.4 的 96px 定宽会把长姓名截成省略号；保留定宽起点，放不下就撑开，不截断 */
@@ -1306,18 +1127,18 @@ body[data-themes*="dark"] #mrf {
 	min-width: 96px;
 	overflow: visible;
 	text-overflow: clip;
-	font-size: var(--ds-fs);
-	color: var(--ds-ink);
+	font-size: var(--mrf-fs);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-teamrow-note {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-weeknav-hint {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-team-num b,
@@ -1328,77 +1149,77 @@ body[data-themes*="dark"] #mrf {
 /* ---------- 11. 项目（汇总条 / 详情 / 任务）：只统一字号、字色 ---------- */
 
 #mrf .mrf-sum span {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-sum b {
-	font-weight: var(--ds-fw-h);
+	font-weight: var(--mrf-fw-semibold);
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-sum em {
 	font-style: normal;
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-projhead h2 {
-	font-size: var(--ds-fs-title);
-	font-weight: var(--ds-fw-h);
+	font-size: var(--mrf-fs-title);
+	font-weight: var(--mrf-fw-semibold);
 }
 
 #mrf .mrf-projhead .mrf-desc {
-	font-size: var(--ds-fs);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-projhead .mrf-meta {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-fact span {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-fact b {
-	font-weight: var(--ds-fw-h);
+	font-weight: var(--mrf-fw-semibold);
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-stage.is-on b {
-	font-weight: var(--ds-fw-h);
+	font-weight: var(--mrf-fw-semibold);
 }
 
 #mrf .mrf-next span {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-next b {
-	font-size: var(--ds-fs);
-	font-weight: var(--ds-fw-el);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
 }
 
 #mrf .mrf-next em {
 	font-style: normal;
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-next.is-over em,
 #mrf .mrf-trow-meta.is-over {
-	color: var(--ds-danger-strong);
+	color: var(--mrf-danger-strong);
 }
 
 #mrf .mrf-taskgroup-title {
-	font-size: var(--ds-fs-aux);
-	font-weight: var(--ds-fw-el);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-medium);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-taskgroup-title em {
@@ -1407,31 +1228,31 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-trow {
-	border-color: var(--ds-line);
+	border-color: var(--mrf-line);
 }
 
 #mrf .mrf-trow:hover {
-	background: var(--ds-hover);
+	background: var(--mrf-hover);
 }
 
 #mrf .mrf-trow-title {
-	font-size: var(--ds-fs);
+	font-size: var(--mrf-fs);
 }
 
 #mrf .mrf-trow-title.done {
-	color: var(--ds-ink-2);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-trow-meta {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 	font-variant-numeric: tabular-nums;
 }
 
 #mrf .mrf-auditlist > *,
 #mrf .mrf-timeline > *,
 #mrf .mrf-mentions > * {
-	border-color: var(--ds-line);
+	border-color: var(--mrf-line);
 }
 
 /* 任务勾选：照 NcCheckboxRadioSwitch 的复选框（主题色描边方框，勾选 = 主题色实心 + 反白对勾）。
@@ -1444,31 +1265,31 @@ body[data-themes*="dark"] #mrf {
 	min-height: 0;
 	margin: 3px;
 	padding: 0;
-	border: 2px solid var(--color-primary-element);
-	border-radius: var(--border-radius-small);
+	border: 2px solid var(--mrf-primary);
+	border-radius: var(--mrf-r-sm);
 	background: transparent;
 	color: transparent;
-	font-size: 12px;
-	font-weight: 700;
-	line-height: 1;
+	font-size: var(--mrf-fs-micro);
+	font-weight: var(--mrf-fw-bold);
+	line-height: var(--mrf-lh-none);
 	box-shadow: none;
 }
 
 #mrf .mrf-tick:hover {
-	background: var(--ds-tint-8);
-	border-color: var(--color-primary-element);
+	background: var(--mrf-tint-8);
+	border-color: var(--mrf-primary);
 }
 
 #mrf .mrf-tick.on {
-	background: var(--color-primary-element);
-	border-color: var(--color-primary-element);
-	color: var(--color-primary-element-text);
+	background: var(--mrf-primary);
+	border-color: var(--mrf-primary);
+	color: var(--mrf-primary-ink);
 }
 
 /* 窄屏触控：小按钮回到标准 34（NcButton 默认尺寸），勾选框放大到 22 */
 @media screen and (max-width: 1023px) {
 	#mrf .mrf-btn.sm {
-		min-height: var(--ds-h-ctl);
+		min-height: var(--mrf-h-ctl);
 	}
 
 	#mrf .mrf-tick {
@@ -1481,78 +1302,78 @@ body[data-themes*="dark"] #mrf {
 
 #mrf .mrf-orgdept-head b,
 #mrf .mrf-orgdept-head h3 {
-	font-size: var(--ds-fs-h);
-	font-weight: bold;
+	font-size: var(--mrf-fs-h);
+	font-weight: var(--mrf-fw-bold);
 }
 
 #mrf .mrf-person b {
-	font-size: var(--ds-fs);
-	font-weight: var(--ds-fw-el);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
 }
 
 #mrf .mrf-person em {
 	font-style: normal;
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-setmsg {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-wizard-head b {
-	font-size: var(--ds-fs-h);
-	font-weight: bold;
+	font-size: var(--mrf-fs-h);
+	font-weight: var(--mrf-fw-bold);
 }
 
 #mrf .mrf-wizard-txt b {
-	font-size: var(--ds-fs);
-	font-weight: var(--ds-fw-el);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
 }
 
 #mrf .mrf-wizard-txt em {
 	font-style: normal;
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 #mrf .mrf-wizard-steps > li.is-ok .mrf-wizard-dot {
-	color: var(--ds-ok);
+	color: var(--mrf-ok-text);
 }
 
 /* 设置页下划线标签（位置与形式不变）：照 NC 侧栏标签 —— 正文色、字重 500，选中项 主题色底线 + 计数气泡 */
 #mrf .mrf-setnav-btn {
-	color: var(--ds-ink-2);
-	font-size: var(--ds-fs);
-	font-weight: var(--ds-fw-el);
+	color: var(--mrf-muted);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
 }
 
 #mrf .mrf-setnav-btn:hover {
-	color: var(--ds-ink);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-sethead .mrf-setnav .mrf-setnav-btn.is-active,
 #mrf .mrf-setnav-btn.is-active {
-	color: var(--ds-ink);
-	border-bottom-color: var(--ds-primary) !important;
+	color: var(--mrf-ink);
+	border-bottom-color: var(--mrf-primary) !important;
 }
 
 #mrf .mrf-setnav-btn em {
 	min-width: 22px;
-	padding: 0 calc(var(--default-grid-baseline) * 1.5);
-	border-radius: var(--ds-r-pill);
-	background: var(--ds-primary-soft);
-	color: var(--ds-primary-soft-ink);
-	font-size: var(--ds-fs-aux);
-	font-weight: 700;
+	padding: 0 calc(var(--mrf-sp-1) * 1.5);
+	border-radius: var(--mrf-r-pill);
+	background: var(--mrf-primary-soft);
+	color: var(--mrf-primary-soft-ink);
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-bold);
 	line-height: 22px;
 	text-align: center;
 }
 
 #mrf .mrf-setnav-btn.is-active em {
-	background: var(--ds-primary);
-	color: var(--ds-primary-ink);
+	background: var(--mrf-primary);
+	color: var(--mrf-primary-ink);
 }
 
 /* ---------- 12b. 应用导航：照 NcAppNavigationItem ----------
@@ -1560,19 +1381,19 @@ body[data-themes*="dark"] #mrf {
    悬停 = 主题色 8%；选中 = 主题色 16% + 左侧 3px 主题色竖条（上下各缩 8px），文字保持正文色 */
 
 #mrf .mrf-nav-nav {
-	gap: var(--ds-1);
+	gap: var(--mrf-sp-1);
 }
 
 #mrf .mrf-nav-link {
 	position: relative;
 	box-sizing: border-box;
-	min-height: var(--ds-h-ctl);
-	border-radius: var(--ds-r);
-	color: var(--color-main-text);
-	font-size: var(--ds-fs);
-	font-weight: var(--ds-fw-el);
-	line-height: var(--ds-h-ctl);
-	transition: background-color var(--animation-quick, 100ms) ease-in-out;
+	min-height: var(--mrf-h-ctl);
+	border-radius: var(--mrf-r);
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
+	line-height: var(--mrf-h-ctl);
+	transition: background-color var(--mrf-anim-quick) ease-in-out;
 }
 
 #mrf .mrf-nav-icon {
@@ -1580,46 +1401,46 @@ body[data-themes*="dark"] #mrf {
 }
 
 #mrf .mrf-nav-link:hover {
-	background: var(--ds-tint-8);
-	color: var(--color-main-text);
+	background: var(--mrf-tint-8);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-nav-link.is-active {
-	background: var(--ds-tint-16);
-	color: var(--color-main-text);
-	font-weight: var(--ds-fw-el);
+	background: var(--mrf-tint-16);
+	color: var(--mrf-ink);
+	font-weight: var(--mrf-fw-medium);
 }
 
 #mrf .mrf-nav-link.is-active:hover {
-	background: var(--ds-tint-22);
+	background: var(--mrf-tint-22);
 }
 
 #mrf .mrf-nav-link.is-active::before {
 	content: "";
 	position: absolute;
-	inset-block: var(--ds-2);
+	inset-block: var(--mrf-sp-2);
 	inset-inline-start: 0;
 	width: 3px;
 	border-radius: 999px;
-	background: var(--color-primary-element);
+	background: var(--mrf-primary);
 }
 
 /* 左栏底部（岗位 / 部门）：照 NC 左栏底部设置区 —— 无分隔线，正文 15 / 500 + 次要色小字 */
 #mrf .mrf-nav-foot {
 	border-top: 0;
-	padding: var(--ds-2) 0 0;
+	padding: var(--mrf-sp-2) 0 0;
 }
 
 #mrf .mrf-nav-role b {
-	font-size: var(--ds-fs);
-	font-weight: var(--ds-fw-el);
-	color: var(--ds-ink);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
+	color: var(--mrf-ink);
 }
 
 #mrf .mrf-nav-role em,
 #mrf .mrf-nav-dept {
-	font-size: var(--ds-fs-aux);
-	color: var(--ds-ink-2);
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
 }
 
 /* 宽屏：抽屉用的包裹层不参与布局（display: contents），开合按钮、底部「设置」副本都不显示 —— 宽屏外观与 1.33.5 完全一致 */
@@ -1641,16 +1462,16 @@ body[data-themes*="dark"] #mrf {
 
 #mrf .mrf-tb-search,
 #mrf .mrf-tb-select {
-	height: var(--ds-h-ctl);
-	font-size: var(--ds-fs);
+	height: var(--mrf-h-ctl);
+	font-size: var(--mrf-fs);
 	border: 0;
 }
 
 /* ---------- 12d. 浮动批量条：NC 浮层阴影 ---------- */
 
 #mrf .mrf-bulkbar {
-	border-radius: var(--ds-r-lg);
-	box-shadow: 0 0 10px var(--color-box-shadow);
+	border-radius: var(--mrf-r-lg);
+	box-shadow: 0 0 10px var(--mrf-shadow-color);
 }
 
 /* ---------- 15. 确认 / 输入弹窗：照 NcDialog + NcModal（small） ----------
@@ -1661,18 +1482,18 @@ body[data-themes*="dark"] #mrf {
 .mrf-dialog-back {
 	position: fixed;
 	inset: 0;
-	z-index: 9998;
+	z-index: var(--mrf-z-dialog);
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	padding: 0;
-	background: rgba(0, 0, 0, .5);
+	background: var(--mrf-backdrop);
 	opacity: 1;
-	transition: opacity var(--animation-slow, 200ms) ease;
-	font-family: var(--font-face);
-	font-size: var(--default-font-size);
-	line-height: var(--default-line-height);
-	color: var(--color-main-text);
+	transition: opacity var(--mrf-anim-slow) var(--mrf-ease);
+	font-family: var(--mrf-font);
+	font-size: var(--mrf-fs);
+	line-height: var(--mrf-lh);
+	color: var(--mrf-ink);
 }
 
 .mrf-dialog-back.is-out {
@@ -1684,18 +1505,18 @@ body[data-themes*="dark"] #mrf {
 	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
-	width: 400px;
+	width: var(--mrf-dialog-w);
 	max-width: 90%;
 	max-height: min(90%, 100% - 2 * var(--header-height));
-	padding: 4px 0 0 12px;
+	padding: var(--mrf-sp-1) 0 0 var(--mrf-sp-3);
 	border: 0;
-	border-radius: var(--border-radius-container);
-	background: var(--color-main-background);
-	color: var(--color-main-text);
-	box-shadow: 0 0 40px rgba(0, 0, 0, .2);
+	border-radius: var(--mrf-r-lg);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	box-shadow: var(--mrf-shadow-dialog);
 	overflow: auto;
 	transform: none;
-	transition: transform .3s ease;
+	transition: transform var(--mrf-dur-3) var(--mrf-ease);
 }
 
 .mrf-dialog-back.is-out .mrf-dialog {
@@ -1705,28 +1526,28 @@ body[data-themes*="dark"] #mrf {
 .mrf-dialog-back .mrf-dialog-close {
 	position: absolute;
 	top: 4px;
-	inset-inline-end: var(--default-grid-baseline);
-	z-index: 1;
+	inset-inline-end: var(--mrf-sp-1);
+	z-index: var(--mrf-z-raised);
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	box-sizing: border-box;
-	width: var(--default-clickable-area);
-	height: var(--default-clickable-area);
+	width: var(--mrf-h-ctl);
+	height: var(--mrf-h-ctl);
 	min-height: 0;
 	margin: 0;
 	padding: 0;
 	border: 1px solid transparent;
 	border-bottom-width: 2px;
-	border-radius: var(--border-radius-element);
+	border-radius: var(--mrf-r);
 	background: transparent;
-	color: var(--color-main-text);
-	font-weight: var(--font-weight-element, 500);
+	color: var(--mrf-ink);
+	font-weight: var(--mrf-fw-medium);
 	cursor: pointer;
 }
 
 .mrf-dialog-back .mrf-dialog-close:hover {
-	background: color-mix(in srgb, var(--color-primary-element) 8%, transparent);
+	background: color-mix(in srgb, var(--mrf-primary) 8%, transparent);
 }
 
 .mrf-dialog-back .mrf-dialog-close svg {
@@ -1738,83 +1559,83 @@ body[data-themes*="dark"] #mrf {
 .mrf-dialog .mrf-dialog-title,
 .mrf-dialog h2,
 .mrf-dialog h3 {
-	min-height: var(--default-clickable-area);
-	margin: 0 0 12px;
-	padding: 0 calc(var(--default-clickable-area) + 4px);
-	font-size: 21px;
-	font-weight: var(--font-weight-heading, 600);
-	line-height: var(--default-clickable-area);
+	min-height: var(--mrf-h-ctl);
+	margin: 0 0 var(--mrf-sp-3);
+	padding: 0 calc(var(--mrf-h-ctl) + 4px);
+	font-size: var(--mrf-fs-dialog);
+	font-weight: var(--mrf-fw-semibold);
+	line-height: var(--mrf-h-ctl);
 	text-align: center;
 	overflow-wrap: break-word;
-	color: var(--color-main-text);
+	color: var(--mrf-ink);
 }
 
 .mrf-dialog-body {
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
-	padding-inline-end: 12px;
+	padding-inline-end: var(--mrf-sp-3);
 }
 
 .mrf-dialog p,
 .mrf-dialog .mrf-dialog-text {
 	margin: 0;
 	padding-block-end: 6px;
-	font-size: var(--default-font-size);
-	line-height: var(--default-line-height);
-	color: var(--color-main-text);
+	font-size: var(--mrf-fs);
+	line-height: var(--mrf-lh);
+	color: var(--mrf-ink);
 }
 
 .mrf-dialog-field {
 	display: block;
-	margin-top: 8px;
+	margin-top: var(--mrf-sp-2);
 }
 
 .mrf-dialog-field > span {
 	display: block;
-	margin-bottom: 4px;
-	font-size: var(--default-font-size);
-	font-weight: 400;
-	color: var(--color-main-text);
+	margin-bottom: var(--mrf-sp-1);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-regular);
+	color: var(--mrf-ink);
 }
 
 .mrf-dialog-field textarea {
 	box-sizing: border-box;
 	width: 100%;
 	margin: 0;
-	padding: 8px 12px;
+	padding: var(--mrf-sp-2) var(--mrf-sp-3);
 	border: 0;
-	border-radius: var(--border-radius-element);
-	background: var(--color-main-background);
-	color: var(--color-main-text);
+	border-radius: var(--mrf-r);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
 	font: inherit;
-	font-size: var(--default-font-size);
-	line-height: var(--default-line-height);
+	font-size: var(--mrf-fs);
+	line-height: var(--mrf-lh);
 	resize: vertical;
-	box-shadow: 0 -1px var(--color-border-maxcontrast), 0 0 0 1px color-mix(in srgb, var(--color-border-maxcontrast), 65% transparent);
+	box-shadow: 0 -1px var(--mrf-line-max), 0 0 0 1px color-mix(in srgb, var(--mrf-line-max), 65% transparent);
 	transition: none;
 }
 
 .mrf-dialog-field textarea:hover:not(:focus) {
-	box-shadow: 0 0 0 1px var(--color-border-maxcontrast);
+	box-shadow: 0 0 0 1px var(--mrf-line-max);
 }
 
 .mrf-dialog-field textarea:focus {
 	outline: none;
 	border: 0;
-	box-shadow: 0 0 0 2px var(--color-main-text), 0 0 0 4px var(--color-main-background);
+	box-shadow: 0 0 0 2px var(--mrf-ink), 0 0 0 4px var(--mrf-bg);
 }
 
 .mrf-dialog-field textarea.is-bad {
-	box-shadow: 0 0 0 2px var(--color-border-error, var(--color-element-error));
+	box-shadow: 0 0 0 2px var(--mrf-danger-border);
 }
 
 .mrf-dialog-warn {
 	display: block;
 	min-height: 0;
-	margin-top: 4px;
-	color: var(--color-text-error, var(--color-element-error));
-	font-size: var(--font-size-small);
+	margin-top: var(--mrf-sp-1);
+	color: var(--mrf-danger-strong);
+	font-size: var(--mrf-fs-aux);
 	font-style: normal;
 }
 
@@ -1827,8 +1648,8 @@ body[data-themes*="dark"] #mrf {
 	justify-content: flex-end;
 	align-items: center;
 	gap: 6px;
-	margin: 6px 0 12px;
-	padding-inline-end: 12px;
+	margin: 6px 0 var(--mrf-sp-3);
+	padding-inline-end: var(--mrf-sp-3);
 }
 
 /* 弹窗按钮：NcButton（tertiary 取消 / primary 确定 / error 危险） */
@@ -1838,56 +1659,56 @@ body[data-themes*="dark"] #mrf {
 	align-items: center;
 	justify-content: center;
 	width: auto;
-	min-width: var(--default-clickable-area);
-	min-height: var(--default-clickable-area);
+	min-width: var(--mrf-h-ctl);
+	min-height: var(--mrf-h-ctl);
 	height: auto;
 	margin: 0;
 	padding-block: 1px 0;
-	padding-inline: 12px;
-	border: 1px solid var(--color-primary-element-hover);
+	padding-inline: var(--mrf-sp-3);
+	border: 1px solid var(--mrf-primary-hover);
 	border-bottom-width: 2px;
-	border-radius: var(--border-radius-element);
-	background: var(--color-primary-element);
-	color: var(--color-primary-element-text);
-	font-family: var(--font-face);
-	font-size: var(--default-font-size);
-	font-weight: var(--font-weight-element, 500);
-	line-height: 1.2;
+	border-radius: var(--mrf-r);
+	background: var(--mrf-primary);
+	color: var(--mrf-primary-ink);
+	font-family: var(--mrf-font);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
+	line-height: var(--mrf-lh-tight);
 	box-shadow: none;
 	cursor: pointer;
 	transition-property: color, border-color, background-color;
-	transition-duration: .1s;
+	transition-duration: var(--mrf-dur-1);
 }
 
 .mrf-dialog-back .mrf-dialog-foot .mrf-btn:hover {
-	background: var(--color-primary-element-hover);
+	background: var(--mrf-primary-hover);
 }
 
 .mrf-dialog-back .mrf-dialog-foot .mrf-btn.ghost {
 	background: transparent;
 	border-color: transparent;
-	color: var(--color-main-text);
+	color: var(--mrf-ink);
 }
 
 .mrf-dialog-back .mrf-dialog-foot .mrf-btn.ghost:hover {
-	background: color-mix(in srgb, var(--color-primary-element) 8%, transparent);
+	background: color-mix(in srgb, var(--mrf-primary) 8%, transparent);
 }
 
 .mrf-dialog-back .mrf-dialog-foot .mrf-btn.danger {
-	background: var(--color-error);
-	border-color: var(--color-error-hover);
-	color: var(--color-error-text);
+	background: var(--mrf-danger-soft);
+	border-color: var(--mrf-danger-soft-hover);
+	color: var(--mrf-danger);
 }
 
 .mrf-dialog-back .mrf-dialog-foot .mrf-btn.danger:hover {
-	background: var(--color-error-hover);
+	background: var(--mrf-danger-soft-hover);
 }
 
 .mrf-dialog-back .mrf-dialog-foot .mrf-btn:focus-visible,
 .mrf-dialog-back .mrf-dialog-close:focus-visible {
-	outline: 2px solid var(--color-main-text);
+	outline: 2px solid var(--mrf-ink);
 	outline-offset: 0;
-	box-shadow: 0 0 0 4px var(--color-main-background);
+	box-shadow: 0 0 0 4px var(--mrf-bg);
 }
 
 /* 手机（≤512）：照 NcDialog（small）在 390 宽的实测 —— 不铺满：居中卡片、宽度随内容（最多 90%）、
@@ -1906,19 +1727,19 @@ body[data-themes*="dark"] #mrf {
 		max-width: 90%;
 		height: auto;
 		max-height: 90%;
-		border-radius: var(--border-radius-element);
+		border-radius: var(--mrf-r);
 	}
 
 	/* 带输入框的弹窗（退回说明等）按原生 small 的 400 宽给满（受 90% 限制），不让多行文本框缩成一小块 */
 	.mrf-dialog:has(.mrf-dialog-field) {
-		width: 400px;
+		width: var(--mrf-dialog-w);
 	}
 
 	.mrf-dialog .mrf-dialog-title,
 	.mrf-dialog h2,
 	.mrf-dialog h3 {
 		padding: 0;
-		margin-inline-end: var(--default-clickable-area);
+		margin-inline-end: var(--mrf-h-ctl);
 		text-align: start;
 	}
 }
@@ -1933,24 +1754,24 @@ body[data-themes*="dark"] #mrf {
 	left: auto;
 	bottom: auto;
 	transform: none;
-	z-index: 10000;
+	z-index: var(--mrf-z-toast);
 	box-sizing: border-box;
 	max-width: min(400px, calc(100vw - 24px));
-	padding: 12px 16px;
+	padding: var(--mrf-sp-3) var(--mrf-sp-4);
 	border: 0;
-	border-inline-start: 4px solid var(--color-success-text);
-	border-radius: var(--border-radius);
-	background: var(--color-main-background);
-	color: var(--color-main-text);
-	font-family: var(--font-face);
-	font-size: var(--default-font-size);
-	box-shadow: 0 0 6px 0 var(--color-box-shadow);
-	transition: opacity .2s ease;
+	border-inline-start: 4px solid var(--mrf-ok-text);
+	border-radius: var(--mrf-r-sm);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	font-family: var(--mrf-font);
+	font-size: var(--mrf-fs);
+	box-shadow: 0 0 6px 0 var(--mrf-shadow-color);
+	transition: opacity var(--mrf-dur-2) var(--mrf-ease);
 }
 
 .mrf-toast.is-error {
-	background: var(--color-main-background);
-	border-inline-start-color: var(--color-element-error);
+	background: var(--mrf-bg);
+	border-inline-start-color: var(--mrf-danger-solid);
 }
 
 .mrf-toast.is-out {
@@ -1961,8 +1782,8 @@ body[data-themes*="dark"] #mrf {
 .mrf-toast-action {
 	border: 0;
 	background: transparent;
-	color: var(--color-main-text);
-	font-weight: bold;
+	color: var(--mrf-ink);
+	font-weight: var(--mrf-fw-bold);
 }
 
 /* 原生 toast 里的撤销按钮（我们传进去的节点） */
@@ -1979,7 +1800,7 @@ body[data-themes*="dark"] #mrf {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--ds-1) var(--ds-2);
+	gap: var(--mrf-sp-1) var(--mrf-sp-2);
 }
 
 #mrf .mrf-form-week {
@@ -1992,7 +1813,7 @@ body[data-themes*="dark"] #mrf {
 
 /* 项目行窄屏元信息（类型 / 部门 / 金额 / 负责人）：用间距代替「·」，换行时行首不再出现孤零零的点 */
 #mrf .mrf-prow-meta {
-	column-gap: var(--ds-3);
+	column-gap: var(--mrf-sp-3);
 }
 
 #mrf .mrf-prow-meta em + em::before {
@@ -2010,7 +1831,7 @@ body[data-themes*="dark"] #mrf {
 
 /* 「成员池与信审组」：说明段与下面的字段之间留出间距（原来中间隔着已删的旧岗位组名折叠块） */
 #mrf .mrf-set-people {
-	margin-top: var(--ds-4);
+	margin-top: var(--mrf-sp-4);
 }
 
 /* 体检名单里的长标签（兼岗人带多段范围）在区块内换行，不越出 */
@@ -2026,7 +1847,7 @@ body[data-themes*="dark"] #mrf {
 
 @media (max-width: 640px) {
 	#mrf .mrf-toolbar-title {
-		font-size: 18px;
+		font-size: var(--mrf-fs-lg);
 	}
 
 	#mrf .mrf-kpi b,
@@ -2035,14 +1856,9 @@ body[data-themes*="dark"] #mrf {
 	}
 
 	#mrf .mrf-kpi > b.is-empty {
-		font-size: 18px;
+		font-size: var(--mrf-fs-lg);
 		line-height: 25px;
 	}
-
-	#mrf .mrf-deptcard-main b {
-		font-size: 18px;
-	}
-
 	#mrf .mrf-teamrow-name {
 		flex: 1 1 100%;
 		min-width: 0;
@@ -2051,7 +1867,7 @@ body[data-themes*="dark"] #mrf {
 	/* 手机上标题隐藏后，工具栏没有可见内容时只留 12px 间距，不空出一条 40px 的带子 */
 	#mrf .mrf-toolbar:not(:has(.mrf-toolbar-meta, .mrf-toolbar-mid > *, .mrf-toolbar-end > *)) {
 		min-height: 0;
-		height: var(--ds-3);
+		height: var(--mrf-sp-3);
 		padding: 0;
 		margin-top: 0;
 		margin-bottom: 0;
@@ -2082,16 +1898,16 @@ body[data-themes*="dark"] #mrf {
 	}
 
 	#mrf .mrf-nav {
-		--app-navigation-padding: calc(var(--default-grid-baseline) * 2);
-		--app-navigation-max-width: calc(100vw - (var(--app-navigation-padding) + var(--default-clickable-area) + var(--default-grid-baseline)));
+		--app-navigation-padding: var(--mrf-sp-2);
+		--app-navigation-max-width: calc(100vw - (var(--app-navigation-padding) + var(--mrf-h-ctl) + var(--mrf-sp-1)));
 		position: absolute;
 		top: 0;
 		bottom: 0;
 		inset-inline-start: 0;
-		z-index: 1400;
+		z-index: var(--mrf-z-drawer);
 		display: block;
 		box-sizing: border-box;
-		width: 300px;
+		width: var(--mrf-side-w);
 		max-width: var(--app-navigation-max-width);
 		height: 100%;
 		margin: 0;
@@ -2100,11 +1916,11 @@ body[data-themes*="dark"] #mrf {
 		gap: 0;
 		overflow: visible;
 		border: 0;
-		border-inline-end: 1px solid var(--color-border);
+		border-inline-end: 1px solid var(--mrf-line);
 		background-color: var(--color-main-background-blur, var(--color-main-background));
 		-webkit-backdrop-filter: var(--filter-background-blur, none);
 		backdrop-filter: var(--filter-background-blur, none);
-		transition: transform var(--animation-quick, 100ms), margin var(--animation-quick, 100ms);
+		transition: transform var(--mrf-anim-quick), margin var(--mrf-anim-quick);
 		user-select: none;
 	}
 
@@ -2122,7 +1938,7 @@ body[data-themes*="dark"] #mrf {
 	#mrf .mrf-nav-nav {
 		flex: 1 1 auto;
 		flex-direction: column;
-		gap: var(--default-grid-baseline);
+		gap: var(--mrf-sp-1);
 		min-height: 0;
 		margin: 0;
 		padding: var(--app-navigation-padding);
@@ -2137,15 +1953,15 @@ body[data-themes*="dark"] #mrf {
 
 	#mrf .mrf-nav-link {
 		gap: 0;
-		min-height: var(--default-clickable-area);
+		min-height: var(--mrf-h-ctl);
 		padding: 0 9px 0 0;
 		white-space: nowrap;
 	}
 
 	#mrf .mrf-nav-icon {
-		flex: 0 0 var(--default-clickable-area);
-		width: var(--default-clickable-area);
-		height: var(--default-clickable-area);
+		flex: 0 0 var(--mrf-h-ctl);
+		width: var(--mrf-h-ctl);
+		height: var(--mrf-h-ctl);
 		padding: 7px;
 	}
 
@@ -2158,7 +1974,7 @@ body[data-themes*="dark"] #mrf {
 		display: flex;
 		flex: 0 0 auto;
 		flex-direction: column;
-		gap: var(--default-grid-baseline);
+		gap: var(--mrf-sp-1);
 		margin: 0;
 		padding: 0 var(--app-navigation-padding) var(--app-navigation-padding);
 		border: 0;
@@ -2170,7 +1986,7 @@ body[data-themes*="dark"] #mrf {
 	}
 
 	#mrf .mrf-nav-foot .mrf-nav-dept {
-		padding-bottom: var(--default-grid-baseline);
+		padding-bottom: var(--mrf-sp-1);
 	}
 
 	#mrf .mrf-nav-foot-settings {
@@ -2183,9 +1999,9 @@ body[data-themes*="dark"] #mrf {
 		position: absolute;
 		top: var(--app-navigation-padding);
 		inset-inline-end: calc(0px - var(--app-navigation-padding));
-		width: var(--default-clickable-area);
-		height: var(--default-clickable-area);
-		margin-inline-end: calc(-1 * var(--default-clickable-area));
+		width: var(--mrf-h-ctl);
+		height: var(--mrf-h-ctl);
+		margin-inline-end: calc(-1 * var(--mrf-h-ctl));
 	}
 
 	#mrf .mrf-nav-toggle {
@@ -2193,33 +2009,33 @@ body[data-themes*="dark"] #mrf {
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: var(--default-clickable-area);
-		height: var(--default-clickable-area);
-		min-width: var(--default-clickable-area);
-		min-height: var(--default-clickable-area);
+		width: var(--mrf-h-ctl);
+		height: var(--mrf-h-ctl);
+		min-width: var(--mrf-h-ctl);
+		min-height: var(--mrf-h-ctl);
 		margin: 0;
 		padding: 0;
 		border: 1px solid transparent;
-		border-radius: var(--border-radius-element);
-		background-color: var(--color-main-background);
-		color: var(--color-main-text);
-		font-size: var(--default-font-size);
-		font-weight: var(--font-weight-element, 500);
+		border-radius: var(--mrf-r);
+		background-color: var(--mrf-bg);
+		color: var(--mrf-ink);
+		font-size: var(--mrf-fs);
+		font-weight: var(--mrf-fw-medium);
 		box-shadow: none;
 		cursor: pointer;
 		transition-property: color, border-color, background-color;
-		transition-duration: .1s;
+		transition-duration: var(--mrf-dur-1);
 		transition-timing-function: linear;
 	}
 
 	#mrf .mrf-nav-toggle:hover {
-		background-color: var(--color-background-hover);
+		background-color: var(--mrf-hover);
 	}
 
 	#mrf .mrf-nav-toggle:focus-visible {
-		outline: 2px solid var(--color-main-text);
+		outline: 2px solid var(--mrf-ink);
 		outline-offset: 0;
-		box-shadow: 0 0 0 4px var(--color-main-background);
+		box-shadow: 0 0 0 4px var(--mrf-bg);
 	}
 
 	#mrf .mrf-nav-toggle svg {
@@ -2235,9 +2051,9 @@ body[data-themes*="dark"] #mrf {
 	#mrf .mrf-toolbar:not(:has(.mrf-toolbar-meta, .mrf-toolbar-mid > *, .mrf-toolbar-end > *)) {
 		display: flex;
 		box-sizing: border-box;
-		height: var(--default-clickable-area);
-		min-height: var(--default-clickable-area);
-		margin: var(--app-navigation-padding, 8px) 8px 8px calc(var(--default-clickable-area) + 2 * var(--default-grid-baseline) * 2);
+		height: var(--mrf-h-ctl);
+		min-height: var(--mrf-h-ctl);
+		margin: var(--app-navigation-padding, 8px) var(--mrf-sp-2) var(--mrf-sp-2) calc(var(--mrf-h-ctl) + 2 * var(--mrf-sp-1) * 2);
 		padding: 0;
 		overflow: visible;
 	}
@@ -2245,7 +2061,7 @@ body[data-themes*="dark"] #mrf {
 	#mrf .mrf-toolbar-start {
 		flex: 0 1 auto;
 		min-width: 0;
-		margin-inline-end: var(--default-grid-baseline);
+		margin-inline-end: var(--mrf-sp-1);
 	}
 
 	#mrf .mrf-toolbar-title,
@@ -2253,11 +2069,11 @@ body[data-themes*="dark"] #mrf {
 		display: block;
 		flex: 0 1 auto;
 		min-width: 0;
-		padding-inline-start: 16px;
-		font-size: var(--default-font-size);
-		font-weight: var(--font-weight-element, 500);
-		line-height: var(--default-clickable-area);
-		color: var(--color-main-text);
+		padding-inline-start: var(--mrf-sp-4);
+		font-size: var(--mrf-fs);
+		font-weight: var(--mrf-fw-medium);
+		line-height: var(--mrf-h-ctl);
+		color: var(--mrf-ink);
 	}
 
 	#mrf .mrf-toolbar-meta {
@@ -2279,6 +2095,6 @@ body[data-themes*="dark"] #mrf {
 	}
 
 	#mrf .mrf-toolbar-mid {
-		padding-inline-end: var(--default-grid-baseline);
+		padding-inline-end: var(--mrf-sp-1);
 	}
 }
