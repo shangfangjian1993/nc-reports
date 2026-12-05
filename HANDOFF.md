@@ -2,9 +2,8 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-05
-> 仓库版本：main **1.33.8**（`4cf727d`，未部署，§36）；分支 `feat/design-tokens` **1.33.9**（设计令牌，未合并、未部署，§37）；生产 1.33.7，见 §34；版本号以 `reports/appinfo/info.xml` 为准
-> 本轮改动：设置页接上乐观锁 `expectedAt`（§36）；上一轮 1.33.5–1.33.7 已合并并上线，见 §34。
-> 分支 `feat/design-tokens`：1.33.9 设计令牌（`css/tokens.css` + `docs/DESIGN.md`，外观零变化），见 §37。
+> 仓库版本：main **1.33.9**（merge `9daf491`，已上线生产，见 §38）；版本号以 `reports/appinfo/info.xml` 为准
+> 最近改动：1.33.8 设置页乐观锁 `expectedAt`（§36）+ 1.33.9 设计令牌（§37），12-05 合并并上线，见 §38。以后改前端只用 `css/tokens.css` 的令牌（`docs/DESIGN.md`）。
 > 单测：`bash scripts/test.sh` → **206 tests / 796 assertions**（1.33.8 新增 2 例；更早的历史数字见各节）
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
@@ -2282,7 +2281,7 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 仓库：删除与 main 同提交的残留分支 `feat/design-tokens`（worktree 路径 `/vol1/1000/shangfangjian/ncr-wt/tokens` 已不存在，先 `git worktree prune`）。
 `deepseek/master` 仍落后 main 111 个提交，**未推送**（不在本次范围，也不应代替用户决定远端策略）。
 
-## 36. 1.33.8 设置页接上乐观锁 `expectedAt`（2026-12-05，未部署）
+## 36. 1.33.8 设置页接上乐观锁 `expectedAt`（2026-12-05；12-05 已随 1.33.9 上线，见 §38）
 
 **问题**：1.32.5 后端就支持 `Settings::save($in['expectedAt'])`，但设置页从未传过，等于空转——两个管理员同时编辑时，后保存的一方仍会整份覆盖前者，且没有任何提示。
 
@@ -2299,7 +2298,7 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 
 **上线（若做）**：纯代码，无迁移；deploy 清单 48 个文件（修改 `info.xml`、`js/app.js`、`lib/Service/Settings.php`），回滚用 deploy.sh 备份回 1.33.7。
 
-## 37. 1.33.9 设计令牌（2026-12-05，分支 `feat/design-tokens`，未合并、未部署）
+## 37. 1.33.9 设计令牌（2026-12-05；已合并 `9daf491`，12-05 已上线，见 §38）
 
 用户 12-05 11:39：「以后不管改什么，以现在的设计为基础，把前端设计统一好，生成设计令牌」。基准 = 生产 1.33.7 外观（NC 35 原生 + 1.32.4 布局）。目标外观零变化，只把设计落到令牌上。
 （原计划写作 §35 / 版本 1.33.8；期间 main 已用掉 §35、§36 与 1.33.8，故顺延为 §37 / 1.33.9，基于 main `4cf727d`。）
@@ -2322,3 +2321,25 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 
 **上线（若做）**：合并 `feat/design-tokens` 到 main 后按常规 deploy.sh；纯前端无迁移，新增文件 `css/tokens.css` 随整目录部署；回滚用 deploy.sh 备份。staging 目前挂在本分支（见报告），切回 main：
 `flock ~/ncr-staging/.lock -c '/vol2/1000/Projects/nc-reports/scripts/staging-up.sh /vol2/1000/Projects/nc-reports/reports'`
+
+## 38. 合并 feat/design-tokens 并生产上线 1.33.9（含 1.33.8，2026-12-05 18:23–19:00）
+
+**用户 12-05 18:23「好」批准合并 + 上线**，Hark 执行，全部经 fnOS → `ssh qnap`；没有回滚。1.33.7 → 1.33.9（§36 乐观锁 + §37 设计令牌：新增 `css/tokens.css`，改 `info.xml`、`templates/main.php`、`css/style.css`、`css/ui.css`、`js/app.js`、`lib/Service/Settings.php`；无迁移）。
+生产上除 deploy.sh 自身外没有任何写入（临时令牌建删除外；另见下方「失误」）；接口抽查响应体只经 ssh 管道回到 fnOS，不在 QNAP 主机或容器落盘。
+
+| 步骤 | 结果 |
+|---|---|
+| 合并 | NAS main `4cf727d` 干净 → `merge --no-ff feat/design-tokens` = `9daf491`（Hark 身份，未推送）；worktree `~/ncr-wt/tokens` 与分支已删，worktree 只剩主目录。staging 切回 main：installed_version **1.33.9**；`test.sh` 令牌检查 0 失败 + 206 tests / 796 assertions 全绿；staging verify 16 项全过 |
+| 预检 | 生产 1.33.7，`needsDbUpgrade=false`，NC 35.0.3。岗位表 **46 行**（另 3 条 rowId=0）；health：缺失部门组 9、无部门组 3、无主管部门 0、范围不一致 2、失效岗位 0。md5：`org_config` `91e70498…`、`org_config_prev` 空、`org_config_at` `696b7d8e…`、managed_groups `3f96f37c…`（均与 §34 相同） |
+| dry-run | 1.33.7 → 1.33.9；门禁通过；清单 49 个文件；删除 0 / 新增 1（css/tokens.css）/ 修改 6（info.xml、templates/main.php、css/style.css、css/ui.css、js/app.js、lib/Service/Settings.php），与预期一致 |
+| 部署 | main 上 `scripts/deploy.sh`（sanity + test 门禁全过，**未跳过**）；属主 1000:100 + ACL 一致；www-data 可读；`occ upgrade`「Updated <reports> to 1.33.9」→ 重启（处理 Settings.php 的 opcache）→ `needsDbUpgrade=false`；49 个文件 md5 全一致、无清单外文件；app:list 1.33.9。备份 `backup/reports/reports.bak.20261205184134`（=1.33.7）；按 KEEP=3 自动删除 `reports.bak.20261204202402`（1.33.2） |
+| verify.sh | **17 项全过** |
+| 接口抽查 | 临时令牌固定名 `hark-deploy`，每账号用完按名字列出后删除（部署前 id 230–233，部署后 234–237），4 个账号残留 0，chenfei 原有 id 130 未动。4 账号 × 10 GET（同 §19）：**部署前后 40 个状态码全部相同**；9 个 API × 4 账号返回内容 md5 **全部不变**（含 `/api/settings`：1.33.8 只改保存路径与前端，GET 返回体不变；未调用任何写接口，`org_config_at` 未变）；/overview 只多了 `css/tokens.css` 引用（在 style/ui 之前）、静态资源与 core 版本哈希更新，及每次请求本就不同的 requesttoken / nonce |
+| 数据不变 | 岗位表 46 行；4 个配置键 md5 与上线前完全相同；health 不变 |
+| 日志 | nextcloud.log 新增约 210 行：level 0/1 为 upgrade 期间临时 debug；level 3 只有 app store 连不上（upgrade 时，与本应用无关）；level 2 只有 appstore 响应无效、contactsinteraction 迁移重放、updater 备份目录不存在（upgrade 常规）；level 4 / PHP Fatal 0；`docker logs` 无 Fatal / Warning |
+
+- **失误（预检第一轮）**：抽查脚本解析 `occ user:auth-tokens:add` 输出时，用 `/app password/` 匹配到了提示语 "…The generated app password will…"，取错行，请求带错口令：chenfei 10 次 401 后其余全 429（防暴力破解），容器内 `127.0.0.1` 记 11 次失败尝试（真实用户经 trusted_proxies 按真实 IP 计，不受影响）。该轮令牌 225–228 已按名删净。修正：只匹配整行 `^app password:$` 后的下一行；改用容器自身网卡地址发请求（`Host: <trusted_domains[0]>`）。未执行 `security:bruteforce:reset`（属生产写入，需用户同意）；记录会自然过期。
+- 回滚到 1.33.7：`scripts/deploy.sh --rollback 20261205184134`（无迁移）。再往回：1.33.4 `--rollback 20261205025935`、1.33.3 `--rollback 20261204220415`。
+- staging：挂 main（`/vol2/1000/Projects/nc-reports/reports`），installed_version 1.33.9。
+- 清理：fnOS `/tmp/hark-1339`（日志、抽查脚本与响应体）已删；QNAP 主机与容器 `/tmp` 无本次文件；暂存目录 `.stage-*` 已被 deploy.sh 收走。
+- 遗留同 §34：health 范围不一致 2、缺失部门组 9、无部门组 3（业务数据）；§24 低优先级项。
