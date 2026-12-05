@@ -148,6 +148,16 @@ final class SettingsTest extends BaseTestCase {
 		$this->assertSame('初始值', Settings::config()['root']);
 	}
 
+	public function testSaveAdvancesAtMonotonically(): void {
+		// 同一秒内的两次保存也必须让 org_config_at 变化，否则第二个人能拿旧值绕过乐观锁
+		$cfg = \OCP\Server::get(\OCP\IConfig::class);
+		$old = time() + 100;
+		$cfg->setAppValue('reports', 'org_config_at', (string)$old);
+		$out = $this->save();
+		$this->assertTrue($out['ok'], implode('；', $out['errors']));
+		$this->assertSame($old + 1, Settings::updatedAt());
+	}
+
 	/* ---------- 正常保存 ---------- */
 
 	public function testSavesValidConfig(): void {

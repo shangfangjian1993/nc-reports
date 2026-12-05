@@ -147,4 +147,20 @@ final class SettingsControllerTest extends BaseTestCase {
 		$this->assertSame(200, $this->controller('gm', $cfg)->save()->getStatus());
 		$this->assertSame(403, $this->controller('sup', $cfg)->save()->getStatus(), '保存组织配置仍要 configure');
 	}
+
+	public function testSaveRejectsStaleExpectedAt(): void {
+		// 设置页先 GET（拿 updatedAt）再 POST；另一人先保存后，本页的 at 就过期了
+		$cfg = Settings::config();
+		$this->assertSame(200, $this->controller('gm', $cfg)->save()->getStatus());
+		$stale = Settings::updatedAt();
+		\OCP\Server::get(\OCP\IConfig::class)->setAppValue('reports', 'org_config_at', (string)(time() + 5));
+
+		$cfg['root'] = '基于旧时间戳的保存';
+		$cfg['expectedAt'] = $stale;
+		$r = $this->controller('gm', $cfg)->save();
+		$this->assertSame(400, $r->getStatus(), 'expectedAt 过期时应拒绝');
+		$this->assertStringContainsString('已被他人修改', implode('', $r->getData()['messages']));
+		Settings::flush();
+		$this->assertSame('华中业务部', Settings::config()['root'], '被拒绝的保存不能覆盖配置');
+	}
 }

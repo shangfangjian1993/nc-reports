@@ -4744,6 +4744,9 @@
 		if (save) {
 			save.addEventListener('click', function () {
 				var cfg = collectSettings();
+				// 乐观锁：带上本页 GET /api/settings 时的 updatedAt。他人先保存过，
+				// 后端会拒绝这次整份覆盖，避免静默丢掉对方的改动（1.33.8）。
+				cfg.expectedAt = (SET && SET.updatedAt) || 0;
 				save.disabled = true;
 				setMsg('正在保存…');
 				api('/api/settings', 'POST', cfg).then(function () {
@@ -4753,6 +4756,21 @@
 					}, 700);
 				}).catch(function (err) {
 					save.disabled = false;
+					if (String(err.message).indexOf('已被他人修改') !== -1) {
+						setMsg('保存失败：配置已被他人修改，本次未保存。', true);
+						confirmDialog({
+							title: '配置已被他人修改',
+							body: '刚才有其他人保存了配置，本次保存没有生效。你的改动还在页面上；'
+								+ '请先复制需要保留的内容，再重新载入最新配置。',
+							okText: '重新载入',
+							cancelText: '留在当前页'
+						}).then(function (reload) {
+							if (reload) {
+								renderSettings();
+							}
+						});
+						return;
+					}
 					setMsg('保存失败：' + err.message, true);
 				});
 			});

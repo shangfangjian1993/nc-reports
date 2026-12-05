@@ -2,9 +2,9 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-05
-> 仓库版本：**1.33.7**（main `cd9159c`，已合并并上线；生产 1.33.7，见 §34；版本号以 `reports/appinfo/info.xml` 为准）
-> 本轮改动：外观回归 Nextcloud 原生（1.33.5）→ 手机原生抽屉（1.33.6）→ 内容区三处美化（1.33.7），合并 `feat/nc-native` 并上线；纯前端，无迁移。
-> 单测：`bash scripts/test.sh` → **204 tests / 790 assertions**（1.33.2 起的口径；更早的历史数字见各节）
+> 仓库版本：**1.33.8**（工作区，**未提交、未部署**；生产 1.33.7，见 §34；版本号以 `reports/appinfo/info.xml` 为准）
+> 本轮改动：设置页接上乐观锁 `expectedAt`（§36）；上一轮 1.33.5–1.33.7 已合并并上线，见 §34。
+> 单测：`bash scripts/test.sh` → **206 tests / 796 assertions**（1.33.8 新增 2 例；更早的历史数字见各节）
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -518,17 +518,18 @@ confirmDialog({
 正确做法：
 
 ```bash
-# 1. 先 GET 现有配置
-curl -s -u "$U:$T" -H 'OCS-APIRequest: true' "$B/api/settings" > /tmp/cfg.json
-# 2. 在 cfg.json 的 config 上改字段，再整份 POST 回去
+# 1. 先 GET 现有配置（响应里带 updatedAt）
+curl -s -u "$U:$T" -H 'OCS-APIRequest: true' "$B/api/settings" > /tmp/settings.json
+# 2. 取 .config 作提交体，补 expectedAt=<updatedAt>，再整份 POST 回去
 ```
 
-或者干脆别用 curl 改配置 —— 走设置页的「保存配置」按钮，它本来就是全量提交。
+或者干脆别用 curl 改配置 —— 走设置页的「保存配置」按钮，它本来就是全量提交，并自动带 `expectedAt`。
 
 **配置保护（1.32.4 工程改进）**：`POST /api/settings` 与 `/api/settings/reset` 现在**留痕 + 留备份**——
 - `Settings::save()` 整份覆盖前把**当前那份原始 `org_config` 备份到 appconfig `org_config_prev`**（reset 重置前同样备份；不改 `org_config_at` 语义）；
 - `SettingsController::save/reset` 成功后写一条 `msflreport_audit`：**`entity=settings`、`action=update|reset`、`actor_*`、`detail`**（`AuditMapper::log` 失败不挡业务）。
-- 语义**仍是整份覆盖**（缺字段=重置为默认，**不是**保留），**不是字段级 PATCH**；**无跨并发乐观锁**（`org_config_at` 仅更新时间戳，不做 CAS）——多人同时改仍 last-write-wins，建议仍「先 GET 再整份 POST」。
+- 语义**仍是整份覆盖**（缺字段=重置为默认，**不是**保留），**不是字段级 PATCH**。
+- **乐观锁（后端 1.32.5 / 前端 1.33.8）**：POST 可带 `expectedAt`（= GET 返回的 `updatedAt`，即 `org_config_at`）；与当前值不一致时返回 400「配置已被他人修改」，不会覆盖。设置页 1.33.8 起自动带上；直接 curl 不传仍向后兼容（last-write-wins），建议手工改也带。
 
 ### 5.6 视觉规范：照 Nextcloud 原生来（v1.24.0 起）
 
@@ -1969,7 +1970,7 @@ staging 配置、deepseek 远端、生产只读状态；在 1.33.0（`9a50483`�
 
 §22 与代码不一致处（不改代码，在此更正）：
 - §22 说删了 `Settings::ROLE_IDS`——**没删**，`Role` 仍用它做岗位 id 白名单。
-- §22「改了什么」漏写三项：`Settings::save` 的乐观锁 `expectedAt`（**前端没有传，目前不生效**）、`TaskApiController::moveTask` 写审计、
+- §22「改了什么」漏写三项：`Settings::save` 的乐观锁 `expectedAt`（**1.33.8 起设置页已带上 `SET.updatedAt`**）、`TaskApiController::moveTask` 写审计、
   `ReportApiController` 的「只算要写周报的人」口径（§23 已补全并记为待业务确认）。
 
 ### 1.32.4 → 1.33.0 升级演练（staging，1.32.4 = `f66330d` 全新装 + 1.32.4 种子，含 roleGroups 的旧形态配置）
@@ -2042,7 +2043,7 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - 回滚到 1.32.4：`scripts/deploy.sh --rollback 20261203191031`（纯代码，无迁移；§24 演练证实 1.33 下保存过的配置 1.32.4 也能读）。再往回：1.32.3 `--rollback 20261202231937`、1.32.2 `--rollback 20261202220219`。
 - staging：挂 main（`/vol2/1000/Projects/nc-reports/reports`），installed_version 1.33.2。
 - 清理：fnOS `/tmp/hark-1332`（门禁 / 抽查日志与响应体）已删；QNAP 主机与容器 `/tmp` 无本次文件；worktree `~/ncr-wt/credit-default` 与分支已删。
-- 遗留：health 范围不一致 2、缺失部门组 9、无部门组 3（业务数据）；乐观锁前端未传 `expectedAt`、项目页范围标签、`moveTask` 先写审计（§24 低优先级项）。
+- 遗留：health 范围不一致 2、缺失部门组 9、无部门组 3（业务数据）；乐观锁前端未传 `expectedAt`（**1.33.8 已接**）、项目页范围标签、`moveTask` 先写审计（§24 低优先级项）。
 
 ## 27. 1.33.3 布局恢复到 1.32.4、保留 1.33 风格（2026-12-03 晚，未部署）
 
@@ -2279,3 +2280,20 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 
 仓库：删除与 main 同提交的残留分支 `feat/design-tokens`（worktree 路径 `/vol1/1000/shangfangjian/ncr-wt/tokens` 已不存在，先 `git worktree prune`）。
 `deepseek/master` 仍落后 main 111 个提交，**未推送**（不在本次范围，也不应代替用户决定远端策略）。
+
+## 36. 1.33.8 设置页接上乐观锁 `expectedAt`（2026-12-05，未部署）
+
+**问题**：1.32.5 后端就支持 `Settings::save($in['expectedAt'])`，但设置页从未传过，等于空转——两个管理员同时编辑时，后保存的一方仍会整份覆盖前者，且没有任何提示。
+
+**改动（JS / `Settings.php` / `info.xml`，无迁移、无接口变化）**：
+- `renderSettings()` 本来就把 `GET /api/settings` 的响应存进 `SET`（含 `updatedAt`）；保存时 `cfg.expectedAt = SET.updatedAt`。
+- 后端 `org_config_at` 与 `expectedAt` 不一致 → 400「配置已被他人修改，请刷新后重试」，不写配置。
+- 前端识别该错误后弹出「配置已被他人修改」：可「重新载入」（丢弃本页改动、重新 GET）或「留在当前页」（保留改动，便于先复制）。非冲突错误仍走原来的单行提示。
+- `Settings::save` 写入 `org_config_at` 改为**严格递增**（`max(time(), 当前值 + 1)`）：原来纯 `time()` 在同一秒内的两次保存会得到相同值，第二个人拿旧 `expectedAt` 仍能通过，锁会漏。
+- 保存成功仍整页刷新；`info.xml` 1.33.8（浏览器缓存随版本刷新）。
+
+**新增测试**：`SettingsControllerTest::testSaveRejectsStaleExpectedAt`（旧 at 的 POST 返回 400 且配置未被覆盖）、`SettingsTest::testSaveAdvancesAtMonotonically`（同一时间戳下保存后 at 必须 +1）。
+
+**验证**：PHPUnit **206 tests / 796 assertions** 全绿（PHP 8.4.28 与 8.5.13 各跑一遍；1.33.7 为 204 / 790）；`node --check reports/js/app.js` 通过；`scripts/sanity.sh` 静态部分通过。
+
+**上线（若做）**：纯代码，无迁移；deploy 清单 48 个文件（修改 `info.xml`、`js/app.js`、`lib/Service/Settings.php`），回滚用 deploy.sh 备份回 1.33.7。

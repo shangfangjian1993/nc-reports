@@ -257,7 +257,11 @@ class Settings {
 			self::KEY,
 			(string)json_encode($clean, JSON_UNESCAPED_UNICODE)
 		);
-		$config->setAppValue(Application::APP_ID, self::KEY_AT, (string)time());
+		// 每次保存都让 org_config_at 严格递增：只用 time() 时，同一秒内的两次保存会拿到同一个值，
+		// 第二个人拿着旧 expectedAt 也能通过，乐观锁就漏了（1.33.8）。
+		$now = time();
+		$currentAt = (int)$config->getAppValue(Application::APP_ID, self::KEY_AT, '0');
+		$config->setAppValue(Application::APP_ID, self::KEY_AT, (string)max($now, $currentAt + 1));
 		self::$cache = null;
 		return ['ok' => true, 'errors' => []];
 	}
