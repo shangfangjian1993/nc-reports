@@ -1,10 +1,10 @@
 # 接手文档 · Nextcloud「周报与项目」应用
 
 > 写给：下一个接手这个项目的 agent / 开发者
-> 文档时间：2026-12-02
-> 仓库版本：**1.32.5**（本轮工程改进在工作区，**未提交、未部署**；生产仍是 1.32.4，见 §17–§21；版本号以 `reports/appinfo/info.xml` 为准）
-> 本轮改动：CSS 收敛+去重（须升版本，已升 1.32.5）、行尾统一 `.gitattributes`+LF、PHP 版本收敛（`<php min-version="8.4">`，8.4/8.5 实测）、PHPUnit 13.4 notice 清零（`createStub`）、`POST /api/settings|reset` **留痕 `entity=settings` + `org_config_prev` 备份**、文档去漂移+**`HANDOFF-v1.19.md`→`HANDOFF.md`**。
-> 单测：`bash scripts/test.sh` → **209 tests / 802 assertions**（1.32.4 基线 208/798 + 本轮文档/工程改动 +1；不再在正文硬编码历史数字）
+> 文档时间：2026-12-05
+> 仓库版本：**1.33.7**（main `cd9159c`，已合并并上线；生产 1.33.7，见 §34；版本号以 `reports/appinfo/info.xml` 为准）
+> 本轮改动：外观回归 Nextcloud 原生（1.33.5）→ 手机原生抽屉（1.33.6）→ 内容区三处美化（1.33.7），合并 `feat/nc-native` 并上线；纯前端，无迁移。
+> 单测：`bash scripts/test.sh` → **204 tests / 790 assertions**（1.33.2 起的口径；更早的历史数字见各节）
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -1517,19 +1517,21 @@ flock ~/ncr-staging/.lock -c "$WT/scripts/staging-up.sh $WT/reports && $WT/scrip
 | `POST /api/settings` | configure | 新增校验：`creditDept` 非空时组必须存在、`staffGroups` 每个组必须存在，否则 400 + 可读错误 |
 
 设置页「人员归属」：岗位列显示每条岗位标签；「调整」里部门单独保存，岗位条目即时增删（只有 sysadmin 看得到删除 × 与「加岗位」）。
-「配置体检」里多了六类清单；「岗位与组名」改为「成员池、信审组与旧岗位组名」（旧组名只用于导入与体检）。
+「配置体检」五类清单（缺失组 / 无部门 / 无主管 / 范围不一致 / 失效岗位）。设置页的旧岗位组名编辑块已在 1.32.5–1.33.1 移除，区块改名「成员池与信审组」。
 
-### 一次性导入 `occ reports:roles:import`
+### 一次性导入 `occ reports:roles:import`（1.32.0–1.32.4；1.32.5 起已移除）
+
+> **现状（1.32.5+）**：命令、`RoleImporter`、`LegacyRoleGroups`、升级自动导入 `AutoImportRoles` 均已删除；岗位只能在设置页由 sysadmin 增删。下面保留 1.32.0–1.32.4 的操作记录，仅供回看，**不要在 1.33.x 上执行**。
 
 ```bash
+# 仅 1.32.0–1.32.4 存在；1.32.5 起 occ 会报 command not found
 docker exec -u www-data nextcloud php occ reports:roles:import --dry-run   # 打印 uid → 岗位(范围) 对照，不写表
 docker exec -u www-data nextcloud php occ reports:roles:import             # 写表（幂等，已有的不重复写，每条写审计，操作人 occ）
 ```
 
 - 按 1.31.7 的旧解析把**每个**能识别的岗位组导成一条（兼岗：`业务主管-湖北二部` + `业务主管-湖北三部` → 两条，1.31 只取其一）。
 - 跳过：NC 管理员、信审排除组成员、范围落不到合规值的（如「业务主管」但没有部门组 → 列出原因，运行时按客户经理）。
-- **旧岗位组不删**：回滚到 1.31.7 还要用。用户确认后再在 Nextcloud 里删（体检「残留旧岗位组」会列出来）。
-- 命令名按 app id 取 `reports:…`（简报里的 `msfl-report:roles:import` 是示意，Nextcloud 惯例是 `<appid>:`）。
+- 旧岗位组当时不删（回滚到 1.31.7 还要用）；生产上的旧岗位组已在 §17 清理。
 
 ### 上线 / 回滚要点
 
@@ -1795,12 +1797,12 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
   旧岗位组名折叠；二级标签选中态修正（核心 button 底色盖住未选中项）。
 - 去掉不再使用的 `data-group-plan` / `GROUP_PLAN`。
 
-### 未决（需要业务定）
+### 未决（后续已全部关闭）
 
-1. 客户经理现在通过「已投 A / 目标 B」能看到本部门投放合计（以前看到的是错的、被低估的数）。不想给看就让只担任客户经理的人不显示部门目标（改 `Target::rateFor` 一处）。
-2. 总监 / 渠道等不写周报岗位的历史周报仍计入「本周投放」KPI；达成率只认三级部门，不含它们。
-3. 空值写法「暂无」与「—」不统一（视觉风格）。
-4. 旧岗位组名配置（生产已删旧岗位组）是否整块删掉，连同导入命令。
+1. 客户经理看部门投放合计 → **给看**（保持 `Target::rateFor` 并集口径，未改代码）。
+2. 不写周报岗位的历史周报是否计入 KPI → **不计入**（1.32.5 起 `ReportDuty::dueReportsOf`，§25 决定 1 关闭）。
+3. 空值写法 → **统一「—」**（1.32.5 `kpiNum`）。
+4. 旧岗位组名配置 → **整块移除**（1.32.5，§22）。
 
 ### 测试与 staging
 
@@ -1841,7 +1843,7 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
 | 位置 | 改动 |
 |---|---|
 | `org_config` 结构 | 去掉 `roleGroups` 字段，变成 `{root, creditDept, staffGroups, tree}` |
-| `Settings` | 删 `roleGroups()` / `ROLE_IDS` 及相关分支；新增 `KEY_PREV = 'org_config_prev'`，**整份覆盖前先存一份旧配置，可恢复**（留痕走 `audit entity=settings`） |
+| `Settings` | 删 `roleGroups()` / `roleAliasIndex()` 及相关分支（**`ROLE_IDS` 保留**，`Role::scopeError` 仍用它做岗位 id 白名单）；新增 `KEY_PREV = 'org_config_prev'`，**整份覆盖前先存一份旧配置，可恢复**（留痕走 `audit entity=settings`） |
 | 删除 | `Service/RoleImporter.php`、`Service/LegacyRoleGroups.php`、`Migration/AutoImportRoles.php`、`Command/ImportRoles.php` |
 | `info.xml` | 去掉 `<repair-steps>`（AutoImportRoles）与 `<commands>`（ImportRoles）；新增 `<php min-version="8.4"/>` |
 | `Role` / `Membership` / `Audit` / `Report` / `ReportApiController` / `SettingsController` | 随之调整 |
@@ -1871,9 +1873,9 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
 因此覆盖前的 `org_config_prev` 是回滚依据。回滚到 1.32.4：`scripts/deploy.sh --rollback <备份目录>`，
 必要时把 `org_config_prev` 写回 `org_config`。
 
-### 遗留
+### 遗留（已关闭）
 
-- §20 未决 2（不写周报岗位的历史周报仍计入本周投放 KPI）、未决 3（「暂无」与「—」不统一）仍待业务定。
+- §20 未决 2（历史周报是否计入 KPI）已在 §25 决定「不计入」；未决 3（「暂无」/「—」）已在 1.32.5 统一为「—」；未决 1（客户经理看部门合计）决定「给看」；未决 4 即本节。
 
 ## 23. 1.33.0 视觉打磨（设计系统层 ui.css）+ 并入 1.32.5 与其修复（2026-12-03，未部署）
 
@@ -1914,7 +1916,7 @@ docker exec -u www-data nextcloud php occ reports:roles:import             # 写
 | 1.32.5「只算要写周报的人」只改了概览，团队周报 weekStats 仍算进总监等人的历史周报 | permcheck 13 格不符（团队周报 900 ≠ 概览 0，打破 1.32.4「团队周报 = 概览」） | 新增 `ReportDuty::dueReportsOf`，概览与团队周报共用 |
 | 1.32.5 把全辖达成率分子 `$allWeekReports` 按「我能看到的成员」筛 | 回退了 1.32.4 修掉的「客户经理看到的部门达成率分子只剩本人」 | 按全部成员（`$allMembers`）筛 |
 
-> 口径提醒：「不写周报岗位（总监 / gm 等）交过的历史周报不计入任何业绩合计」是 1.32.5 代码里定下的，§22 的「遗留」却写着「未决 2 仍待业务定」。1.33.0 只是让两页一致；若业务决定要算进去，改 `ReportDuty::dueReportsOf` 一处即可（概览、团队周报同时生效），permcheck 两处期望同步改回。
+> 口径提醒：「不写周报岗位（总监 / gm 等）交过的历史周报不计入任何业绩合计」是 1.32.5 代码里定下的，§25 已正式确认。若以后业务要改回计入，改 `ReportDuty::dueReportsOf` 一处即可（概览、团队周报同时生效），permcheck 两处期望同步改回。
 
 ### 12-03 收尾时 390 宽复查修掉的展示问题（0a11b16、f75a996）
 
@@ -2175,9 +2177,9 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - KPI 大数字 28 / 600：原生没有对应组件，保留。
 - 截图环境是 Linux 的 Noto Sans CJK；Mac / Windows 用户看到的是 NC 的系统字体栈（苹方 / 微软雅黑），粗体层次更明显。
 
-### 待定
-- 用户确认后再在 NAS main 上 `git merge --no-ff feat/nc-native`，删 worktree 与分支。**staging 现挂本分支**（1.33.5）；切回 main：`flock ~/ncr-staging/.lock -c 'bash /vol2/1000/Projects/nc-reports/scripts/staging-up.sh /vol2/1000/Projects/nc-reports/reports'`（版本后退会自动把 installed_version 设回 1.33.4）。
-- 上线（需用户另行批准）：纯前端，无迁移；deploy 清单 49 → 48（删除 `css/feishu.css`；修改 `info.xml`、`templates/main.php`、`css/ui.css`、`css/style.css`、`js/app.js`）。回滚用 deploy.sh 生成的备份回 1.33.4。
+### 待定（已关闭）
+
+- 已随 `feat/nc-native` 合并并上线 1.33.7，见 §34；worktree 与分支已删，staging 已切回 main。
 
 ## 32. 1.33.6 手机端导航 / 交互也改成 Nextcloud 原生（2026-12-05 凌晨；已合并，12-05 已上线生产，见 §34）
 
@@ -2213,9 +2215,9 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - 宽屏仍没有原生左栏的「收起左栏」按钮（用户要求宽屏外观不变）。
 - 其余（下拉、复选框、表格字号、KPI 大数字、截图字体）同 §31。
 
-### 待定
-- 用户确认后在 NAS main 上 `git merge --no-ff feat/nc-native`（含 1.33.5 + 1.33.6），删 worktree 与分支；staging 切回 main 冒烟。**staging 现挂本分支 1.33.6**；切回 main：`flock ~/ncr-staging/.lock -c 'bash /vol2/1000/Projects/nc-reports/scripts/staging-up.sh /vol2/1000/Projects/nc-reports/reports'`。
-- 上线需用户另行批准：纯前端、无迁移；deploy 清单 48 个文件（删 `css/feishu.css`；改 `info.xml`、`templates/main.php`、`css/ui.css`、`css/style.css`、`js/app.js`），回滚用 deploy.sh 备份回 1.33.4。
+### 待定（已关闭）
+
+- 已随 `feat/nc-native` 合并并上线 1.33.7，见 §34；worktree 与分支已删，staging 已切回 main。
 
 ## 33. 1.33.7 内容区三处美化（2026-12-05 凌晨；已合并，12-05 已上线生产，见 §34）
 
@@ -2234,8 +2236,9 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - 截图（只截必要的）：gm 概览 1440 浅 / 深、390 浅，am 概览 390；另对 dir_hb 390 / 1440、gm 360 / 600 / 1023 做 DOM 检查不存图。横向溢出 0、截断 0、数字 / 标签折行 0、JS 报错 0；1440 三个数字列右缘逐行对齐（1016 / 1200 / 1384）。截图脚本：沙箱 `cp-src/shot.py`（NAS 临时目录已删）。
 - 对比图「1.33.6 | 1.33.7」1440 与 390：沙箱 `content-polish-compare/`。
 
-### 待定
-- 同 §32：用户确认后在 NAS main 上 `git merge --no-ff feat/nc-native`（1.33.5–1.33.7），删 worktree 与分支，staging 切回 main 冒烟；上线另行批准（纯前端、无迁移）。
+### 待定（已关闭）
+
+- 已随 `feat/nc-native` 合并并上线 1.33.7，见 §34；worktree 与分支已删，staging 已切回 main。
 
 
 ## 34. 合并 feat/nc-native 并生产上线 1.33.7（2026-12-05 02:47–03:10）
@@ -2258,3 +2261,21 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - staging：挂 main（`/vol2/1000/Projects/nc-reports/reports`），installed_version 1.33.7。
 - 清理：fnOS `/tmp/hark-1337`（日志、抽查脚本与响应体）已删；QNAP 主机与容器 `/tmp` 无本次文件；暂存目录 `.stage-*` 已被 deploy.sh 收走。
 - 遗留同 §30：health 范围不一致 2、缺失部门组 9、无部门组 3（业务数据）；§24 低优先级项。
+
+## 35. 文档与仓库清理（2026-12-05）
+
+只改文档 / 仓库，不动代码、不动生产、不升版本。发现并修正的漂移：
+
+| 位置 | 原样 | 改为 |
+|---|---|---|
+| 文档头 | 1.32.5，「工作区未提交、未部署」 | 1.33.7（main `cd9159c`，已上线，见 §34） |
+| §14 配置体检 | 「六类清单 + 旧岗位组名区块」 | 五类清单；旧组名区块已移除 |
+| §14 一次性导入 | 仍把 `occ reports:roles:import` 当现役操作 | 标注 1.32.5 起已移除，仅存历史 |
+| §20 未决 | 4 项仍写「待业务定」 | 标注后续决定与关闭位置 |
+| §22 改动表 | 写「删 ROLE_IDS」 | `ROLE_IDS` 保留（§24 已有更正，正文同步） |
+| §22 遗留 | 未决 2/3 仍待定 | 指向 §25 决定 |
+| §31–§33 待定 | 仍写「待合并 / 待上线」 | 已随 §34 合并上线 |
+| `docs/STAGING.md` | 说 `org_config` 含岗位组名 | 1.32.5 起已无 `roleGroups` |
+
+仓库：删除与 main 同提交的残留分支 `feat/design-tokens`（worktree 路径 `/vol1/1000/shangfangjian/ncr-wt/tokens` 已不存在，先 `git worktree prune`）。
+`deepseek/master` 仍落后 main 111 个提交，**未推送**（不在本次范围，也不应代替用户决定远端策略）。
