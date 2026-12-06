@@ -1,0 +1,58 @@
+# Dependabot 自动依赖更新配置
+# 每周一检查 composer 依赖，自动创建 PR 升级非破坏性版本
+# 破坏性版本（major）需人工审核合并
+
+version: 2
+updates:
+  # PHP Composer 依赖
+  - package-ecosystem: "composer"
+    directory: "/reports"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 10
+    # 标签便于筛选
+    labels:
+      - "dependencies"
+      - "composer"
+      - "automated"
+    # 忽略 major 版本升级（避免破坏性变更自动合并）
+    ignore:
+      - dependency-type: "direct"
+        update-type: "version-update:semver-major"
+      - dependency-type: "indirect"
+        update-type: "version-update:semver-major"
+    # 允许自动合并 patch/minor（需 CI 通过）
+    allow:
+      - dependency-type: "direct"
+        update-type: "version-update:semver-patch"
+      - dependency-type: "direct"
+        update-type: "version-update:semver-minor"
+      - dependency-type: "indirect"
+        update-type: "version-update:semver-patch"
+      - dependency-type: "indirect"
+        update-type: "version-update:semver-minor"
+    # commit message 前缀
+    commit-message:
+      prefix: "chore(deps): "
+      prefix-development: "chore(deps-dev): "
+      include: "scope"
+
+  # GitHub Actions 自身依赖
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:30"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "github-actions"
+      - "automated"
+    commit-message:
+      prefix: "ci(deps): "
+      include: "scope"
