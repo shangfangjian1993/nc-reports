@@ -1463,7 +1463,7 @@
 						: ''))
 				+ (ME.name ? '<span class="mrf-deptchip is-role" title="' + esc(ME.hint || '') + '">' + esc(roleNames()) + '</span>' : '')
 				+ '</h2>'
-+ '<p>按板块填，明细一行一条、可增删；周五 17:00 截止，草稿随时可存，提交后仍可改。</p></div>';
++ '<p>按 3 步填写，最后预览确认；步骤条可点、可前后跳。周五 17:00 截止，提交后仍可改。</p></div>';
 			html += '<div class="mrf-moods" id="mrf-moods">';
 			MOODS.forEach(function (m) {
 				var on = (report.mood || '正常') === m;
@@ -1472,14 +1472,18 @@
 			html += '<input type="hidden" name="mood" value="' + esc(report.mood || '正常') + '">';
 			html += '</div></div>';
 
-			// 01 本周拜访
+			html += reportStepsHtml();
+
+			// ① 本周拜访
+			html += '<div class="mrf-step-panel" data-step-panel="1" tabindex="-1" aria-label="第 1 步：本周拜访">';
 			html += block('01', '本周拜访', '走访了谁、谈到什么程度', false,
 				'<div class="mrf-metrics is-2">'
 				+ metric('visitCount', '拜访家数', report.visitCount, '家', 1)
 				+ '</div>'
 				+ rowsField('visitText', '拜访明细', report.visitText));
+			html += '</div>';
 
-			// 02 本周起租
+			// ② 项目进度
 			var leaseBody = '<div class="mrf-metrics is-3">'
 				+ metric('investAmount', '投放金额', report.investAmount, '万元', 10)
 				+ metric('leaseCount', '起租笔数', report.leaseCount, '笔', 1)
@@ -1496,17 +1500,14 @@
 				leaseBody += '</div></div>';
 			}
 			leaseBody += rowsField('doneText', '其他推进', report.doneText);
-			html += block('02', '本周起租', '已落地的合同与投放', false, leaseBody);
+			html += '<div class="mrf-step-panel" data-step-panel="2" tabindex="-1" aria-label="第 2 步：项目进度" hidden>';
+			html += block('02', '项目进度', '已落地的合同、投放与其他推进', false, leaseBody);
+			html += '</div>';
 
-			// 03 下周计划
-			// 台账里「下一步动作」落在下周的，给一条提示 + 带入按钮。
-			// 做成「建议」而不是自动填 —— 用户能改能删，不会把人填错的内容直接提交上去。
+			// ③ 下周计划（含下周起租）
 			var planBody = rowsField('planText', '计划事项', report.planText);
 			var nextActs = nextWeekActions(data.projects || [], data.week);
 			if (nextActs.length) {
-				// 提示条单独拼，最后再放到编辑器上面。
-				// 别写成 planBody += '...' + planBody —— 那样右侧读到的是已拼过 chips 的
-				// planBody，提示条会被自己套自己，渲染两遍。
 				var chips = '';
 				nextActs.forEach(function (a, i) {
 					chips += '<button type="button" class="mrf-chip as-btn" data-plan-pull="' + i + '">'
@@ -1518,15 +1519,17 @@
 					+ '<div class="mrf-chips">' + chips + '</div></div>'
 					+ planBody;
 			}
-			html += block('03', '下周计划', '拟上会、拟签约、拟投放', false, planBody);
-
-			// 04 下周起租
-			html += block('04', '下周起租', '预计下周落地的合同', false,
-				'<div class="mrf-metrics is-2">'
+			var nextLeaseBody = '<div class="mrf-subblk">'
+				+ '<h4>下周起租</h4>'
+				+ '<p class="mrf-subblk-note">预计下周落地的合同</p>'
+				+ '<div class="mrf-metrics is-2">'
 				+ metric('nextLeaseCount', '预计笔数', report.nextLeaseCount, '笔', 1)
 				+ metric('nextLeaseAmount', '预计金额', report.nextLeaseAmount, '万元', 10)
 				+ '</div>'
-				+ rowsField('nextLeaseText', '预计起租明细', report.nextLeaseText));
+				+ rowsField('nextLeaseText', '预计起租明细', report.nextLeaseText)
+				+ '</div>';
+			html += '<div class="mrf-step-panel" data-step-panel="3" tabindex="-1" aria-label="第 3 步：下周计划" hidden>';
+			html += block('03', '下周计划', '拟上会、拟签约、拟投放', false, planBody + nextLeaseBody);
 
 			// 补充：风险与协作（弱化，不占板块编号）
 			html += block('', '补充：风险与协作', '选填', true,
@@ -1534,12 +1537,21 @@
 				+ field('riskText', '风险与逾期', report.riskText, '客户、金额、逾期天数、处置进展', 'short')
 				+ field('needText', '需协调支持', report.needText, '风控、法务、资金、审批', 'short')
 				+ '</div>');
-
-			html += '<div class="mrf-form-foot">';
-			html += '<span class="mrf-save-hint" id="mrf-save-hint"></span>';
-			html += '<button type="submit" class="mrf-btn ghost" data-submit="0">保存草稿</button>';
-			html += '<button type="submit" class="mrf-btn" data-submit="1">提交汇报</button>';
 			html += '</div>';
+
+			// 预览
+			html += '<div class="mrf-step-panel is-preview" data-step-panel="4" tabindex="-1" aria-label="预览并提交" hidden>';
+			html += '<div id="mrf-report-preview"></div>';
+			html += '</div>';
+
+			html += '<div class="mrf-form-foot mrf-wizard-foot" id="mrf-wizard-foot">';
+			html += '<span class="mrf-save-hint" id="mrf-save-hint"></span>';
+			html += '<div class="mrf-foot-actions">';
+			html += '<button type="button" class="mrf-btn ghost" data-step-prev hidden>上一步</button>';
+			html += '<button type="button" class="mrf-btn" data-step-next>下一步</button>';
+			html += '<button type="submit" class="mrf-btn ghost" data-submit="0" hidden>保存草稿</button>';
+			html += '<button type="submit" class="mrf-btn" data-submit="1" hidden>提交汇报</button>';
+			html += '</div></div>';
 
 			html += '</form></section>';
 
@@ -1572,7 +1584,7 @@
 			view.innerHTML = html;
 			bindMoods();
 			bindRows();
-			bindReportForm(week.key, data.myLock);
+			bindReportForm(week.key, data.myLock, report, week);
 			bindDoneTasks(done);
 			bindPlanActions(nextActs);
 			loadHistory();
@@ -2039,6 +2051,160 @@
 			+ '<div class="mrf-blk-body">' + body + '</div></section>';
 	}
 
+	/** 三步 + 预览的顶部步骤条；最后一项不是编号步骤 */
+	function reportStepsHtml() {
+		var steps = [
+			{ no: '01', label: '本周拜访' },
+			{ no: '02', label: '项目进度' },
+			{ no: '03', label: '下周计划' }
+		];
+		var html = '<nav class="mrf-steps" id="mrf-report-steps" aria-label="周报填报步骤">';
+		steps.forEach(function (s, i) {
+			html += '<button type="button" class="mrf-step' + (i === 0 ? ' is-active' : '') + '"'
+				+ ' data-step-go="' + (i + 1) + '"' + (i === 0 ? ' aria-current="step"' : '') + '>'
+				+ '<span class="mrf-step-no">' + s.no + '</span>'
+				+ '<span class="mrf-step-name">' + s.label + '</span></button>';
+		});
+		html += '<button type="button" class="mrf-step is-preview" data-step-go="4">'
+			+ '<span class="mrf-step-name">预览</span></button>';
+		html += '</nav>';
+		return html;
+	}
+
+	function projectNameById(id) {
+		if (!id) {
+			return '';
+		}
+		for (var i = 0; i < LINK_PROJECTS.length; i++) {
+			if (String(LINK_PROJECTS[i].id) === String(id)) {
+				return LINK_PROJECTS[i].name || '';
+			}
+		}
+		return '';
+	}
+
+	/** 预览里的明细表：只读，手机上按卡片展开 */
+	function previewRowsHtml(name, text) {
+		var rows = splitRows(text || '');
+		if (!rows.length) {
+			return '<p class="mrf-preview-empty">未填写</p>';
+		}
+		var cols = ROW_COLS[name] || ['内容'];
+		var html = '<table class="mrf-preview-table"><thead><tr>';
+		cols.forEach(function (c) {
+			var spec = typeof c === 'string' ? { label: c, type: 'text' } : c;
+			html += '<th>' + esc(spec.label) + '</th>';
+		});
+		html += '</tr></thead><tbody>';
+		rows.forEach(function (cells) {
+			html += '<tr>';
+			cols.forEach(function (c, i) {
+				var spec = typeof c === 'string' ? { label: c, type: 'text' } : c;
+				var value = (cells && cells[i]) || '';
+				var textValue = '—';
+				if (value) {
+					textValue = spec.type === 'project'
+						? esc(projectNameById(value) || '—')
+						: esc(value);
+				}
+				html += '<td data-label="' + esc(spec.label) + '">' + textValue + '</td>';
+			});
+			html += '</tr>';
+		});
+		return html + '</tbody></table>';
+	}
+
+	function previewMetricHtml(label, value) {
+		return '<div class="mrf-preview-metric"><span>' + esc(label) + '</span><b>' + value + '</b></div>';
+	}
+
+	function previewTextHtml(label, value) {
+		return '<div class="mrf-preview-text"><span>' + esc(label) + '</span><p>'
+			+ esc(value).replace(/\n/g, '<br>') + '</p></div>';
+	}
+
+	function previewBlockHtml(step, no, title, body, lock) {
+		var action = lock && lock.locked
+			? '<span class="mrf-preview-readonly">只读</span>'
+			: '<button type="button" class="mrf-btn ghost sm" data-step-edit="' + step + '">修改</button>';
+		return '<section class="mrf-preview-block">'
+			+ '<div class="mrf-preview-head"><span class="mrf-blk-no">' + no + '</span>'
+			+ '<h3>' + esc(title) + '</h3>' + action + '</div>'
+			+ body + '</section>';
+	}
+
+	/** 预览页：只读展示三步内容，数据直接读当前表单，未保存的修改也能看到 */
+	function reportPreviewHtml(form, week, lock) {
+		var rows = collectRows(form);
+		var status = (lock && lock.status) || '';
+		var pill = 'mute';
+		if (status === 'submitted' || status === 'closed') {
+			pill = 'ok';
+		} else if (status === 'returned') {
+			pill = 'wait';
+		} else if (status === 'draft') {
+			pill = 'info';
+		}
+		var label = (lock && lock.label) || (status === 'submitted' ? '已提交' : '预览');
+		var hint = (lock && lock.hint) || '请确认以下内容，确认无误后提交。';
+		var mood = form.mood.value || '正常';
+		var visitCount = parseInt(form.visitCount.value, 10) || 0;
+		var investAmount = parseInt(form.investAmount.value, 10) || 0;
+		var leaseCount = parseInt(form.leaseCount.value, 10) || 0;
+		var approveCount = parseInt(form.approveCount.value, 10) || 0;
+		var nextLeaseCount = parseInt(form.nextLeaseCount.value, 10) || 0;
+		var nextLeaseAmount = parseInt(form.nextLeaseAmount.value, 10) || 0;
+
+		var html = '<div class="mrf-preview-status">'
+			+ '<span class="mrf-pill ' + pill + '">' + esc(label) + '</span>'
+			+ '<p>' + esc(hint) + '</p>'
+			+ '<span class="mrf-preview-mood">' + esc(week && week.label ? week.label : '')
+			+ ' · 本周状态：<b>' + esc(mood) + '</b></span></div>';
+
+		html += previewBlockHtml(1, '01', '本周拜访',
+			'<div class="mrf-preview-metrics is-2">'
+			+ previewMetricHtml('拜访家数', numUnit(visitCount, ' 家'))
+			+ '</div>'
+			+ '<h4 class="mrf-preview-sub">拜访明细</h4>'
+			+ previewRowsHtml('visitText', rows.visitText),
+			lock);
+
+		html += previewBlockHtml(2, '02', '项目进度',
+			'<div class="mrf-preview-metrics">'
+			+ previewMetricHtml('投放金额', numUnit(investAmount, ' 万元'))
+			+ previewMetricHtml('起租笔数', numUnit(leaseCount, ' 笔'))
+			+ previewMetricHtml('批复 / 上会', numUnit(approveCount, ' 笔'))
+			+ '</div>'
+			+ '<h4 class="mrf-preview-sub">起租明细</h4>'
+			+ previewRowsHtml('leaseText', rows.leaseText)
+			+ '<h4 class="mrf-preview-sub">其他推进</h4>'
+			+ previewRowsHtml('doneText', rows.doneText),
+			lock);
+
+		var plan = '<h4 class="mrf-preview-sub">计划事项</h4>'
+			+ previewRowsHtml('planText', rows.planText)
+			+ '<h4 class="mrf-preview-sub">下周起租</h4>'
+			+ '<div class="mrf-preview-metrics is-2">'
+			+ previewMetricHtml('预计笔数', numUnit(nextLeaseCount, ' 笔'))
+			+ previewMetricHtml('预计金额', numUnit(nextLeaseAmount, ' 万元'))
+			+ '</div>'
+			+ previewRowsHtml('nextLeaseText', rows.nextLeaseText);
+		var risk = form.riskText ? form.riskText.value : '';
+		var need = form.needText ? form.needText.value : '';
+		if (risk || need) {
+			plan += '<h4 class="mrf-preview-sub">补充：风险与协作</h4>';
+			if (risk) {
+				plan += previewTextHtml('风险与逾期', risk);
+			}
+			if (need) {
+				plan += previewTextHtml('需协调支持', need);
+			}
+		}
+		html += previewBlockHtml(3, '03', '下周计划', plan, lock);
+
+		return html;
+	}
+
 	function bindMoods() {
 		var box = document.getElementById('mrf-moods');
 		if (!box) {
@@ -2054,6 +2220,7 @@
 				if (input) {
 					input.value = btn.dataset.mood;
 				}
+				box.dispatchEvent(new Event('mrf:refresh-preview', { bubbles: true }));
 			});
 		});
 	}
@@ -2177,80 +2344,253 @@
 		});
 	}
 
-	function bindReportForm(weekKey, lock) {
+	/** 进页面时停在哪一步：已提交 / 已封存 / 已截止 → 预览；已退回 → 回第一步改 */
+	function reportInitialStep(lock, report) {
+		lock = lock || {};
+		if (lock.status === 'returned') {
+			return 1;
+		}
+		if (lock.status === 'submitted' || lock.status === 'closed' || lock.status === 'locked') {
+			return 4;
+		}
+		if (lock.locked || lock.submitted) {
+			return 4;
+		}
+		if (report && report.submittedAt && lock.status !== 'returned') {
+			return 4;
+		}
+		return 1;
+	}
+
+	function bindReportForm(weekKey, lock, report, week) {
 		var form = document.getElementById('mrf-report-form');
 		if (!form) {
 			return;
 		}
 		lock = lock || {};
-		if (lock.locked) {
+		report = report || {};
+		var state = { step: 1, lock: lock };
+		var hint = document.getElementById('mrf-save-hint');
+		var saveBtn = form.querySelector('button[data-submit="0"]');
+		var submitBtn = form.querySelector('button[data-submit="1"]');
+		var prevBtn = form.querySelector('[data-step-prev]');
+		var nextBtn = form.querySelector('[data-step-next]');
+
+		function applyLock() {
+			if (!state.lock.locked) {
+				return;
+			}
 			var holder = document.getElementById('mrf-report-locked');
 			if (holder) {
-				holder.innerHTML = '<div class="mrf-notice is-lock"><b>' + esc(lock.label || '已锁定')
-					+ (lock.closed ? '<small class="mrf-closed">' + esc(lock.closedLabel || '已截止') + '</small>' : '')
-					+ '</b><span>' + esc(lock.hint || '') + '</span></div>';
+				holder.innerHTML = '<div class="mrf-notice is-lock"><b>' + esc(state.lock.label || '已锁定')
+					+ (state.lock.closed ? '<small class="mrf-closed">' + esc(state.lock.closedLabel || '已截止') + '</small>' : '')
+					+ '</b><span>' + esc(state.lock.hint || '') + '</span></div>';
 			}
-			form.querySelectorAll('input, select, textarea, button').forEach(function (el) {
+			form.querySelectorAll('input, select, textarea').forEach(function (el) {
 				el.disabled = true;
 			});
-			return;
+			form.querySelectorAll('button').forEach(function (btn) {
+				// 步骤条和上一页/下一页仍然可用，锁定只读也能翻看
+				if (btn.matches('[data-step-go], [data-step-prev], [data-step-next]')) {
+					return;
+				}
+				btn.disabled = true;
+			});
 		}
-		form.addEventListener('submit', function (e) {
-			e.preventDefault();
-			var submitter = e.submitter;
-			var isSubmit = !!(submitter && submitter.dataset && submitter.dataset.submit === '1');
-			var btn = submitter || form.querySelector('button[data-submit="1"]');
-			btn.disabled = true;
-			btn.textContent = '保存中…';
-			var rows = collectRows(form);
-			var payload = {
-				weekKey: weekKey,
-				doneText: rows.doneText || '',
-				planText: rows.planText || '',
-				riskText: form.riskText.value,
-				needText: form.needText.value,
-				mood: form.mood.value,
-				investAmount: parseInt(form.investAmount.value, 10) || 0,
-				leaseCount: parseInt(form.leaseCount.value, 10) || 0,
-				approveCount: parseInt(form.approveCount.value, 10) || 0,
-				visitCount: parseInt(form.visitCount.value, 10) || 0,
-				visitText: rows.visitText || '',
-				leaseText: rows.leaseText || '',
-				nextLeaseCount: parseInt(form.nextLeaseCount.value, 10) || 0,
-				nextLeaseAmount: parseInt(form.nextLeaseAmount.value, 10) || 0,
-				nextLeaseText: rows.nextLeaseText || '',
-				submit: isSubmit ? true : false
-			};
-			api('/api/report', 'POST', payload).then(function (res) {
-				toast(isSubmit ? '已提交' : '已保存');
-				var hint = document.getElementById('mrf-save-hint');
-				if (hint) {
-					hint.textContent = (isSubmit ? '已提交' : '已保存') + ' · ' + new Date().toLocaleTimeString();
-				}
-				btn.disabled = false;
-				btn.textContent = isSubmit ? '提交汇报' : '保存草稿';
-				var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]');
-				if (other) {
-					other.disabled = false;
-				}
-				if (isSubmit && res && res.lock) {
-					var holder = document.getElementById('mrf-report-locked');
-					if (holder) {
-						holder.innerHTML = '<div class="mrf-notice is-lock"><b>' + esc(res.lock.label)
-							+ (res.lock.closed ? '<small class="mrf-closed">' + esc(res.lock.closedLabel || '已截止') + '</small>' : '')
-							+ '</b><span>' + esc(res.lock.hint) + '</span></div>';
-					}
-				}
-			}).catch(function (err) {
-				toast('保存失败：' + err.message, true);
-				btn.disabled = false;
-				btn.textContent = isSubmit ? '提交汇报' : '保存草稿';
-				var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]');
-				if (other) {
-					other.disabled = false;
+
+		function refreshPreview() {
+			var box = document.getElementById('mrf-report-preview');
+			if (box) {
+				box.innerHTML = reportPreviewHtml(form, week, state.lock);
+			}
+		}
+
+		function scrollToForm() {
+			var scroller = document.querySelector('.mrf-scroller');
+			if (!scroller) {
+				form.scrollIntoView({ block: 'start' });
+				return;
+			}
+			var offset = form.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+			var top = Math.max(0, scroller.scrollTop + offset - 8);
+			if (typeof scroller.scrollTo === 'function') {
+				scroller.scrollTo({ top: top, behavior: REDUCE ? 'auto' : 'smooth' });
+			} else {
+				scroller.scrollTop = top;
+			}
+		}
+
+		function setStep(step, opts) {
+			opts = opts || {};
+			step = Math.max(1, Math.min(4, parseInt(step, 10) || 1));
+			state.step = step;
+
+			form.querySelectorAll('[data-step-panel]').forEach(function (panel) {
+				panel.hidden = String(panel.dataset.stepPanel) !== String(step);
+			});
+			form.querySelectorAll('[data-step-go]').forEach(function (btn) {
+				var on = String(btn.dataset.stepGo) === String(step);
+				btn.classList.toggle('is-active', on);
+				if (on) {
+					btn.setAttribute('aria-current', 'step');
+				} else {
+					btn.removeAttribute('aria-current');
 				}
 			});
+
+			if (prevBtn) {
+				prevBtn.hidden = step === 1;
+			}
+			if (nextBtn) {
+				nextBtn.hidden = step === 4;
+				nextBtn.textContent = step === 3 ? '预览' : '下一步';
+			}
+
+			var onPreview = step === 4 && !state.lock.locked;
+			if (saveBtn) {
+				saveBtn.hidden = !onPreview;
+				saveBtn.disabled = !onPreview;
+			}
+			if (submitBtn) {
+				submitBtn.hidden = !onPreview;
+				submitBtn.disabled = !onPreview;
+			}
+			if (!state.lock.locked) {
+				form.querySelectorAll('.mrf-mood').forEach(function (btn) {
+					btn.disabled = step === 4;
+				});
+			}
+			if (step === 4) {
+				refreshPreview();
+			}
+
+			if (hint && !opts.keepHint) {
+				if (step === 4 && state.lock.locked) {
+					hint.textContent = '只读预览 · 该周已锁定';
+				} else if (step === 4) {
+					hint.textContent = '请确认内容后提交';
+				} else if (state.lock.locked) {
+					hint.textContent = '第 ' + step + ' / 3 步 · 只读';
+				} else {
+					hint.textContent = '第 ' + step + ' / 3 步 · 内容将在预览页一次性提交';
+				}
+			}
+
+			if (opts.focus !== false) {
+				var panel = form.querySelector('[data-step-panel="' + step + '"]');
+				if (panel && typeof panel.focus === 'function') {
+					panel.focus({ preventScroll: true });
+				}
+			}
+			if (opts.scroll !== false) {
+				scrollToForm();
+			}
+		}
+
+		form.addEventListener('mrf:refresh-preview', function () {
+			if (state.step === 4) {
+				refreshPreview();
+			}
 		});
+
+		form.addEventListener('click', function (e) {
+			var go = e.target.closest('[data-step-go]');
+			if (go) {
+				setStep(parseInt(go.dataset.stepGo, 10), {});
+				return;
+			}
+			var edit = e.target.closest('[data-step-edit]');
+			if (edit) {
+				setStep(parseInt(edit.dataset.stepEdit, 10), {});
+				return;
+			}
+			var prev = e.target.closest('[data-step-prev]');
+			if (prev) {
+				setStep(state.step - 1, {});
+				return;
+			}
+			var next = e.target.closest('[data-step-next]');
+			if (next) {
+				setStep(state.step + 1, {});
+			}
+		});
+
+		applyLock();
+
+		if (!state.lock.locked) {
+			form.addEventListener('submit', function (e) {
+				e.preventDefault();
+				// 前 3 步没有提交按钮；回车也不能偷偷提交
+				if (state.step !== 4) {
+					return;
+				}
+				var submitter = e.submitter;
+				if (!submitter || !submitter.dataset
+					|| (submitter.dataset.submit !== '0' && submitter.dataset.submit !== '1')) {
+					return;
+				}
+				var isSubmit = submitter.dataset.submit === '1';
+				var btn = submitter;
+				btn.disabled = true;
+				btn.textContent = '保存中…';
+				var rows = collectRows(form);
+				var payload = {
+					weekKey: weekKey,
+					doneText: rows.doneText || '',
+					planText: rows.planText || '',
+					riskText: form.riskText.value,
+					needText: form.needText.value,
+					mood: form.mood.value,
+					investAmount: parseInt(form.investAmount.value, 10) || 0,
+					leaseCount: parseInt(form.leaseCount.value, 10) || 0,
+					approveCount: parseInt(form.approveCount.value, 10) || 0,
+					visitCount: parseInt(form.visitCount.value, 10) || 0,
+					visitText: rows.visitText || '',
+					leaseText: rows.leaseText || '',
+					nextLeaseCount: parseInt(form.nextLeaseCount.value, 10) || 0,
+					nextLeaseAmount: parseInt(form.nextLeaseAmount.value, 10) || 0,
+					nextLeaseText: rows.nextLeaseText || '',
+					submit: isSubmit
+				};
+				api('/api/report', 'POST', payload).then(function (res) {
+					var stamp = new Date().toLocaleTimeString();
+					toast(isSubmit ? '已提交' : '已保存');
+					btn.disabled = false;
+					btn.textContent = isSubmit ? '提交汇报' : '保存草稿';
+					var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]');
+					if (other) {
+						other.disabled = false;
+					}
+					if (res && res.lock) {
+						state.lock = res.lock;
+					}
+					if (isSubmit) {
+						applyLock();
+						setStep(4, { keepHint: true, focus: false, scroll: false });
+						if (hint) {
+							hint.textContent = '已提交 · ' + stamp;
+						}
+					} else {
+						if (state.step === 4) {
+							refreshPreview();
+						}
+						if (hint) {
+							hint.textContent = '已保存 · ' + stamp;
+						}
+					}
+				}).catch(function (err) {
+					toast('保存失败：' + err.message, true);
+					btn.disabled = false;
+					btn.textContent = isSubmit ? '提交汇报' : '保存草稿';
+					var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]');
+					if (other) {
+						other.disabled = false;
+					}
+				});
+			});
+		}
+
+		setStep(reportInitialStep(state.lock, report), { focus: false, scroll: false });
 	}
 
 	function loadHistory() {
@@ -2302,6 +2642,7 @@
 							b.classList.toggle('is-on', b.dataset.mood === (target.mood || '正常'));
 						});
 					}
+					form.dispatchEvent(new Event('mrf:refresh-preview', { bubbles: true }));
 					form.scrollIntoView({ behavior: 'smooth', block: 'center' });
 					toast('已回填 ' + target.label + ' 的内容，修改后请重新保存');
 				});
