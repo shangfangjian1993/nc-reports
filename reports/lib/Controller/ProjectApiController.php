@@ -13,6 +13,7 @@ use OCA\MsflReport\Db\Report;
 use OCA\MsflReport\Db\ReportMapper;
 use OCA\MsflReport\Db\Task;
 use OCA\MsflReport\Db\TaskMapper;
+use OCA\MsflReport\Service\DataMasker;
 use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\ReportLock;
@@ -64,6 +65,7 @@ class ProjectApiController extends BaseApiController {
 		StageLogMapper $stageLogMapper,
 		RoleStore $roleStore,
 		private ReportMapper $reportMapper,
+		private DataMasker $dataMasker,
 
 	) {
 		parent::__construct(
@@ -351,7 +353,7 @@ class ProjectApiController extends BaseApiController {
 		}
 		$out = [];
 		foreach ($this->auditMapper->findByEntity(Audit::ENTITY_PROJECT, $id, 50) as $a) {
-			$out[] = $a->toApi();
+			$out[] = $this->dataMasker->audit($a->toApi());
 		}
 		return new JSONResponse(['audit' => $out]);
 	}
@@ -437,14 +439,14 @@ class ProjectApiController extends BaseApiController {
 	 * @return array<int, array>
 	 */
 	/**
-	 * 留痕转成给前端的数组。
+	 * 留痕转成给前端的数组（已脱敏）。
 	 *
 	 * @return array<int, array>
 	 */
 	protected function auditRows(string $entity, int $entityId): array {
 		$out = [];
 		foreach ($this->auditMapper->findByEntity($entity, $entityId, 50) as $a) {
-			$out[] = $a->toApi();
+			$out[] = $this->dataMasker->audit($a->toApi());
 		}
 		return $out;
 	}

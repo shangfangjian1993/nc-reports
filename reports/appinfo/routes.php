@@ -49,6 +49,10 @@ return [
 		['name' => 'settings#save', 'url' => '/api/settings', 'verb' => 'POST'],
 		['name' => 'settings#reset', 'url' => '/api/settings/reset', 'verb' => 'POST'],
 		['name' => 'settings#health', 'url' => '/api/settings/health', 'verb' => 'GET'],
+		['name' => 'settings#saveSentryDsn', 'url' => '/api/settings/sentry-dsn', 'verb' => 'POST'],
+		// 公开健康检查（供 K8s/负载均衡探活，无需登录）
+		['name' => 'settings#publicHealth', 'url' => '/api/health', 'verb' => 'GET'],
+		['name' => 'settings#readiness', 'url' => '/api/ready', 'verb' => 'GET'],
 
 		// 人员归属
 		['name' => 'settings#roster', 'url' => '/api/roster', 'verb' => 'GET'],

@@ -144,6 +144,24 @@ class SettingsController extends Controller {
 	}
 
 	/**
+	 * 保存 Sentry DSN（错误上报用，仅系统管理员可配）。
+	 */
+	#[NoAdminRequired]
+	public function saveSentryDsn(): JSONResponse {
+		if (!$this->canConfigure()) {
+			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+		}
+		$payload = $this->payload();
+		$dsn = trim((string)($payload['dsn'] ?? ''));
+		if ($dsn !== '' && !filter_var($dsn, FILTER_VALIDATE_URL)) {
+			return new JSONResponse(['error' => 'invalid-dsn', 'message' => 'DSN 必须是合法的 URL'], Http::STATUS_BAD_REQUEST);
+		}
+		Settings::setSentryDsn($dsn);
+		$this->audit('update', 'sentry_dsn');
+		return new JSONResponse(['ok' => true, 'dsn' => Settings::sentryDsn()]);
+	}
+
+	/**
 	 * 人员归属清单：每个人的部门、岗位、数据范围，以及有多少人还没归位。
 	 */
 	#[NoAdminRequired]
@@ -267,6 +285,77 @@ class SettingsController extends Controller {
 			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
 		}
 		return new JSONResponse($this->membership->health());
+	}
+
+	/**
+	 * 公开健康检查（/api/health）：无需登录，供 K8s/负载均衡探活。
+	 * 检查：DB 连通性、Redis 可用、配置可读。
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function publicHealth(): JSONResponse {
+		$checks = [
+			'db' => false,
+			'redis' => false,
+			'config' => false,
+		];
+		// DB
+		try {
+			$conn = \OC::$server->getDatabaseConnection();
+			$conn->executeQuery('SELECT 1');
+			$checks['db'] = true;
+		} catch (\Exception) {}
+		// Redis
+		try {
+			$redis = \OC::$server->getRedisFactory()->get('ratelimit');
+			$redis->ping();
+			$checks['redis'] = true;
+		} catch (\Exception) {}
+		// 配置
+		try {
+			\OCA\MsflReport\Service\Settings::config();
+			$checks['config'] = true;
+		} catch (\Exception) {}
+
+		$allOk = $checks['db'] && $checks['redis'] && $checks['config'];
+		return new JSONResponse([
+			'status' => $allOk ? 'ok' : 'degraded',
+			'checks' => $checks,
+			'timestamp' => time(),
+		], $allOk ? Http::STATUS_OK : Http::STATUS_SERVICE_UNAVAILABLE);
+	}
+
+	/**
+	 * 就绪检查（/api/ready）：更严格，DB + Redis 必须都通，否则 503。
+	 * 用于 K8s readiness probe：Pod 就绪后才接流量。
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function readiness(): JSONResponse {
+		$checks = [];
+		// DB
+		try {
+			$conn = \OC::$server->getDatabaseConnection();
+			$conn->executeQuery('SELECT 1');
+			$checks['db'] = 'ok';
+		} catch (\Exception $e) {
+			$checks['db'] = 'fail: ' . $e->getMessage();
+		}
+		// Redis
+		try {
+			$redis = \OC::$server->getRedisFactory()->get('ratelimit');
+			$redis->ping();
+			$checks['redis'] = 'ok';
+		} catch (\Exception $e) {
+			$checks['redis'] = 'fail: ' . $e->getMessage();
+		}
+
+		$ready = $checks['db'] === 'ok' && $checks['redis'] === 'ok';
+		return new JSONResponse([
+			'ready' => $ready,
+			'checks' => $checks,
+			'timestamp' => time(),
+		], $ready ? Http::STATUS_OK : Http::STATUS_SERVICE_UNAVAILABLE);
 	}
 
 	private function rosterOut(): array {

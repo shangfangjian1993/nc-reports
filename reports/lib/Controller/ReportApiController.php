@@ -13,6 +13,7 @@ use OCA\MsflReport\Db\Report;
 use OCA\MsflReport\Db\ReportMapper;
 use OCA\MsflReport\Db\Task;
 use OCA\MsflReport\Db\TaskMapper;
+use OCA\MsflReport\Service\DataMasker;
 use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\Portfolio;
@@ -52,6 +53,7 @@ class ReportApiController extends BaseApiController {
 		StageLogMapper $stageLogMapper,
 		RoleStore $roleStore,
 		private ReportMapper $reportMapper,
+		private DataMasker $dataMasker,
 
 	) {
 		parent::__construct(
@@ -142,7 +144,7 @@ class ReportApiController extends BaseApiController {
 
 		return new JSONResponse([
 			'week' => $this->weekPayloadEnd($week),
-			'myReport' => $report?->toApi(),
+			'myReport' => $report ? $this->maskReport($report->toApi()) : null,
 			'myLock' => ReportLock::describe($report, $me),
 			'mustReport' => Role::mustReport($me),
 			'team' => $team,
@@ -387,10 +389,17 @@ class ReportApiController extends BaseApiController {
 
 		return new JSONResponse([
 			'ok' => true,
-			'report' => $saved->toApi(),
+			'report' => $this->maskReport($saved->toApi()),
 			'lock' => ReportLock::describe($saved, $this->me(), $now),
 			'updatedAt' => $newUpdatedAt, // 返回新版本号供前端下次 expectedAt
 		]);
+	}
+
+	/**
+	 * 脱敏周报数据（手机号、身份证号等）。
+	 */
+	private function maskReport(array $report): array {
+		return $this->dataMasker->report($report);
 	}
 
 	/**
@@ -414,7 +423,7 @@ class ReportApiController extends BaseApiController {
 		$report->setUpdatedAt(time());
 		$saved = $this->reportMapper->update($report);
 		$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_UNLOCK, '退回 ' . $this->nameOf($uid) . ' 的 ' . Week::label($weekKey));
-		return new JSONResponse(['ok' => true, 'report' => $saved->toApi(), 'lock' => ReportLock::describe($saved, $me)]);
+		return new JSONResponse(['ok' => true, 'report' => $this->maskReport($saved->toApi()), 'lock' => ReportLock::describe($saved, $me)]);
 	}
 
 	/**
@@ -438,7 +447,7 @@ class ReportApiController extends BaseApiController {
 		$report->setUpdatedAt(time());
 		$saved = $this->reportMapper->update($report);
 		$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_LOCK, '封存 ' . $this->nameOf($uid) . ' 的 ' . Week::label($weekKey));
-		return new JSONResponse(['ok' => true, 'report' => $saved->toApi(), 'lock' => ReportLock::describe($saved, $me)]);
+		return new JSONResponse(['ok' => true, 'report' => $this->maskReport($saved->toApi()), 'lock' => ReportLock::describe($saved, $me)]);
 	}
 
 	#[NoAdminRequired]
@@ -450,7 +459,7 @@ class ReportApiController extends BaseApiController {
 		$limit = max(1, min(60, $limit));
 		$out = [];
 		foreach ($this->reportMapper->findByUser($this->uid(), $limit) as $r) {
-			$out[] = $r->toApi() + ['label' => Week::label($r->getWeekKey())];
+			$out[] = $this->maskReport($r->toApi()) + ['label' => Week::label($r->getWeekKey())];
 		}
 		return new JSONResponse(['reports' => $out, 'current' => Week::current()]);
 	}
@@ -476,7 +485,7 @@ class ReportApiController extends BaseApiController {
 		$byUser = [];
 		$entities = [];
 		foreach ($this->reportMapper->findByWeek($weekKey) as $r) {
-			$byUser[$r->getUserId()] = $r->toApi();
+			$byUser[$r->getUserId()] = $this->maskReport($r->toApi());
 			$entities[$r->getUserId()] = $r;
 		}
 		$members = array_values(array_filter($this->staffMembers(), fn (array $m): bool => $this->canSeeMember($me, $m)));
@@ -583,7 +592,7 @@ class ReportApiController extends BaseApiController {
 			if ($r->getUserId() !== $this->uid()) {
 				continue; // 只看自己的
 			}
-			$out[] = $r->toApi() + [
+			$out[] = $this->maskReport($r->toApi()) + [
 				'label' => Week::label($r->getWeekKey()),
 				'deletedAt' => $r->getDeletedAt(),
 			];
