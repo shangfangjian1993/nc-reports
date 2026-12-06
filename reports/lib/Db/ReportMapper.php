@@ -19,11 +19,20 @@ class ReportMapper extends QBMapper {
 		parent::__construct($db, 'msflreport_reports', Report::class);
 	}
 
-	public function findByUserAndWeek(string $userId, string $weekKey): ?Report {
+	/**
+	 * 所有正常查询自动加上 deleted_at = 0 条件
+	 */
+	protected function baseQb(): \OCP\DB\QueryBuilder\IQueryBuilder {
 		$qb = $this->db->getQueryBuilder();
+		$qb->where($qb->expr()->eq('deleted_at', $qb->createNamedParameter(0)));
+		return $qb;
+	}
+
+	public function findByUserAndWeek(string $userId, string $weekKey): ?Report {
+		$qb = $this->baseQb();
 		$qb->select('*')
 			->from($this->getTableName())
-			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
 			->andWhere($qb->expr()->eq('week_key', $qb->createNamedParameter($weekKey)));
 		try {
 			return $this->findEntity($qb);
@@ -36,10 +45,10 @@ class ReportMapper extends QBMapper {
 	 * @return Report[]
 	 */
 	public function findByWeek(string $weekKey): array {
-		$qb = $this->db->getQueryBuilder();
+		$qb = $this->baseQb();
 		$qb->select('*')
 			->from($this->getTableName())
-			->where($qb->expr()->eq('week_key', $qb->createNamedParameter($weekKey)))
+			->andWhere($qb->expr()->eq('week_key', $qb->createNamedParameter($weekKey)))
 			->orderBy('updated_at', 'DESC');
 		return $this->findEntities($qb);
 	}
@@ -48,20 +57,20 @@ class ReportMapper extends QBMapper {
 	 * @return Report[]
 	 */
 	public function findByUser(string $userId, int $limit = 12): array {
-		$qb = $this->db->getQueryBuilder();
+		$qb = $this->baseQb();
 		$qb->select('*')
 			->from($this->getTableName())
-			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
 			->orderBy('week_key', 'DESC')
 			->setMaxResults($limit);
 		return $this->findEntities($qb);
 	}
 
 	public function countByWeek(string $weekKey): int {
-		$qb = $this->db->getQueryBuilder();
+		$qb = $this->baseQb();
 		$qb->selectAlias($qb->func()->count('id'), 'cnt')
 			->from($this->getTableName())
-			->where($qb->expr()->eq('week_key', $qb->createNamedParameter($weekKey)));
+			->andWhere($qb->expr()->eq('week_key', $qb->createNamedParameter($weekKey)));
 		$res = $qb->executeQuery();
 		$row = $res->fetch();
 		$res->closeCursor();
@@ -74,10 +83,10 @@ class ReportMapper extends QBMapper {
 	 * @return string[]
 	 */
 	public function userIdsByWeek(string $weekKey): array {
-		$qb = $this->db->getQueryBuilder();
+		$qb = $this->baseQb();
 		$qb->select('user_id')
 			->from($this->getTableName())
-			->where($qb->expr()->eq('week_key', $qb->createNamedParameter($weekKey)));
+			->andWhere($qb->expr()->eq('week_key', $qb->createNamedParameter($weekKey)));
 		$res = $qb->executeQuery();
 		$ids = [];
 		while ($row = $res->fetch()) {
@@ -102,15 +111,67 @@ class ReportMapper extends QBMapper {
 		$from = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Shanghai')))
 			->modify('-' . max(0, $weeks - 1) . ' weeks')
 			->format('o-\WW');
-		$qb = $this->db->getQueryBuilder();
+		$qb = $this->baseQb();
 		$qb->select('*')
 			->from($this->getTableName())
-			->where($qb->expr()->in('user_id', $qb->createNamedParameter($userIds, IQueryBuilder::PARAM_STR_ARRAY)))
+			->andWhere($qb->expr()->in('user_id', $qb->createNamedParameter($userIds, IQueryBuilder::PARAM_STR_ARRAY)))
 			->andWhere($qb->expr()->gte('week_key', $qb->createNamedParameter($from)))
 			->orderBy('week_key', 'DESC');
 		return $this->findEntities($qb);
 	}
 
+	/**
+	 * 软删除：标记 deleted_at = now
+	 */
+	public function softDelete(int $id, string $actorId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('deleted_at', $qb->createNamedParameter(time()))
+			->set('updated_at', $qb->createNamedParameter(time()))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id)));
+		$qb->executeStatement();
+	}
+
+	/**
+	 * 恢复：deleted_at = 0
+	 */
+	public function restore(int $id, string $actorId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('deleted_at', $qb->createNamedParameter(0))
+			->set('updated_at', $qb->createNamedParameter(time()))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id)));
+		$qb->executeStatement();
+	}
+
+	/**
+	 * 回收站列表：只查 deleted_at > 0
+	 *
+	 * @return Report[]
+	 */
+	public function findDeleted(int $limit = 60): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->gt('deleted_at', $qb->createNamedParameter(0)))
+			->orderBy('deleted_at', 'DESC')
+			->setMaxResults($limit);
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * 彻底删除（仅管理员，谨慎使用）
+	 */
+	public function hardDelete(int $id): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id)));
+		$qb->executeStatement();
+	}
+
+	/**
+	 * 兼容旧接口：按用户彻底删除（迁移/测试用）
+	 */
 	public function deleteByUser(string $userId): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete($this->getTableName())

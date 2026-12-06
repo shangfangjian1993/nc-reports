@@ -16,10 +16,13 @@ use OCA\MsflReport\Service\Settings;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\JSONResponse;
+use OCP\AppFramework\Http\TooManyRequestsException;
 use OCP\IGroupManager;
 use OCP\IRequest;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OCP\ISession;
+use OCP\Security\ICrypto;
 
 /**
  * 业务接口的公共部分。
@@ -272,5 +275,109 @@ abstract class BaseApiController extends Controller {
 	 */
 	protected function roleCounts(array $members): array {
 		return \OCA\MsflReport\Service\Role::countByRole($members);
+	}
+
+	/**
+	 * 简单的 Redis 令牌桶限流（滑动窗口）。
+	 * 用法：$this->rateLimit('rl:report:save:' . $this->uid(), 30, 60);
+	 *
+	 * @throws TooManyRequestsException
+	 */
+	protected function rateLimit(string $key, int $max, int $windowSec): void {
+		try {
+			$redis = \OC::$server->getRedisFactory()->get('ratelimit');
+		} catch (\Exception) {
+			// Redis 不可用时不阻断业务，仅记录
+			return;
+		}
+		$now = time();
+		$pipe = $redis->multi(\Redis::PIPELINE);
+		$pipe->zRemRangeByScore($key, 0, $now - $windowSec);
+		$pipe->zCard($key);
+		$pipe->zAdd($key, $now, $now . '_' . uniqid('', true));
+		$pipe->expire($key, $windowSec + 1);
+		$results = $pipe->exec();
+		$current = (int)($results[1] ?? 0);
+		if ($current >= $max) {
+			$oldest = $redis->zRange($key, 0, 0);
+			$retry = $windowSec;
+			if ($oldest) {
+				$retry = max(1, $windowSec - ($now - (int)explode('_', $oldest[0])[0]));
+			}
+			throw new TooManyRequestsException('请求过于频繁，请稍后再试', null, ['Retry-After' => (string)$retry]);
+		}
+	}
+
+	/**
+	 * 获取客户端真实 IP（考虑反代）。
+	 */
+	protected function getClientIp(): string {
+		$request = $this->request;
+		$headers = $request->getHeaders();
+		foreach (['x-forwarded-for', 'x-real-ip', 'cf-connecting-ip'] as $h) {
+			if (!empty($headers[$h][0])) {
+				return trim(explode(',', $headers[$h][0])[0]);
+			}
+		}
+		return $request->getRemoteAddress() ?? 'unknown';
+	}
+
+	/**
+	 * 统一入参校验（极简、零依赖）。
+	 * 支持规则：required、integer:min:N:max:M、in:a,b,c、string:max:N、email、regex:/pattern/
+	 *
+	 * @param array<string, string> $rules  字段 -> 规则字符串（用 | 分隔多条）
+	 * @param array $input                来源（通常是 $_POST 或 $_GET）
+	 * @return array  清洗后的数据
+	 * @throws \InvalidArgumentException  校验失败
+	 */
+	protected function validate(array $rules, array $input): array {
+		$out = [];
+		foreach ($rules as $field => $rule) {
+			$val = $input[$field] ?? null;
+			foreach (explode('|', $rule) as $r) {
+				$r = trim($r);
+				if ($r === 'required' && ($val === null || $val === '')) {
+					throw new \InvalidArgumentException("字段 {$field} 不能为空");
+				}
+				if ($val === null || $val === '') {
+					continue; // 非 required 的空值跳过后续校验
+				}
+				if (preg_match('/^integer(?::min:(\d+))?(?::max:(\d+))?$/', $r, $m)) {
+					$val = filter_var($val, FILTER_VALIDATE_INT);
+					if ($val === false) {
+						throw new \InvalidArgumentException("字段 {$field} 必须是整数");
+					}
+					if (isset($m[1]) && $val < (int)$m[1]) {
+						throw new \InvalidArgumentException("字段 {$field} 最小 {$m[1]}");
+					}
+					if (isset($m[2]) && $val > (int)$m[2]) {
+						throw new \InvalidArgumentException("字段 {$field} 最大 {$m[2]}");
+					}
+				}
+				if (preg_match('/^in:(.+)$/', $r, $m)) {
+					$allowed = explode(',', $m[1]);
+					if (!in_array($val, $allowed, true)) {
+						throw new \InvalidArgumentException("字段 {$field} 值不合法");
+					}
+				}
+				if (preg_match('/^string(?::max:(\d+))?$/', $r, $m)) {
+					$val = (string)$val;
+					if (isset($m[1]) && mb_strlen($val) > (int)$m[1]) {
+						throw new \InvalidArgumentException("字段 {$field} 超长（最大 {$m[1]} 字符）");
+					}
+				}
+				if ($r === 'email' && !filter_var($val, FILTER_VALIDATE_EMAIL)) {
+					throw new \InvalidArgumentException("字段 {$field} 不是合法邮箱");
+				}
+				if (preg_match('/^regex:(.+)$/', $r, $m)) {
+					if (!preg_match($m[1], $val)) {
+						throw new \InvalidArgumentException("字段 {$field} 格式错误");
+					}
+				}
+			}
+			$out[$field] = $val;
+		}
+		return $out;
 	}
 }

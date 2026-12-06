@@ -37,6 +37,7 @@ class Audit extends Entity {
 	public const ACTION_RESTORE = 'restore';
 	public const ACTION_STAGE = 'stage';
 	public const ACTION_SUBMIT = 'submit';
+	public const ACTION_SAVE = 'save';
 	public const ACTION_UNLOCK = 'unlock';
 	public const ACTION_LOCK = 'lock';
 

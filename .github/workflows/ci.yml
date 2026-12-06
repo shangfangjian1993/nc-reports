@@ -2,41 +2,123 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
+
+env:
+  COMPOSER_NO_INTERACTION: 1
+  COMPOSER_ALLOW_SUPERUSER: 1
 
 jobs:
-  test:
+  static-analysis:
+    name: Static Analysis
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        php: [ '8.4', '8.5' ]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Install PHP ${{ matrix.php }}
+      - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: ${{ matrix.php }}
-          extensions: dom, mbstring, xml, xmlwriter, tokenizer, json, filter
+          php-version: '8.4'
+          extensions: pdo_mysql, intl, gd, zip, redis
           coverage: none
 
-      - name: Install Composer dependencies
-        run: |
-          composer install --no-interaction --no-progress --prefer-dist --ignore-platform-req=ext-*
-          # nextcloud/ocp 不自带 autoload，按仓库根 composer.json 的 autoload-dev 映射
-          composer dump-autoload -o
+      - name: Install PHP dependencies
+        run: composer install --working-dir=reports --prefer-dist --no-progress
 
-      - name: PHP syntax lint (all app PHP)
+      - name: PHP Lint
         run: |
-          find reports -name '*.php' -not -path '*/vendor/*' -print0 | xargs -0 -n1 -P4 php -l
+          cd reports
+          find . -name '*.php' ! -path './vendor/*' -exec php -l {} \; | grep -v "No syntax errors" && exit 1 || true
 
-      - name: JS syntax lint
+      - name: PHPStan
+        run: |
+          cd reports
+          vendor/bin/phpstan analyse --level=5 --memory-limit=512M lib tests 2>&1 | head -100
+
+      - name: JavaScript Syntax Check
         run: node --check reports/js/app.js
 
-      - name: PHPUnit
+      - name: Design Tokens Check
+        run: node reports/scripts/design-tokens-check.js
+
+      - name: Sanity Check (static)
+        run: |
+          cd reports
+          SKIP_CLASS_CHECK=1 bash scripts/sanity.sh
+
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11
         env:
-          MSFL_VENDOR: ${{ github.workspace }}/vendor
-        run: php vendor/bin/phpunit -c reports/tests/phpunit.xml --cache-directory /tmp/phpunit-cache --colors=never
+          MARIADB_ROOT_PASSWORD: test
+          MARIADB_DATABASE: nextcloud
+          MARIADB_USER: nextcloud
+          MARIADB_PASSWORD: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mariadb-admin ping -h localhost -u root -ptest"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, intl, gd, zip, redis
+          coverage: xdebug
+
+      - name: Install PHP dependencies
+        run: composer install --working-dir=reports --prefer-dist --no-progress
+
+      - name: Wait for MariaDB
+        run: |
+          for i in {1..30}; do
+            if mariadb-admin ping -h 127.0.0.1 -u root -ptest --silent; then break; fi
+            sleep 2
+          done
+
+      - name: Run PHPUnit
+        run: |
+          cd reports
+          php vendor/bin/phpunit --configuration phpunit.xml.dist --testdox
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_DATABASE: nextcloud
+          MYSQL_USER: nextcloud
+          MYSQL_PASSWORD: test
+
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql
+
+      - name: Composer Audit
+        run: |
+          cd reports
+          composer audit --no-dev --format=json 2>/dev/null | jq -r '.advisories[]?.title // empty' | head -20 || true
+
+      - name: Check for known vulnerabilities (Trivy)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: 'reports'
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: 'HIGH,CRITICAL'

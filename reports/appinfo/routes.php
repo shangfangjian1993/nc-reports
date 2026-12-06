@@ -20,6 +20,10 @@ return [
 		['name' => 'report_api#teamWeek', 'url' => '/api/team', 'verb' => 'GET'],
 		['name' => 'report_api#returnReport', 'url' => '/api/report/return', 'verb' => 'POST'],
 		['name' => 'report_api#lockReport', 'url' => '/api/report/lock', 'verb' => 'POST'],
+		['name' => 'report_api#deleteReport', 'url' => '/api/report/delete', 'verb' => 'POST'],
+		['name' => 'report_api#deletedReports', 'url' => '/api/report/deleted', 'verb' => 'GET'],
+		['name' => 'report_api#restoreReport', 'url' => '/api/report/restore', 'verb' => 'POST'],
+		['name' => 'report_api#hardDeleteReport', 'url' => '/api/report/hard-delete', 'verb' => 'POST'],
 
 		// 项目
 		['name' => 'project_api#saveProject', 'url' => '/api/project', 'verb' => 'POST'],

@@ -281,79 +281,95 @@ class ReportApiController extends BaseApiController {
 	}
 
 	#[NoAdminRequired]
-	public function saveReport(
-		string $weekKey = '',
-		string $doneText = '',
-		string $planText = '',
-		string $riskText = '',
-		string $needText = '',
-		string $mood = '正常',
-		int $investAmount = 0,
-		int $leaseCount = 0,
-		int $approveCount = 0,
-		int $visitCount = 0,
-		string $visitText = '',
-		string $leaseText = '',
-		int $nextLeaseCount = 0,
-		int $nextLeaseAmount = 0,
-		string $nextLeaseText = '',
-		bool $submit = false,
-	): JSONResponse {
+	public function saveReport(): JSONResponse {
+		// 限流：30 次/分钟/用户 + 200 次/分钟/客户端IP
+		$this->rateLimit('rl:report:save:' . $this->uid(), 30, 60);
+		$this->rateLimit('rl:global:' . $this->getClientIp(), 200, 60);
+
+		// 统一入参校验
+		$data = $this->validate([
+			'weekKey'        => 'required|regex:/^\d{4}-W\d{2}$/',
+			'mood'           => 'in:顺利,正常,有风险,受阻',
+			'investAmount'   => 'integer:min:0:max:10000000',
+			'leaseCount'     => 'integer:min:0:max:999',
+			'approveCount'   => 'integer:min:0:max:999',
+			'visitCount'     => 'integer:min:0:max:999',
+			'nextLeaseCount' => 'integer:min:0:max:999',
+			'nextLeaseAmount'=> 'integer:min:0:max:10000000',
+			'visitText'      => 'string:max:65535',
+			'leaseText'      => 'string:max:65535',
+			'doneText'       => 'string:max:65535',
+			'planText'       => 'string:max:65535',
+			'riskText'       => 'string:max:65535',
+			'needText'       => 'string:max:65535',
+			'nextLeaseText'  => 'string:max:65535',
+			'submit'         => 'in:0,1',
+			'expectedAt'     => 'integer:min:0',
+		], $_POST);
+
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}
-		// 只有客户经理、业务主管需要写周报（系统管理员、总经理、总监、渠道、运营等不写）
+		// 只有客户经理、业务主管需要写周报
 		if (!Role::mustReport($this->me())) {
 			return new JSONResponse([
 				'error' => 'no-report-duty',
 				'message' => '你的岗位不需要填写周报（只有客户经理、业务主管需要）。',
 			], Http::STATUS_FORBIDDEN);
 		}
-		$weekKey = $weekKey !== '' ? $weekKey : Week::current();
-		if (!Week::isValid($weekKey)) {
-			return new JSONResponse(['error' => 'bad-week'], Http::STATUS_BAD_REQUEST);
-		}
+
+		$weekKey = $data['weekKey'];
 		if ($weekKey > Week::current()) {
 			return new JSONResponse(['error' => 'future-week'], Http::STATUS_BAD_REQUEST);
-		}
-		$allowedMoods = ['顺利', '正常', '有风险', '受阻'];
-		if (!in_array($mood, $allowedMoods, true)) {
-			$mood = '正常';
 		}
 
 		$uid = $this->uid();
 		$now = time();
 		$report = $this->reportMapper->findByUserAndWeek($uid, $weekKey);
-		if ($report === null) {
+
+		// 乐观锁：expectedAt 必须匹配当前 updatedAt
+		if ($report !== null) {
+			$expectedAt = (int)($data['expectedAt'] ?? 0);
+			if ($expectedAt > 0 && $report->getUpdatedAt() !== $expectedAt) {
+				return new JSONResponse([
+					'error' => 'conflict',
+					'message' => '汇报已被他人修改，请刷新后重试',
+					'currentUpdatedAt' => $report->getUpdatedAt(),
+				], 409);
+			}
+			// 封存后本人不能改；管理员可以
+			if (ReportLock::isLocked($report, $this->me(), $now)) {
+				return new JSONResponse(['error' => 'locked', 'message' => '本周汇报已锁定，如需修改请联系总经理退回。'], Http::STATUS_FORBIDDEN);
+			}
+		} else {
 			$report = new Report();
 			$report->setUserId($uid);
 			$report->setWeekKey($weekKey);
 			$report->setCreatedAt($now);
-		} else {
-			// 封存后本人不能改；管理员可以（用于代改与修正）
-			if (ReportLock::isLocked($report, $this->me(), $now)) {
-				return new JSONResponse(['error' => 'locked', 'message' => '本周汇报已锁定，如需修改请联系总经理退回。'], Http::STATUS_FORBIDDEN);
-			}
 		}
-		$report->setDoneText($doneText);
-		$report->setPlanText($planText);
-		$report->setRiskText($riskText);
-		$report->setNeedText($needText);
-		$report->setMood($mood);
-		$report->setInvestAmount(max(0, min(10000000, $investAmount)));
-		$report->setLeaseCount(max(0, min(999, $leaseCount)));
-		$report->setApproveCount(max(0, min(999, $approveCount)));
-		$report->setVisitCount(max(0, min(999, $visitCount)));
-		$report->setVisitText($visitText);
-		$report->setLeaseText($leaseText);
-		$report->setNextLeaseCount(max(0, min(999, $nextLeaseCount)));
-		$report->setNextLeaseAmount(max(0, min(10000000, $nextLeaseAmount)));
-		$report->setNextLeaseText($nextLeaseText);
-		$report->setUpdatedAt($now);
 
-		if ($submit) {
+		$report->setDoneText($data['doneText']);
+		$report->setPlanText($data['planText']);
+		$report->setRiskText($data['riskText']);
+		$report->setNeedText($data['needText']);
+		$report->setMood($data['mood']);
+		$report->setInvestAmount(max(0, min(10000000, $data['investAmount'])));
+		$report->setLeaseCount(max(0, min(999, $data['leaseCount'])));
+		$report->setApproveCount(max(0, min(999, $data['approveCount'])));
+		$report->setVisitCount(max(0, min(999, $data['visitCount'])));
+		$report->setVisitText($data['visitText']);
+		$report->setLeaseText($data['leaseText']);
+		$report->setNextLeaseCount(max(0, min(999, $data['nextLeaseCount'])));
+		$report->setNextLeaseAmount(max(0, min(10000000, $data['nextLeaseAmount'])));
+		$report->setNextLeaseText($data['nextLeaseText']);
+
+		// 乐观锁更新：updatedAt 单调递增
+		$newUpdatedAt = max($now, ($report->getUpdatedAt() ?? 0) + 1);
+		$report->setUpdatedAt($newUpdatedAt);
+
+		$isSubmit = (bool)$data['submit'];
+		if ($isSubmit) {
 			$report->setSubmittedAt($now);
-			// 提交后回到「开放」态：下次过了截止时间仍会自动封存
 			if ((int)$report->getLockState() === ReportLock::RETURNED) {
 				$report->setLockState(ReportLock::OPEN);
 			}
@@ -363,14 +379,17 @@ class ReportApiController extends BaseApiController {
 			? $this->reportMapper->insert($report)
 			: $this->reportMapper->update($report);
 
-		if ($submit) {
+		if ($isSubmit) {
 			$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_SUBMIT, Week::label($weekKey));
+		} else {
+			$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_SAVE, Week::label($weekKey));
 		}
 
 		return new JSONResponse([
 			'ok' => true,
 			'report' => $saved->toApi(),
 			'lock' => ReportLock::describe($saved, $this->me(), $now),
+			'updatedAt' => $newUpdatedAt, // 返回新版本号供前端下次 expectedAt
 		]);
 	}
 
@@ -525,5 +544,113 @@ class ReportApiController extends BaseApiController {
 			'taskDone' => $st['done'],
 			'progress' => $this->progress($st['total'], $st['done']),
 		];
+	}
+
+	/**
+	 * 删除自己的周报（软删除，进回收站）。
+	 */
+	#[NoAdminRequired]
+	public function deleteReport(string $weekKey = ''): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$weekKey = $weekKey !== '' && Week::isValid($weekKey) ? $weekKey : Week::current();
+		$report = $this->reportMapper->findByUserAndWeek($this->uid(), $weekKey);
+		if ($report === null) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		// 封存后不能删；管理员可走后台硬删
+		if (ReportLock::isLocked($report, $this->me(), time())) {
+			return new JSONResponse(['error' => 'locked', 'message' => '已封存的周报不可删除，请联系管理员'], Http::STATUS_FORBIDDEN);
+		}
+		$this->reportMapper->softDelete((int)$report->getId(), $this->uid());
+		$this->audit(Audit::ENTITY_REPORT, (int)$report->getId(), Audit::ACTION_DELETE, Week::label($weekKey));
+		return new JSONResponse(['ok' => true]);
+	}
+
+	/**
+	 * 回收站列表（自己的）。
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function deletedReports(int $limit = 60): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$limit = max(1, min(200, $limit));
+		$out = [];
+		foreach ($this->reportMapper->findDeleted($limit) as $r) {
+			if ($r->getUserId() !== $this->uid()) {
+				continue; // 只看自己的
+			}
+			$out[] = $r->toApi() + [
+				'label' => Week::label($r->getWeekKey()),
+				'deletedAt' => $r->getDeletedAt(),
+			];
+		}
+		return new JSONResponse(['reports' => $out]);
+	}
+
+	/**
+	 * 恢复回收站里的周报（自己的）。
+	 */
+	#[NoAdminRequired]
+	public function restoreReport(int $id = 0): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		if ($id <= 0) {
+			return new JSONResponse(['error' => 'bad-id'], Http::STATUS_BAD_REQUEST);
+		}
+		// 需要不带 deleted_at 过滤查到
+		$qb = $this->reportMapper->getDatabaseConnection()->getQueryBuilder();
+		$qb->select('*')
+			->from('msflreport_reports')
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id)));
+		$row = $qb->executeQuery()->fetchAssociative();
+		if (!$row || (int)$row['deleted_at'] === 0) {
+			return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+		}
+		if ((string)$row['user_id'] !== $this->uid()) {
+			return $this->denied();
+		}
+		$this->reportMapper->restore($id, $this->uid());
+		$this->audit(Audit::ENTITY_REPORT, $id, Audit::ACTION_RESTORE, '恢复 ' . Week::label($row['week_key']));
+		return new JSONResponse(['ok' => true]);
+	}
+
+	/**
+	 * 管理员：彻底删除某人的周报（慎用）。
+	 */
+	#[NoAdminRequired]
+	public function hardDeleteReport(string $uid = '', string $weekKey = ''): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$me = $this->me();
+		if (!ReportLock::canManage($me)) {
+			return $this->denied();
+		}
+		$weekKey = $weekKey !== '' && Week::isValid($weekKey) ? $weekKey : Week::current();
+		$report = $this->reportMapper->findByUserAndWeek($uid, $weekKey);
+		if ($report === null) {
+			// 也可能在回收站里，查一下
+			$qb = $this->reportMapper->getDatabaseConnection()->getQueryBuilder();
+			$qb->select('id')
+				->from('msflreport_reports')
+				->where($qb->expr()->eq('user_id', $qb->createNamedParameter($uid)))
+				->andWhere($qb->expr()->eq('week_key', $qb->createNamedParameter($weekKey)))
+				->andWhere($qb->expr()->gt('deleted_at', $qb->createNamedParameter(0)));
+			$row = $qb->executeQuery()->fetchAssociative();
+			if (!$row) {
+				return new JSONResponse(['error' => 'not-found'], Http::STATUS_NOT_FOUND);
+			}
+			$id = (int)$row['id'];
+		} else {
+			$id = (int)$report->getId();
+		}
+		$this->reportMapper->hardDelete($id);
+		$this->audit(Audit::ENTITY_REPORT, $id, Audit::ACTION_DELETE, '管理员彻底删除 ' . $this->nameOf($uid) . ' 的 ' . Week::label($weekKey));
+		return new JSONResponse(['ok' => true]);
 	}
 }

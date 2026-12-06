@@ -80,6 +80,8 @@ class Report extends Entity {
 	protected $submittedAt = 0;
 	/** 0 开放 / 1 已封存 / 2 已退回修改 */
 	protected $lockState = 0;
+	/** 软删除时间，0 = 未删除 */
+	protected $deletedAt = 0;
 
 	public function __construct() {
 		$this->addType('investAmount', 'integer');
@@ -92,6 +94,21 @@ class Report extends Entity {
 		$this->addType('updatedAt', 'integer');
 		$this->addType('submittedAt', 'integer');
 		$this->addType('lockState', 'integer');
+		$this->addType('deletedAt', 'integer');
+	}
+
+	/**
+	 * @return int 软删除时间戳，0 = 未删除
+	 */
+	public function getDeletedAt(): int {
+		return $this->deletedAt;
+	}
+
+	/**
+	 * @param int $deletedAt
+	 */
+	public function setDeletedAt(int $deletedAt): void {
+		$this->deletedAt = $deletedAt;
 	}
 
 	public function toApi(): array {

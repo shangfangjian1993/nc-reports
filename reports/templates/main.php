@@ -4,6 +4,8 @@
  */
 
 use OCP\Util;
+use OCP\IConfig;
+use OCP\Server;
 
 // 1.33.9 起：设计令牌最先加载，style.css / ui.css 只引用 --mrf-* 令牌（见 docs/DESIGN.md）
 Util::addStyle('reports', 'tokens');
@@ -12,6 +14,12 @@ Util::addStyle('reports', 'style');
 // 只管风格，布局沿用 style.css 的 1.32.4 原生布局；最后加载
 Util::addStyle('reports', 'ui');
 Util::addScript('reports', 'app');
+
+// 安全相关：CSP nonce、Sentry DSN 注入
+$config = Server::getContainer()->query(IConfig::class);
+$cspNonce = base64_encode(random_bytes(16));
+$_['cspNonce'] = $cspNonce;
+$_['sentryDsn'] = $config->getAppValue('reports', 'sentry_dsn', '');
 
 $page = $_['page'] ?? 'dashboard';
 $allowed = (bool)($_['allowed'] ?? false);
@@ -154,6 +162,34 @@ $icons = [
 
 	<?php /* 右侧内容区：自带滚动，白底 */ ?>
 	<div class="mrf-main">
+
+	<?php /* CSP + Sentry 初始化：必须在任何内联脚本之前 */ ?>
+	<script nonce="<?php p($_['cspNonce']); ?>">
+		window.CSP_NONCE = '<?php p($_['cspNonce']); ?>';
+		<?php if (!empty($_['sentryDsn'])): ?>
+		window.SENTRY_DSN = '<?php p($_['sentryDsn']); ?>';
+		<?php endif; ?>
+		// 全局错误捕获上报
+		window.addEventListener('error', function(e) { reportError(e.error, 'global'); });
+		window.addEventListener('unhandledrejection', function(e) { reportError(e.reason, 'promise'); });
+		function reportError(err, source) {
+			if (!err) return;
+			console.error(err);
+			if (window.SENTRY_DSN) {
+				fetch(window.SENTRY_DSN, {
+					method: 'POST',
+					body: JSON.stringify({
+						err: err.stack || err.message || String(err),
+						src: source,
+						u: document.querySelector('#mrf')?.dataset?.uid || '',
+						url: location.href,
+						ua: navigator.userAgent
+					}),
+					keepalive: true
+				}).catch(function() {});
+			}
+		}
+	</script>
 	<?php /* 工具栏：照原生 .files-list__header —— 34px 高、上下留 8px、
 	          左边跟内容区对齐。左半放当前上下文，右半放页面主操作。 */ ?>
 	<div class="mrf-toolbar" id="mrf-toolbar">

@@ -1606,9 +1606,12 @@
 		html += '</div>';
 		html += '<aside class="mrf-side">';
 		html += '<section class="mrf-panel" id="mrf-history-panel" hidden>';
-		html += '<div class="mrf-panel-head"><h2>我以前的周报</h2></div>';
+		html += '<div class="mrf-panel-head"><h2>我以前的周报</h2>'
+			+ '<span class="mrf-recycle-toggle"><label><input type="checkbox" id="mrf-show-deleted"> 回收站</label></span>'
+			+ '</div>';
 		html += '<div class="mrf-panel-body"><div id="mrf-history-ro" class="mrf-hist"></div>'
-			+ '<div id="mrf-history-view"></div></div></section>';
+			+ '<div id="mrf-history-view"></div>'
+			+ '<div id="mrf-history-deleted" class="mrf-hist" hidden></div></div></section>';
 		html += '</aside></div>';
 
 		// 周次以「团队提交」面板里的周次下拉为准，工具栏不重复（1.32.4）
@@ -1618,50 +1621,124 @@
 			loadTeam();
 		}
 		loadHistoryReadonly();
+		bindHistoryRecycle();
 	}
 
 	/** 只读的历史周报（不需要写周报的人以前交过的，照常能看） */
 	function loadHistoryReadonly() {
-		api('/api/reports?limit=60').then(function (data) {
+		var showDeleted = document.getElementById('mrf-show-deleted')?.checked;
+		var url = showDeleted ? '/api/report/deleted?limit=60' : '/api/reports?limit=60';
+		api(url).then(function (data) {
 			var list = (data && data.reports) || [];
 			var panel = document.getElementById('mrf-history-panel');
-			var box = document.getElementById('mrf-history-ro');
-			if (!list.length || !panel || !box) {
+			var box = document.getElementById(showDeleted ? 'mrf-history-deleted' : 'mrf-history-ro');
+			var otherBox = document.getElementById(showDeleted ? 'mrf-history-ro' : 'mrf-history-deleted');
+			var viewBox = document.getElementById('mrf-history-view');
+			if (!panel) {
+				return;
+			}
+			if (otherBox) {
+				otherBox.hidden = true;
+			}
+			if (!list.length || !box) {
+				if (box) {
+					box.innerHTML = '<span class="mrf-muted">' + (showDeleted ? '回收站是空的' : '还没有历史记录') + '</span>';
+				}
+				if (viewBox) {
+					viewBox.innerHTML = '';
+				}
 				return;
 			}
 			panel.hidden = false;
+			box.hidden = false;
 			box.innerHTML = list.map(function (r) {
 				var amount = r.investAmount ? num(r.investAmount) + ' 万' : '—';
-				return '<button type="button" class="mrf-hist-item" data-week="' + esc(r.weekKey) + '">'
-					+ '<span class="wk">' + esc(r.label) + '</span>'
+				var deletedInfo = showDeleted ? (' <span class="mrf-pill wait">已删除 ' + timeAgo(r.deletedAt || 0) + '</span>') : '';
+				return '<button type="button" class="mrf-hist-item" data-week="' + esc(r.weekKey) + '" data-id="' + esc(r.id) + '">'
+					+ '<span class="wk">' + esc(r.label) + deletedInfo + '</span>'
 					+ '<span class="dt">' + amount + '</span></button>';
 			}).join('');
+			if (viewBox) {
+				viewBox.innerHTML = '';
+			}
 			box.querySelectorAll('[data-week]').forEach(function (el) {
 				el.addEventListener('click', function () {
 					var r = list.filter(function (x) {
 						return x.weekKey === el.dataset.week;
 					})[0];
-					var out = document.getElementById('mrf-history-view');
-					if (!r || !out) {
+					if (!r) {
 						return;
 					}
-					var parts = [
-						['本周拜访', r.visitText], ['起租明细', r.leaseText], ['其他推进', r.doneText],
-						['下周计划', r.planText], ['预计起租', r.nextLeaseText],
-						['风险与逾期', r.riskText], ['需协调支持', r.needText]
-					];
-					var body = '<h3>' + esc(r.label) + '</h3><p class="mrf-hint">投放 ' + num(r.investAmount || 0)
-						+ ' 万元 · 起租 ' + num(r.leaseCount || 0) + ' 笔</p>';
-					parts.forEach(function (p) {
-						if (p[1]) {
-							body += '<p><b>' + p[0] + '</b><br>' + esc(p[1]).replace(/\n/g, '<br>') + '</p>';
+					if (showDeleted) {
+						// 回收站模式：显示详情并提供恢复按钮
+						var out = viewBox;
+						if (!out) {
+							return;
 						}
-					});
-					out.innerHTML = body;
+						var parts = [
+							['本周拜访', r.visitText], ['起租明细', r.leaseText], ['其他推进', r.doneText],
+							['下周计划', r.planText], ['预计起租', r.nextLeaseText],
+							['风险与逾期', r.riskText], ['需协调支持', r.needText]
+						];
+						var body = '<h3>' + esc(r.label) + '</h3>'
+							+ '<p class="mrf-hint">投放 ' + num(r.investAmount || 0)
+							+ ' 万元 · 起租 ' + num(r.leaseCount || 0) + ' 笔</p>'
+							+ '<p class="mrf-hint wait">删除于 ' + new Date((r.deletedAt || 0) * 1000).toLocaleString() + '</p>';
+						parts.forEach(function (p) {
+							if (p[1]) {
+								body += '<p><b>' + p[0] + '</b><br>' + esc(p[1]).replace(/\n/g, '<br>') + '</p>';
+							}
+						});
+						body += '<div class="mrf-recycle-actions">'
+							+ '<button type="button" class="mrf-btn" data-restore="' + esc(r.id) + '">恢复</button>'
+							+ '</div>';
+						out.innerHTML = body;
+						out.querySelector('[data-restore]').addEventListener('click', function () {
+							api('/api/report/restore', 'POST', { id: r.id }).then(function () {
+								toast('已恢复');
+								loadHistoryReadonly();
+							}).catch(function (err) {
+								toast('恢复失败：' + err.message, true);
+							});
+						});
+					} else {
+						// 正常模式：回填表单
+						var form = document.getElementById('mrf-report-form');
+						if (!form) {
+							return;
+						}
+						fillRows('doneText', r.doneText || '');
+						fillRows('planText', r.planText || '');
+						fillRows('visitText', r.visitText || '');
+						fillRows('leaseText', r.leaseText || '');
+						fillRows('nextLeaseText', r.nextLeaseText || '');
+						form.riskText.value = r.riskText || '';
+						form.needText.value = r.needText || '';
+						form.investAmount.value = r.investAmount || 0;
+						form.leaseCount.value = r.leaseCount || 0;
+						form.approveCount.value = r.approveCount || 0;
+						form.visitCount.value = r.visitCount || 0;
+						form.nextLeaseCount.value = r.nextLeaseCount || 0;
+						form.nextLeaseAmount.value = r.nextLeaseAmount || 0;
+						form.dispatchEvent(new Event('mrf:changed', { bubbles: true }));
+						form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+						toast('已回填 ' + r.label + ' 的内容，修改后请重新保存');
+					}
 				});
 			});
 		}).catch(function () {
 			// 历史只是附带信息，读不到就不显示
+		});
+	}
+
+	/** 绑定回收站切换 */
+	function bindHistoryRecycle() {
+		var toggle = document.getElementById('mrf-show-deleted');
+		if (!toggle) {
+			return;
+		}
+		toggle.addEventListener('change', function () {
+			loadHistoryReadonly();
 		});
 	}
 
@@ -2462,6 +2539,26 @@
 			return new Date().toLocaleTimeString();
 		}
 
+		function timeAgo(ts) {
+			if (!ts) {
+				return '未知时间';
+			}
+			var diff = Math.floor(Date.now() / 1000 - ts);
+			if (diff < 60) {
+				return diff + ' 秒前';
+			}
+			if (diff < 3600) {
+				return Math.floor(diff / 60) + ' 分钟前';
+			}
+			if (diff < 86400) {
+				return Math.floor(diff / 3600) + ' 小时前';
+			}
+			if (diff < 604800) {
+				return Math.floor(diff / 86400) + ' 天前';
+			}
+			return new Date(ts * 1000).toLocaleDateString();
+		}
+
 		function setAuto(text, cls) {
 			if (!autoBox) {
 				return;
@@ -2526,7 +2623,8 @@
 				nextLeaseCount: parseInt(form.nextLeaseCount.value, 10) || 0,
 				nextLeaseAmount: parseInt(form.nextLeaseAmount.value, 10) || 0,
 				nextLeaseText: rows.nextLeaseText || '',
-				submit: isSubmit
+				submit: isSubmit,
+				expectedAt: parseInt(form.dataset.updatedAt || '0', 10) || 0
 			};
 		}
 
@@ -2553,6 +2651,10 @@
 				}
 				if (other) {
 					other.disabled = false;
+				}
+				// 更新乐观锁版本号
+				if (res && res.updatedAt) {
+					form.dataset.updatedAt = res.updatedAt;
 				}
 				if (res && res.lock) {
 					state.lock = res.lock;
@@ -2583,7 +2685,28 @@
 					}
 				}
 			}).catch(function (err) {
-				toast('保存失败：' + err.message, true);
+				var msg = String(err.message || '');
+				// 乐观锁冲突 409
+				if (msg.indexOf('conflict') >= 0 || msg.indexOf('已被他人修改') >= 0) {
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = isSubmit ? '提交汇报' : '保存草稿';
+					}
+					if (other) {
+						other.disabled = false;
+					}
+					if (confirm('该汇报已被他人修改（' + time + '）。\n点击「确定」重新载入最新内容（丢弃本页改动），\n点击「取消」保留本页改动，稍后再试。')) {
+						location.reload();
+					}
+					if (hint) {
+						hint.textContent = '版本冲突，请重新载入';
+					}
+					if (autosaveAllowed()) {
+						setAuto('版本冲突，请重新载入', 'is-error');
+					}
+					return;
+				}
+				toast('保存失败：' + msg, true);
 				if (btn) {
 					btn.disabled = false;
 					btn.textContent = isSubmit ? '提交汇报' : '保存草稿';
@@ -2591,11 +2714,11 @@
 				if (other) {
 					other.disabled = false;
 				}
-				if (String(err.message || '').indexOf('锁定') >= 0) {
+				if (msg.indexOf('锁定') >= 0) {
 					state.lock.locked = true;
 					state.lock.status = 'locked';
 					state.lock.label = state.lock.label || '已锁定';
-					state.lock.hint = err.message;
+					state.lock.hint = msg;
 					applyLock();
 					setStep(state.step, { focus: false, scroll: false });
 					setAuto('该周已锁定，自动保存已停止', 'is-error');
@@ -2641,6 +2764,10 @@
 			setAuto('正在自动保存…', 'is-saving');
 			api('/api/report', 'POST', payloadFor(false)).then(function (res) {
 				autoSaving = false;
+				// 更新乐观锁版本号
+				if (res && res.updatedAt) {
+					form.dataset.updatedAt = res.updatedAt;
+				}
 				if (res && res.lock) {
 					state.lock = res.lock;
 				}
@@ -2670,11 +2797,26 @@
 			}).catch(function (err) {
 				autoSaving = false;
 				autoDirty = true;
-				if (String(err.message || '').indexOf('锁定') >= 0) {
+				var msg = String(err.message || '');
+				// 乐观锁冲突：自动保存时静默重试一次（用最新表单内容）
+				if (msg.indexOf('conflict') >= 0 || msg.indexOf('已被他人修改') >= 0) {
+					if (manualQueue) {
+						// 有手动排队，让手动操作处理冲突
+						var queued = manualQueue;
+						manualQueue = null;
+						runManual(queued.isSubmit, queued.btn);
+					} else {
+						// 纯自动保存冲突：重新载入页面（避免覆盖他人改动）
+						toast('检测到并发修改，正在重新载入…', true);
+						setTimeout(function () { location.reload(); }, 800);
+					}
+					return;
+				}
+				if (msg.indexOf('锁定') >= 0) {
 					state.lock.locked = true;
 					state.lock.status = 'locked';
 					state.lock.label = state.lock.label || '已锁定';
-					state.lock.hint = err.message;
+					state.lock.hint = msg;
 					manualQueue = null;
 					applyLock();
 					setStep(state.step, { focus: false, scroll: false });
@@ -2689,7 +2831,7 @@
 				}
 				setAuto('自动保存失败，请手动保存', 'is-error');
 				if (!autoErrorShown) {
-					toast('自动保存失败：' + err.message, true);
+					toast('自动保存失败：' + msg, true);
 					autoErrorShown = true;
 				}
 			});
