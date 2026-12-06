@@ -4618,6 +4618,7 @@
 	.mrf-head-actions,
 	.mrf-form-foot,
 	.mrf-steps,
+	.mrf-autosave,
 	.mrf-step-panel.is-preview,
 	.mrf-sethead,
 	.mrf-bulkbar,
@@ -5450,6 +5451,58 @@
 .mrf-step-panel[hidden],
 .mrf-wizard-foot [hidden] {
 	display: none !important;
+}
+
+/* 自动保存状态：步骤条下方一行，空内容时整行隐藏 */
+.mrf-autosave {
+	display: flex;
+	align-items: center;
+	gap: var(--mrf-sp-1);
+	min-height: 18px;
+	margin-top: calc(var(--mrf-sp-2) * -1);
+	color: var(--mrf-muted);
+	font-size: var(--mrf-fs-micro);
+	line-height: 1.4;
+}
+
+.mrf-autosave:empty {
+	display: none;
+}
+
+.mrf-autosave::before {
+	content: "";
+	flex: 0 0 auto;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentColor;
+}
+
+.mrf-autosave.is-on {
+	color: var(--mrf-muted);
+}
+
+.mrf-autosave.is-pending,
+.mrf-autosave.is-saving {
+	color: var(--mrf-primary);
+}
+
+.mrf-autosave.is-saving::before {
+	animation: mrf-autosave-pulse 1s ease-in-out infinite;
+}
+
+.mrf-autosave.is-saved {
+	color: var(--mrf-ok-text);
+}
+
+.mrf-autosave.is-error {
+	color: var(--mrf-danger);
+}
+
+@keyframes mrf-autosave-pulse {
+	50% {
+		opacity: .35;
+	}
 }
 
 /* 下周计划里的「下周起租」子块 */

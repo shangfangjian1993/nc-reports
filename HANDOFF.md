@@ -2,9 +2,9 @@
 
 > 写给：下一个接手这个项目的 agent / 开发者
 > 文档时间：2026-12-06
-> 仓库版本：main **1.34.0**（三步填报 + 预览，未部署）；生产仍是 **1.33.9**（§38）。版本号以 `reports/appinfo/info.xml` 为准
-> 最近改动：1.34.0 周报改为「① 本周拜访 → ② 项目进度 → ③ 下周计划 → 预览」（§39）。以后改前端只用 `css/tokens.css` 的令牌（`docs/DESIGN.md`）。
-> 单测：`bash scripts/test.sh` → **206 tests / 796 assertions**（1.34.0 只改前端；更早的历史数字见各节）
+> 仓库版本：main **1.35.0**（三步填报 + 预览 + 草稿自动保存，未部署）；生产仍是 **1.33.9**（§38）。版本号以 `reports/appinfo/info.xml` 为准
+> 最近改动：1.34.0 周报改为「① 本周拜访 → ② 项目进度 → ③ 下周计划 → 预览」（§39）；1.35.0 接上防抖自动保存（§40）。以后改前端只用 `css/tokens.css` 的令牌（`docs/DESIGN.md`）。
+> 单测：`bash scripts/test.sh` → **206 tests / 796 assertions**（1.35.0 只改前端；更早的历史数字见各节）
 > 本文只讲**还没做完的部分**；已完成的历史见 §9 提交记录
 
 ---
@@ -2357,7 +2357,7 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - `css/style.css`：步骤条、步骤面板、预览/明细表、手机固定底栏；全部使用现有 `--mrf-*` 令牌，无新增令牌。手机固定底栏带 `safe-area-inset-bottom`，打印时三步全部展开、隐藏步骤条与底栏。
 - `appinfo/info.xml` 1.34.0（JS/CSS 改动必须升版本，防浏览器缓存）。
 
-**本轮未做**：自动保存 / 草稿定时保存。当前仍是预览页手动「保存草稿」或「提交汇报」；如需要再按 `submit=0` 加防抖自动保存。
+**本轮未做**：自动保存 / 草稿定时保存（已在 §40 / 1.35.0 补上）。
 
 **验证**：
 - `node --check reports/js/app.js` 通过；`node scripts/design-tokens-check.js`：109 个令牌 / 失败 0（无写死颜色、无未定义令牌）。
@@ -2365,3 +2365,25 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - `php -l` 60 个 PHP 文件 0 失败；`appinfo/*.xml` 完整；`SKIP_CLASS_CHECK=1 bash scripts/sanity.sh` 静态自检全部通过（沙箱没有 staging 容器，1b 类检查跳过）。
 
 **部署（未做）**：生产仍 1.33.9。部署前在能起 staging 的环境补跑 `scripts/sanity.sh` 的 1b 类检查；本改动无迁移，回滚走 deploy.sh 备份即可。
+
+## 40. 1.35.0 周报草稿自动保存（2026-12-06）
+
+用户 12-06：「自动保存要接好，然后再生成原型图，最后我决定是否部署。」
+
+**行为**：
+- 仍是原有 `POST /api/report`，自动保存固定 `submit=0`，整份表单一次性提交；不新增接口、不改表、不迁移。
+- 输入框 / 下拉框 `input`、`change` 后防抖 **1.8 秒**保存；加行、删行、按行数回填、带入本周完成任务、带入台账下周动作、情绪选择、历史回填都会触发。
+- 步骤条下方新增状态行：`草稿自动保存已开启` → `有未保存修改，稍后自动保存…` → `正在自动保存…` → `已自动保存 · 时间`；失败显示 `自动保存失败，请手动保存` 并只提示一次；已提交周显示 `修改会自动保存`。
+- 已提交但未锁定的周也自动保存（状态仍是已提交，`submitted_at` 不变）；要正式重新提交仍点预览页「提交汇报」。
+- 锁定周完全停止自动保存，输入和带入都禁用；若截止时间在填写过程中到达，自动保存返回锁定后立即切换只读并停止。
+- 没有记录且已过截止时间的周不自动保存，避免只打字就生成一份会被作废的草稿；手动保存 / 补交仍可用。
+- 自动保存在飞时点「保存草稿 / 提交汇报」会排队，等自动保存结束再用最新表单内容发一次手动请求，避免两个请求互相覆盖。
+- 手机底栏布局不变；自动保存状态在步骤条下方，不挤占固定底栏。打印隐藏状态行。
+- `appinfo/info.xml` 1.35.0；`css/style.css` 增加 `.mrf-autosave` 状态样式，全部使用现有 `--mrf-*` 令牌。
+
+**验证**：
+- `node --check reports/js/app.js` 通过；设计令牌 109 个 / 失败 0。
+- PHPUnit **206 tests / 796 assertions** 全绿；`php -l` 60 个 PHP 文件 0 失败；`appinfo/*.xml` 完整；`SKIP_CLASS_CHECK=1 bash scripts/sanity.sh` 静态自检通过（沙箱无 staging，1b 类检查仍跳过）。
+- 原型图（只生成图片，未进仓库）：`/tmp/opencode/proto/report-wizard-desktop-step2.png`、`report-wizard-desktop-preview.png`、`report-wizard-mobile-step2.png`、`report-wizard-mobile-preview.png`。
+
+**部署（未做）**：生产仍 1.33.9。等用户看完原型图批准后再按 §39 的部署步骤执行；本版无迁移，回滚走 deploy.sh 备份。

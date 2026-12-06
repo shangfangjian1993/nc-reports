@@ -1473,6 +1473,7 @@
 			html += '</div></div>';
 
 			html += reportStepsHtml();
+			html += '<div class="mrf-autosave" id="mrf-autosave" role="status" aria-live="polite"></div>';
 
 			// ① 本周拜访
 			html += '<div class="mrf-step-panel" data-step-panel="1" tabindex="-1" aria-label="第 1 步：本周拜访">';
@@ -2220,7 +2221,7 @@
 				if (input) {
 					input.value = btn.dataset.mood;
 				}
-				box.dispatchEvent(new Event('mrf:refresh-preview', { bubbles: true }));
+				box.dispatchEvent(new Event('mrf:changed', { bubbles: true }));
 			});
 		});
 	}
@@ -2375,6 +2376,13 @@
 		var submitBtn = form.querySelector('button[data-submit="1"]');
 		var prevBtn = form.querySelector('[data-step-prev]');
 		var nextBtn = form.querySelector('[data-step-next]');
+		var autoBox = document.getElementById('mrf-autosave');
+		var autoTimer = 0;
+		var autoSaving = false;
+		var autoDirty = false;
+		var autoErrorShown = false;
+		var manualQueue = null;
+		var AUTOSAVE_DELAY = 1800;
 
 		function applyLock() {
 			if (!state.lock.locked) {
@@ -2487,9 +2495,256 @@
 			}
 		}
 
-		form.addEventListener('mrf:refresh-preview', function () {
+		function stamp() {
+			return new Date().toLocaleTimeString();
+		}
+
+		function setAuto(text, cls) {
+			if (!autoBox) {
+				return;
+			}
+			var body = text || '';
+			var next = 'mrf-autosave' + (cls ? ' ' + cls : '');
+			if (autoBox.textContent === body && autoBox.className === next) {
+				return;
+			}
+			autoBox.textContent = body;
+			autoBox.className = next;
+		}
+
+		function autosaveAllowed() {
+			if (state.lock.locked) {
+				return false;
+			}
+			// 没有记录 + 已过截止时间：不自动造一份会被作废的草稿；仍可手动保存 / 补交
+			if (state.lock.status === 'missing' && state.lock.deadline
+				&& Date.now() / 1000 > state.lock.deadline) {
+				return false;
+			}
+			return true;
+		}
+
+		function autoBase() {
+			if (!autoBox) {
+				return;
+			}
+			if (state.lock.locked) {
+				setAuto('', '');
+			} else if (!autosaveAllowed()) {
+				setAuto('已过截止时间，自动保存已停止', 'is-error');
+			} else if (state.lock.submitted) {
+				setAuto('修改会自动保存', 'is-on');
+			} else {
+				setAuto('草稿自动保存已开启', 'is-on');
+			}
+		}
+
+		function clearAutoTimer() {
+			if (autoTimer) {
+				window.clearTimeout(autoTimer);
+				autoTimer = 0;
+			}
+		}
+
+		function payloadFor(isSubmit) {
+			var rows = collectRows(form);
+			return {
+				weekKey: weekKey,
+				doneText: rows.doneText || '',
+				planText: rows.planText || '',
+				riskText: form.riskText.value,
+				needText: form.needText.value,
+				mood: form.mood.value,
+				investAmount: parseInt(form.investAmount.value, 10) || 0,
+				leaseCount: parseInt(form.leaseCount.value, 10) || 0,
+				approveCount: parseInt(form.approveCount.value, 10) || 0,
+				visitCount: parseInt(form.visitCount.value, 10) || 0,
+				visitText: rows.visitText || '',
+				leaseText: rows.leaseText || '',
+				nextLeaseCount: parseInt(form.nextLeaseCount.value, 10) || 0,
+				nextLeaseAmount: parseInt(form.nextLeaseAmount.value, 10) || 0,
+				nextLeaseText: rows.nextLeaseText || '',
+				submit: isSubmit
+			};
+		}
+
+		/** 手动保存 / 提交；自动保存在飞时先排队，避免两个请求互相覆盖 */
+		function runManual(isSubmit, btn) {
+			clearAutoTimer();
+			autoDirty = false;
+			autoErrorShown = false;
+			manualQueue = null;
+			if (btn) {
+				btn.disabled = true;
+				btn.textContent = isSubmit ? '提交中…' : '保存中…';
+			}
+			var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]');
+			if (other) {
+				other.disabled = true;
+			}
+			api('/api/report', 'POST', payloadFor(isSubmit)).then(function (res) {
+				var time = stamp();
+				toast(isSubmit ? '已提交' : '已保存');
+				if (btn) {
+					btn.disabled = false;
+					btn.textContent = isSubmit ? '提交汇报' : '保存草稿';
+				}
+				if (other) {
+					other.disabled = false;
+				}
+				if (res && res.lock) {
+					state.lock = res.lock;
+				}
+				if (state.lock.locked) {
+					applyLock();
+					setStep(state.step, { focus: false, scroll: false });
+					setAuto('该周已锁定，自动保存已停止', 'is-error');
+					return;
+				}
+				if (isSubmit) {
+					applyLock();
+					setStep(4, { keepHint: true, focus: false, scroll: false });
+					if (hint) {
+						hint.textContent = '已提交 · ' + time;
+					}
+					autoBase();
+				} else {
+					if (state.step === 4) {
+						refreshPreview();
+					}
+					if (hint) {
+						hint.textContent = '已保存 · ' + time;
+					}
+					autoBase();
+					if (autosaveAllowed()) {
+						setAuto('已保存 · ' + time, 'is-saved');
+					}
+				}
+			}).catch(function (err) {
+				toast('保存失败：' + err.message, true);
+				if (btn) {
+					btn.disabled = false;
+					btn.textContent = isSubmit ? '提交汇报' : '保存草稿';
+				}
+				if (other) {
+					other.disabled = false;
+				}
+				if (String(err.message || '').indexOf('锁定') >= 0) {
+					state.lock.locked = true;
+					state.lock.status = 'locked';
+					state.lock.label = state.lock.label || '已锁定';
+					state.lock.hint = err.message;
+					applyLock();
+					setStep(state.step, { focus: false, scroll: false });
+					setAuto('该周已锁定，自动保存已停止', 'is-error');
+					return;
+				}
+				if (hint) {
+					hint.textContent = '保存失败，请重试';
+				}
+				if (autosaveAllowed()) {
+					setAuto('保存失败，请重试', 'is-error');
+				} else {
+					autoBase();
+				}
+			});
+		}
+
+		function scheduleAuto() {
+			if (!autosaveAllowed()) {
+				autoBase();
+				return;
+			}
+			autoDirty = true;
+			if (autoSaving) {
+				setAuto('有修改未保存，等待当前保存完成…', 'is-pending');
+				return;
+			}
+			clearAutoTimer();
+			setAuto('有未保存修改，稍后自动保存…', 'is-pending');
+			autoTimer = window.setTimeout(runAuto, AUTOSAVE_DELAY);
+		}
+
+		function runAuto() {
+			autoTimer = 0;
+			if (!autosaveAllowed()) {
+				autoBase();
+				return;
+			}
+			if (autoSaving || !autoDirty) {
+				return;
+			}
+			autoSaving = true;
+			autoDirty = false;
+			setAuto('正在自动保存…', 'is-saving');
+			api('/api/report', 'POST', payloadFor(false)).then(function (res) {
+				autoSaving = false;
+				if (res && res.lock) {
+					state.lock = res.lock;
+				}
+				if (state.lock.locked) {
+					manualQueue = null;
+					applyLock();
+					setStep(state.step, { focus: false, scroll: false });
+					setAuto('该周已锁定，自动保存已停止', 'is-error');
+					return;
+				}
+				if (state.step === 4) {
+					refreshPreview();
+				}
+				if (manualQueue) {
+					var queued = manualQueue;
+					manualQueue = null;
+					setAuto('自动保存完成，正在继续提交…', 'is-saving');
+					runManual(queued.isSubmit, queued.btn);
+					return;
+				}
+				if (autoDirty) {
+					scheduleAuto();
+					return;
+				}
+				autoErrorShown = false;
+				setAuto('已自动保存 · ' + stamp(), 'is-saved');
+			}).catch(function (err) {
+				autoSaving = false;
+				autoDirty = true;
+				if (String(err.message || '').indexOf('锁定') >= 0) {
+					state.lock.locked = true;
+					state.lock.status = 'locked';
+					state.lock.label = state.lock.label || '已锁定';
+					state.lock.hint = err.message;
+					manualQueue = null;
+					applyLock();
+					setStep(state.step, { focus: false, scroll: false });
+					setAuto('该周已锁定，自动保存已停止', 'is-error');
+					return;
+				}
+				if (manualQueue) {
+					var queued = manualQueue;
+					manualQueue = null;
+					runManual(queued.isSubmit, queued.btn);
+					return;
+				}
+				setAuto('自动保存失败，请手动保存', 'is-error');
+				if (!autoErrorShown) {
+					toast('自动保存失败：' + err.message, true);
+					autoErrorShown = true;
+				}
+			});
+		}
+
+		form.addEventListener('mrf:changed', function () {
 			if (state.step === 4) {
 				refreshPreview();
+			}
+			scheduleAuto();
+		});
+		form.addEventListener('input', scheduleAuto);
+		form.addEventListener('change', scheduleAuto);
+		form.addEventListener('paste', function (e) {
+			// 多行粘贴由 bindRowPaste 直接写 value，不会触发 input
+			if (e.target.closest && e.target.closest('.mrf-cell')) {
+				scheduleAuto();
 			}
 		});
 
@@ -2512,10 +2767,16 @@
 			var next = e.target.closest('[data-step-next]');
 			if (next) {
 				setStep(state.step + 1, {});
+				return;
+			}
+			// 加行、删行、按行数回填、带入项目动作都不触发 input，单独安排自动保存
+			if (e.target.closest('.mrf-rowadd, .mrf-row-del, .mrf-rowfill, [data-pull], [data-plan-pull], #mrf-pull-all, #mrf-plan-pull-all')) {
+				scheduleAuto();
 			}
 		});
 
 		applyLock();
+		autoBase();
 
 		if (!state.lock.locked) {
 			form.addEventListener('submit', function (e) {
@@ -2531,62 +2792,19 @@
 				}
 				var isSubmit = submitter.dataset.submit === '1';
 				var btn = submitter;
-				btn.disabled = true;
-				btn.textContent = '保存中…';
-				var rows = collectRows(form);
-				var payload = {
-					weekKey: weekKey,
-					doneText: rows.doneText || '',
-					planText: rows.planText || '',
-					riskText: form.riskText.value,
-					needText: form.needText.value,
-					mood: form.mood.value,
-					investAmount: parseInt(form.investAmount.value, 10) || 0,
-					leaseCount: parseInt(form.leaseCount.value, 10) || 0,
-					approveCount: parseInt(form.approveCount.value, 10) || 0,
-					visitCount: parseInt(form.visitCount.value, 10) || 0,
-					visitText: rows.visitText || '',
-					leaseText: rows.leaseText || '',
-					nextLeaseCount: parseInt(form.nextLeaseCount.value, 10) || 0,
-					nextLeaseAmount: parseInt(form.nextLeaseAmount.value, 10) || 0,
-					nextLeaseText: rows.nextLeaseText || '',
-					submit: isSubmit
-				};
-				api('/api/report', 'POST', payload).then(function (res) {
-					var stamp = new Date().toLocaleTimeString();
-					toast(isSubmit ? '已提交' : '已保存');
-					btn.disabled = false;
-					btn.textContent = isSubmit ? '提交汇报' : '保存草稿';
-					var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]');
-					if (other) {
-						other.disabled = false;
-					}
-					if (res && res.lock) {
-						state.lock = res.lock;
-					}
-					if (isSubmit) {
-						applyLock();
-						setStep(4, { keepHint: true, focus: false, scroll: false });
-						if (hint) {
-							hint.textContent = '已提交 · ' + stamp;
-						}
-					} else {
-						if (state.step === 4) {
-							refreshPreview();
-						}
-						if (hint) {
-							hint.textContent = '已保存 · ' + stamp;
-						}
-					}
-				}).catch(function (err) {
-					toast('保存失败：' + err.message, true);
-					btn.disabled = false;
-					btn.textContent = isSubmit ? '提交汇报' : '保存草稿';
-					var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]');
-					if (other) {
-						other.disabled = false;
-					}
-				});
+				if (manualQueue) {
+					return;
+				}
+				if (autoSaving) {
+					manualQueue = { isSubmit: isSubmit, btn: btn };
+					form.querySelectorAll('button[data-submit]').forEach(function (b) {
+						b.disabled = true;
+					});
+					btn.textContent = '等待自动保存…';
+					setAuto('正在自动保存，随后继续…', 'is-saving');
+					return;
+				}
+				runManual(isSubmit, btn);
 			});
 		}
 
@@ -2642,7 +2860,7 @@
 							b.classList.toggle('is-on', b.dataset.mood === (target.mood || '正常'));
 						});
 					}
-					form.dispatchEvent(new Event('mrf:refresh-preview', { bubbles: true }));
+					form.dispatchEvent(new Event('mrf:changed', { bubbles: true }));
 					form.scrollIntoView({ behavior: 'smooth', block: 'center' });
 					toast('已回填 ' + target.label + ' 的内容，修改后请重新保存');
 				});
