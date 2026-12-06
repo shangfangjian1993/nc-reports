@@ -402,7 +402,6 @@
 #mrf .mrf-icon:focus-visible,
 #mrf .mrf-row-del:focus-visible,
 #mrf .mrf-fbtn:focus-visible,
-#mrf .mrf-mood:focus-visible,
 #mrf .mrf-memchip:focus-visible,
 #mrf .mrf-setnav-btn:focus-visible,
 #mrf .mrf-nav-link:focus-visible {
@@ -479,9 +478,8 @@
 	color: var(--mrf-primary-soft-ink);
 }
 
-/* 选择类按钮（心情、带入的项目、人员归属筛选）：NcCheckboxRadioSwitch 按钮型 ——
+/* 选择类按钮（带入的项目、人员归属筛选）：NcCheckboxRadioSwitch 按钮型 ——
    未选 = 背景色 + 1px 最大对比边；选中 = 主色浅底 + 主色边 */
-#mrf .mrf-mood,
 #mrf .mrf-chip.as-btn,
 #mrf .mrf-memchip {
 	border: 1px solid var(--mrf-line-max);
@@ -494,7 +492,6 @@
 	cursor: pointer;
 }
 
-#mrf .mrf-mood:hover,
 #mrf .mrf-chip.as-btn:hover,
 #mrf .mrf-memchip:hover {
 	border-color: var(--mrf-line-max);
@@ -502,26 +499,11 @@
 	background: var(--mrf-hover);
 }
 
-#mrf .mrf-mood.is-on,
 #mrf .mrf-memchip.is-active {
 	border-color: var(--mrf-primary);
 	background: var(--mrf-primary-soft);
 	color: var(--mrf-primary-soft-ink);
 	font-weight: var(--mrf-fw-medium);
-}
-
-#mrf .mrf-mood.is-on[data-mood="顺利"],
-#mrf .mrf-mood.is-on[data-mood="正常"] {
-	border-color: var(--mrf-ok-border);
-	background: var(--mrf-ok-soft);
-	color: var(--mrf-ok-text);
-}
-
-#mrf .mrf-mood.is-on[data-mood="有风险"],
-#mrf .mrf-mood.is-on[data-mood="受阻"] {
-	border-color: var(--mrf-danger-border);
-	background: var(--mrf-danger-soft);
-	color: var(--mrf-danger);
 }
 
 #mrf .mrf-memchip em {

@@ -791,8 +791,6 @@
 		STAGE_INDEX[s.key] = i;
 	});
 
-	var MOODS = ['顺利', '正常', '有风险', '受阻'];
-
 	function stageIndex(key) {
 		return STAGE_INDEX[key] === undefined ? 0 : STAGE_INDEX[key];
 	}
@@ -1463,14 +1461,7 @@
 						: ''))
 				+ (ME.name ? '<span class="mrf-deptchip is-role" title="' + esc(ME.hint || '') + '">' + esc(roleNames()) + '</span>' : '')
 				+ '</h2>'
-+ '<p>按 3 步填写，最后预览确认；步骤条可点、可前后跳。周五 17:00 截止，提交后仍可改。</p></div>';
-			html += '<div class="mrf-moods" id="mrf-moods">';
-			MOODS.forEach(function (m) {
-				var on = (report.mood || '正常') === m;
-				html += '<button type="button" class="mrf-mood' + (on ? ' is-on' : '') + '" data-mood="' + m + '">' + m + '</button>';
-			});
-			html += '<input type="hidden" name="mood" value="' + esc(report.mood || '正常') + '">';
-			html += '</div></div>';
++ '<p>按 3 步填写，最后预览确认；步骤条可点、可前后跳。周五 17:00 截止，提交后仍可改。</p></div></div>';
 
 			html += reportStepsHtml();
 			html += '<div class="mrf-autosave" id="mrf-autosave" role="status" aria-live="polite"></div>';
@@ -1583,7 +1574,6 @@
 			// 周次只写在表单标题上（1.32.4），工具栏不重复
 			setToolbar('每周汇报', '');
 			view.innerHTML = html;
-			bindMoods();
 			bindRows();
 			bindReportForm(week.key, data.myLock, report, week);
 			bindDoneTasks(done);
@@ -1641,7 +1631,7 @@
 			}
 			panel.hidden = false;
 			box.innerHTML = list.map(function (r) {
-				var amount = r.investAmount ? num(r.investAmount) + ' 万' : esc(r.mood);
+				var amount = r.investAmount ? num(r.investAmount) + ' 万' : '—';
 				return '<button type="button" class="mrf-hist-item" data-week="' + esc(r.weekKey) + '">'
 					+ '<span class="wk">' + esc(r.label) + '</span>'
 					+ '<span class="dt">' + amount + '</span></button>';
@@ -1661,7 +1651,7 @@
 						['风险与逾期', r.riskText], ['需协调支持', r.needText]
 					];
 					var body = '<h3>' + esc(r.label) + '</h3><p class="mrf-hint">投放 ' + num(r.investAmount || 0)
-						+ ' 万元 · 起租 ' + num(r.leaseCount || 0) + ' 笔 · 状态「' + esc(r.mood || '正常') + '」</p>';
+						+ ' 万元 · 起租 ' + num(r.leaseCount || 0) + ' 笔</p>';
 					parts.forEach(function (p) {
 						if (p[1]) {
 							body += '<p><b>' + p[0] + '</b><br>' + esc(p[1]).replace(/\n/g, '<br>') + '</p>';
@@ -2148,7 +2138,6 @@
 		}
 		var label = (lock && lock.label) || (status === 'submitted' ? '已提交' : '预览');
 		var hint = (lock && lock.hint) || '请确认以下内容，确认无误后提交。';
-		var mood = form.mood.value || '正常';
 		var visitCount = parseInt(form.visitCount.value, 10) || 0;
 		var investAmount = parseInt(form.investAmount.value, 10) || 0;
 		var leaseCount = parseInt(form.leaseCount.value, 10) || 0;
@@ -2159,8 +2148,7 @@
 		var html = '<div class="mrf-preview-status">'
 			+ '<span class="mrf-pill ' + pill + '">' + esc(label) + '</span>'
 			+ '<p>' + esc(hint) + '</p>'
-			+ '<span class="mrf-preview-mood">' + esc(week && week.label ? week.label : '')
-			+ ' · 本周状态：<b>' + esc(mood) + '</b></span></div>';
+			+ '<span class="mrf-preview-week">' + esc(week && week.label ? week.label : '') + '</span></div>';
 
 		html += previewBlockHtml(1, '01', '本周拜访',
 			'<div class="mrf-preview-metrics is-2">'
@@ -2204,26 +2192,6 @@
 		html += previewBlockHtml(3, '03', '下周计划', plan, lock);
 
 		return html;
-	}
-
-	function bindMoods() {
-		var box = document.getElementById('mrf-moods');
-		if (!box) {
-			return;
-		}
-		var input = box.querySelector('input[name="mood"]');
-		box.querySelectorAll('.mrf-mood').forEach(function (btn) {
-			btn.addEventListener('click', function () {
-				box.querySelectorAll('.mrf-mood').forEach(function (b) {
-					b.classList.remove('is-on');
-				});
-				btn.classList.add('is-on');
-				if (input) {
-					input.value = btn.dataset.mood;
-				}
-				box.dispatchEvent(new Event('mrf:changed', { bubbles: true }));
-			});
-		});
 	}
 
 	/** 把项目任务带成「其他推进」的一行：项目 / 进展 */
@@ -2463,11 +2431,6 @@
 				submitBtn.hidden = !onPreview;
 				submitBtn.disabled = !onPreview;
 			}
-			if (!state.lock.locked) {
-				form.querySelectorAll('.mrf-mood').forEach(function (btn) {
-					btn.disabled = step === 4;
-				});
-			}
 			if (step === 4) {
 				refreshPreview();
 			}
@@ -2554,7 +2517,6 @@
 				planText: rows.planText || '',
 				riskText: form.riskText.value,
 				needText: form.needText.value,
-				mood: form.mood.value,
 				investAmount: parseInt(form.investAmount.value, 10) || 0,
 				leaseCount: parseInt(form.leaseCount.value, 10) || 0,
 				approveCount: parseInt(form.approveCount.value, 10) || 0,
@@ -2823,7 +2785,7 @@
 			}
 			box.innerHTML = data.reports.map(function (r) {
 				var flag = r.weekKey === data.current ? ' <span class="mrf-pill info">本周</span>' : '';
-				var amount = r.investAmount ? num(r.investAmount) + ' 万' : esc(r.mood);
+				var amount = r.investAmount ? num(r.investAmount) + ' 万' : '—';
 				return '<button type="button" class="mrf-hist-item" data-week="' + esc(r.weekKey) + '">'
 					+ '<span class="wk">' + esc(r.label) + flag + '</span>'
 					+ '<span class="dt">' + amount + '</span></button>';
@@ -2853,13 +2815,6 @@
 					form.visitCount.value = target.visitCount || 0;
 					form.nextLeaseCount.value = target.nextLeaseCount || 0;
 					form.nextLeaseAmount.value = target.nextLeaseAmount || 0;
-					form.mood.value = target.mood || '正常';
-					var moods = document.getElementById('mrf-moods');
-					if (moods) {
-						moods.querySelectorAll('.mrf-mood').forEach(function (b) {
-							b.classList.toggle('is-on', b.dataset.mood === (target.mood || '正常'));
-						});
-					}
 					form.dispatchEvent(new Event('mrf:changed', { bubbles: true }));
 					form.scrollIntoView({ behavior: 'smooth', block: 'center' });
 					toast('已回填 ' + target.label + ' 的内容，修改后请重新保存');

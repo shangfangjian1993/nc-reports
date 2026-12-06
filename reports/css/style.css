@@ -547,7 +547,7 @@
 	gap: 14px;
 }
 
-/* ---------- 本周状态 banner ---------- */
+/* ---------- 概览 hero banner ---------- */
 
 .mrf-hero {
 	display: flex;
@@ -1217,48 +1217,6 @@
 	opacity: .75;
 }
 
-/* 状态胶囊选择器 */
-.mrf-moods {
-	display: inline-flex;
-	gap: 6px;
-	flex-wrap: wrap;
-}
-
-.mrf-mood {
-	height: 30px;
-	padding: 0 13px;
-	border-radius: var(--mrf-r-pill);
-	border: 1px solid var(--mrf-line);
-	background: transparent;
-	color: var(--mrf-muted);
-	font-size: var(--mrf-fs-aux);
-	font-weight: var(--mrf-fw-medium);
-	font-family: inherit;
-	cursor: pointer;
-	transition: all .15s var(--mrf-ease);
-}
-
-.mrf-mood:hover {
-	background: var(--mrf-hover);
-	color: var(--mrf-ink);
-}
-
-.mrf-mood.is-on {
-	border-color: transparent;
-}
-
-.mrf-mood.is-on[data-mood="顺利"],
-.mrf-mood.is-on[data-mood="正常"] {
-	background: var(--mrf-ok-soft);
-	color: var(--mrf-ok-text);
-}
-
-.mrf-mood.is-on[data-mood="有风险"],
-.mrf-mood.is-on[data-mood="受阻"] {
-	background: var(--mrf-danger-soft);
-	color: var(--mrf-danger);
-}
-
 /* 带入提示条 */
 .mrf-pullbar {
 	display: flex;
@@ -1916,10 +1874,6 @@
 		height: 24px;
 	}
 
-	.mrf-mood {
-		padding: var(--mrf-sp-2) var(--mrf-sp-4);
-	}
-
 	.mrf-toast {
 		max-width: calc(100vw - 28px);
 	}
@@ -1936,10 +1890,6 @@
 
 	.mrf-next em {
 		margin-left: 0;
-	}
-
-	.mrf-moods {
-		flex-wrap: wrap;
 	}
 
 	/* 新增任务表单：标题独占一行，按钮并排 */
@@ -3605,8 +3555,7 @@
 .mrf-cell,
 .mrf-tagx,
 .mrf-prow,
-.mrf-mtable tbody tr,
-.mrf-mood {
+.mrf-mtable tbody tr {
 	transition:
 		background var(--mrf-dur-1) var(--mrf-ease),
 		border-color var(--mrf-dur-1) var(--mrf-ease),
@@ -5543,14 +5492,9 @@
 	font-size: var(--mrf-fs-aux);
 }
 
-.mrf-preview-mood {
+.mrf-preview-week {
 	color: var(--mrf-muted);
 	font-size: var(--mrf-fs-micro);
-}
-
-.mrf-preview-mood b {
-	color: var(--mrf-ink);
-	font-weight: var(--mrf-fw-medium);
 }
 
 .mrf-preview-block {
