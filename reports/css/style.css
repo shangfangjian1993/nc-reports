@@ -5751,3 +5751,20 @@
 .mrf-histpager .mrf-btn {
 	min-width: 68px;
 }
+
+/* 部门看板：本周投放下面的环比（涨红跌绿，与概览同一套 .mrf-delta） */
+#mrf .mrf-dtab-cmp {
+	display: block;
+	line-height: 1.3;
+	font-size: var(--mrf-fs-aux);
+}
+
+#mrf .mrf-dtab-cmp .mrf-delta {
+	font-size: inherit;
+}
+
+@media (max-width: 600px) {
+	#mrf .mrf-dtab-cmp {
+		display: none;
+	}
+}

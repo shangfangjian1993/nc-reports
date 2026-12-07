@@ -196,7 +196,7 @@ class ReportApiController extends BaseApiController {
 		$mustReportPrevReports = ReportDuty::dueReportsOf($members, $prevReports);
 
 		// 业绩合计只算正式提交过的周报：草稿（含被封存 / 过了截止的）不计入（1.32.2）
-		$depts = $this->deptBoard($projects, $members, ReportDuty::handedInReports($mustReportWeekReports));
+		$depts = $this->deptBoard($projects, $members, ReportDuty::handedInReports($mustReportWeekReports), ReportDuty::handedInReports($mustReportPrevReports));
 		// 目标达成率的分子按整个部门算（全部成员，1.32.4）：以前按「我能看到的成员」算，
 		// 客户经理只看得到自己，「我的部门」达成率的分子就只剩本人投放，被严重低估
 		$orgDepts = $this->deptBoard([], $allMembers, ReportDuty::handedInReports($mustReportAllWeekReports));
@@ -249,7 +249,7 @@ class ReportApiController extends BaseApiController {
 	 * @param array<int, \OCA\MsflReport\Db\Report> $weekReports
 	 * @return array<int, array<string, mixed>>
 	 */
-	protected function deptBoard(array $projects, array $members, array $weekReports): array {
+	protected function deptBoard(array $projects, array $members, array $weekReports, array $prevReports = []): array {
 		$rows = [];
 		$blank = static fn (string $id, string $name, int $level, string $parent): array => [
 			'id' => $id,
@@ -268,6 +268,10 @@ class ReportApiController extends BaseApiController {
 			'activeAmount' => 0,
 			'weekInvest' => 0,
 			'weekLease' => 0,
+			// 上周同期，用于部门看板的环比（1.36.2）
+			'prevInvest' => 0,
+			'prevLease' => 0,
+			'prevSubmitted' => 0,
 		];
 
 		foreach (Org::tree() as $l2) {
@@ -300,6 +304,15 @@ class ReportApiController extends BaseApiController {
 			$rows[$id]['submitted'] += $agg['submitted'];
 			$rows[$id]['weekInvest'] += $agg['weekInvest'];
 			$rows[$id]['weekLease'] += $agg['weekLease'];
+		}
+		// 上周同期：同一口径（只认正式提交、只算需要写周报的人），给前端算环比
+		foreach (ReportDuty::deptInvest($members, $prevReports) as $id => $agg) {
+			if (!isset($rows[$id])) {
+				continue;
+			}
+			$rows[$id]['prevSubmitted'] += $agg['submitted'];
+			$rows[$id]['prevInvest'] += $agg['weekInvest'];
+			$rows[$id]['prevLease'] += $agg['weekLease'];
 		}
 
 		foreach ($projects as $p) {

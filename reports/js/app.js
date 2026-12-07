@@ -1213,7 +1213,7 @@
 			+ '<a href="' + url('/projects') + '">项目明细</a></div>';
 		// 1.33.7：固定列「部门｜在管｜推进｜储备」，列头一次，数字右对齐等宽；无值写「—」
 		var showWeek = rows.some(function (d) {
-			return !!d.weekInvest;
+			return !!d.weekInvest || !!d.prevInvest;
 		});
 		var cols = [
 			['在管', 'activeAmount', 'activeCount'],
@@ -1247,8 +1247,13 @@
 				html += '<small>' + c[0] + (a || n ? ' · ' + n + ' 个' : '') + '</small></span>';
 			});
 			if (showWeek) {
+				// 只有真有过投放数据才显示环比，避免「上周 0、本周 0」也冒出一个「持平」
+				var cmp = (d.weekInvest || d.prevInvest)
+					? delta(d.weekInvest || 0, d.prevInvest || 0, ' 万元')
+					: '';
 				html += '<span class="mrf-dtab-num" role="cell">'
 					+ (d.weekInvest ? '<b>' + amt(d.weekInvest) + ' 万</b>' : '<b class="is-empty">—</b>')
+					+ (cmp ? '<span class="mrf-dtab-cmp">' + cmp + '</span>' : '')
 					+ '<small>本周投放</small></span>';
 			}
 			html += '</a>';

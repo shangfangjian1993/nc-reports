@@ -233,7 +233,8 @@
 		function blank(id, name, level, parent) {
 			return {id: id, name: name, level: level, parent: parent, members: 0, submitted: 0,
 				projectCount: 0, reserveCount: 0, reserveAmount: 0, pipelineCount: 0, pipelineAmount: 0,
-				activeCount: 0, activeAmount: 0, weekInvest: 0, weekLease: 0};
+				activeCount: 0, activeAmount: 0, weekInvest: 0, weekLease: 0,
+				prevInvest: 0, prevLease: 0, prevSubmitted: 0};
 		}
 		var rows = {};
 		ORG_TREE.forEach(function (l2) {
@@ -271,9 +272,17 @@
 		rows.hb3.submitted = 2;
 		rows.hb3.weekInvest = 860;
 		rows.hb3.weekLease = 3;
+		rows.hb3.prevInvest = 700;
+		rows.hb3.prevLease = 2;
+		// 二级部门（总经理看板显示这一级）：涨 / 跌 / 新增各一个
+		rows.hb.weekInvest = 860;
+		rows.hb.prevInvest = 700;
+		rows.jx.weekInvest = 90;
 		rows.he.submitted = 0;
+		rows.he.prevInvest = 150;
 		rows.hu.submitted = 1;
 		rows.hu.weekInvest = 320;
+		rows.hu.prevInvest = 380;
 		return Object.keys(rows).map(function (k) {
 			return rows[k];
 		});
