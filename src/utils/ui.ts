@@ -77,3 +77,11 @@ export function delta(cur: number | string, prev: number | string, unit?: string
 	return '<span class="mrf-delta ' + cls + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">'
 		+ esc(text) + '</span>';
 }
+
+export function kpiNum(value: unknown, unit?: string): string {
+	var v = Number(value || 0);
+	if (!v) {
+		return '<b class="is-empty">—</b>';
+	}
+	return '<b>' + num(v) + (unit ? '<small>' + unit + '</small>' : '') + '</b>';
+}
