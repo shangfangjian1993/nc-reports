@@ -2,6 +2,7 @@
 
 import { getState } from '../state/store';
 import { toast } from '../utils/toast';
+import { esc } from '../utils/helpers';
 
 let reauthModal: HTMLElement | null = null;
 let resolvePromise: ((value: boolean) => void) | null = null;
@@ -25,7 +26,7 @@ export function showReauthModal(message: string = '此操作需要再次验证�
           <button type="button" class="mrf-reauth-close" aria-label="关闭">✕</button>
         </div>
         <div class="mrf-reauth-body">
-          <p>${message}</p>
+          <p>${esc(message)}</p>
           <form class="mrf-reauth-form">
             <div class="mrf-field">
               <label for="reauth-password">密码</label>

@@ -234,6 +234,75 @@ PYEOF
 if [ $? -eq 0 ]; then ok "方法特性检查通过"; else bad "方法特性有遗漏"; fi
 
 echo
+echo "== 3b. 用真实 RouteParser 解析路由（v1 能命中、旧路径不能）=="
+# 前面的检查都是「读文本」；这里把 routes.php 交给 Nextcloud 自己的解析器，
+# 实际匹配几个 URL，确保注册出来的路由真的能路由到。
+ROUTE_PHP="$(cat <<'PHPEOF'
+<?php
+require '/var/www/html/3rdparty/autoload.php';
+spl_autoload_register(static function (string $class): void {
+    if (str_starts_with($class, 'OCP\\')) {
+        $f = '/var/www/html/lib/public/' . str_replace('\\', '/', substr($class, 4)) . '.php';
+        if (is_file($f)) { require_once $f; }
+    } elseif (str_starts_with($class, 'OC\\')) {
+        $f = '/var/www/html/lib/private/' . str_replace('\\', '/', substr($class, 3)) . '.php';
+        if (is_file($f)) { require_once $f; }
+    }
+});
+$routes = require getenv('RC_ROUTES');
+$parser = new OC\AppFramework\Routing\RouteParser();
+$collection = $parser->parseDefaultRoutes($routes, 'reports');
+$match = static function ($c, string $path, string $method): ?array {
+    $ctx = (new Symfony\Component\Routing\RequestContext())->setMethod($method);
+    try {
+        return (new Symfony\Component\Routing\Matcher\UrlMatcher($c, $ctx))->match($path);
+    } catch (Symfony\Component\Routing\Exception\ResourceNotFoundException) {
+        return null;
+    }
+};
+$cases = [
+    ['/apps/reports/api/v1/dashboard', 'GET', true],
+    ['/apps/reports/api/v1/report', 'POST', true],
+    ['/apps/reports/api/v1/projects/deleted', 'GET', true],
+    ['/apps/reports/api/dashboard', 'GET', false],
+    ['/apps/reports/api/report', 'POST', false],
+];
+$bad = 0;
+foreach ($cases as [$path, $method, $should]) {
+    $hit = $match($collection, $path, $method);
+    if (($hit !== null) !== $should) {
+        printf("    ROUTE-FAIL %s %s 预期%s，实际%s\n", $method, $path, $should ? '命中' : '无匹配',
+            $hit ? (string)$hit['_route'] : '无匹配');
+        $bad++;
+    }
+}
+if ($bad > 0) {
+    exit(1);
+}
+printf("    %d 条 URL 全部符合预期（共解析 %d 条路由）\n", count($cases), count($collection));
+PHPEOF
+)"
+if docker inspect "$APPC" >/dev/null 2>&1; then
+  docker exec -i "$APPC" sh -c 'cat > /tmp/msfl-rc-routes.php' < "$APP/appinfo/routes.php"
+  ROUTE_OUT="$(printf '%s\n' "$ROUTE_PHP" | docker exec -i -e RC_ROUTES=/tmp/msfl-rc-routes.php "$APPC" php 2>&1)"
+  docker exec "$APPC" rm -f /tmp/msfl-rc-routes.php 2>/dev/null
+  ROUTE_RC=$?
+else
+  ROUTE_OUT="（跳过：容器 $APPC 不在运行）"
+  ROUTE_RC=0
+fi
+if echo "$ROUTE_OUT" | grep -q "ROUTE-FAIL"; then
+  echo "$ROUTE_OUT" | sed 's/^/  /'
+  bad "路由解析结果不符合预期"
+elif [ "$ROUTE_RC" -ne 0 ]; then
+  echo "$ROUTE_OUT" | tail -5 | sed 's/^/    /'
+  bad "路由解析脚本出错"
+else
+  echo "$ROUTE_OUT" | sed 's/^/  /'
+  ok "真实路由解析通过"
+fi
+
+echo
 echo "== 4. 运行时路由名唯一吗 =="
 # 同一个 controller#method 不能注册两次（例如旧路径 + /api/v1 新路径），
 # 否则 Symfony 的 RouteCollection 会按名字覆盖，前一条 URL 静默失效。

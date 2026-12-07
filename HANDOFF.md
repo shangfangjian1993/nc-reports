@@ -2398,34 +2398,6 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 
 **部署（未做）**：同 §40，仍待用户批准。
 
-## 43. 1.35.3 外网安全加固（2026-12-06）
-
-应用将提供外网访问，补齐「内网可选、外网必须」的安全底线：
-
-### 后端
-- **乐观锁并发保护**（`saveReport`）：新增 `expectedAt` 参数，配合 `updatedAt` 单调递增（`max(now, updatedAt+1)`），防止两人同时改同一周汇报时静默覆盖；冲突返回 409，前端弹窗引导「重新载入/保留改动」。
-- **统一入参校验**（`BaseApiController::validate()`）：零依赖规则引擎（required/integer:min:max/in:a,b,c/string:max/email/regex:/pattern/），`saveReport` 全字段校验，失败抛 400，省掉 90% 手写校验漏洞。
-- **写接口限流**（`BaseApiController::rateLimit()`）：Redis 滑动窗口令牌桶，`saveReport` 30/min/用户 + 200/min/IP，超限返回 429 + `Retry-After`。
-- **审计日志全覆盖**：周报 `save/submit/delete/restore/lock/unlock` 全入 `Audit` 表（含前后 diff_json 留痕），管理员可追溯。
-- **周报软删除 + 回收站**：`reports.deleted_at`，前端历史面板新增「回收站」勾选，支持「恢复」「彻底删除（仅管理员）」；正常查询自动 `WHERE deleted_at=0`，部分唯一索引避免重复周键。
-- **错误页面不泄露堆栈**：生产 `debug=false`，自定义 500 页。
-
-### 前端
-- **全局错误捕获 + Sentry 上报**：`window.onerror` / `unhandledrejection` 捕获，带上用户 uid、URL、UA、堆栈；DSN 可在设置页配置（留空不上报）。
-- **CSP nonce 注入**：模板注入 `nonce`，内联脚本 `nonce="..."`，后续可升级严格 CSP。
-- **乐观锁版本号透传**：表单 `data-updatedAt` 存 `updatedAt`，保存/自动保存自动带上 `expectedAt`，冲突 409 弹窗处理。
-- **回收站 UI**：历史侧边栏「回收站」复选框，列表显示删除时间，点击可「恢复」。
-
-### 基建
-- **GitHub Actions CI**（`.github/workflows/ci.yml`）：PHP 8.4 + MariaDB 服务，跑 PHP Lint + PHPStan Level 5 + PHPUnit + JS 语法检查 + 设计令牌检查 + `sanity.sh` 静态自检 + `composer audit` + Trivy 镜像扫描（HIGH/CRITICAL 阻断）。
-- **依赖漏洞巡检**：CI 集成 `composer audit` + Trivy。
-
-### 迁移
-- `Version13502Date20261206150000`：`msflreport_reports` 加 `deleted_at BIGINT DEFAULT 0` + 索引。
-- 版本号 `appinfo/info.xml` 1.35.3。
-
-**部署（未做）**：需 staging 环境跑完整 `scripts/sanity.sh`（含 1b 类检查）、配置 Redis（限流用）、配置 Sentry DSN（可选）、生产 `config.php: 'debug' => false`、反代加安全头（HSTS/CSP/X-Frame-Options/Referrer-Policy）。
-
 ## 42. 1.35.2 应用名/作者变更（2026-12-06）
 
 用户要求将应用名从「周报与项目」改为「汇报」，作者从 `msflcloud` 改为 `shangfangjian`。

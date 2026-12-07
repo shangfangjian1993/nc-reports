@@ -160,7 +160,8 @@ class PageController extends Controller {
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function project(int $id): TemplateResponse {		$params = $this->baseParams('project');
+	public function project(int $id): TemplateResponse {
+		$params = $this->baseParams('project');
 		$params['projectId'] = $id;
 		$project = $this->projectMapper->findById($id);
 		$params['projectName'] = $project?->getName() ?? '';
