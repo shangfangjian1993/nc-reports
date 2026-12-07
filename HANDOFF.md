@@ -2597,6 +2597,13 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 - 抽取前后 `reports` 页 DOM 逐字节相同（dashboard 的合计数字本身依赖当前时间，非确定性，未作对比）；
 - 217 tests / 828 assertions 全绿。
 
+### 进度
+已抽出的模块（每次抽取后 `tsc` + 预览 DOM 对比验证）：
+- `src/utils/format.ts`：num / numUnit / wan / amt
+- `src/utils/datetime.ts`：fmtDate / fmtStamp / today / isOverdue / ymd
+- `src/utils/stage.ts`：STAGES / STAGE_INDEX / stageIndex / stageLabel / stagePill
+- `src/utils/ui.ts`：emptyState / pagerHtml / sortBarHtml / splitRows / delta
+
 ### 下一步
 按视图继续抽取（先抽纯函数与工具，再抽 dashboard / projects / team / settings），
 legacy 清空后删除，`src/components` 里的重写版再逐一对齐语义后接入。

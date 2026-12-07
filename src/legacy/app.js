@@ -1,6 +1,9 @@
 /* 周报与项目 · 前端（金融租赁版） */
 import { esc } from '../utils/helpers';
 import { num, numUnit, wan, amt } from '../utils/format';
+import { fmtDate, fmtStamp, today, isOverdue, ymd } from '../utils/datetime';
+import { STAGES, STAGE_INDEX, stageIndex, stageLabel, stagePill } from '../utils/stage';
+import { emptyState, pagerHtml, sortBarHtml, splitRows, delta } from '../utils/ui';
 
 (function () {
 	'use strict';
@@ -307,26 +310,6 @@ import { num, numUnit, wan, amt } from '../utils/format';
 	 * @param {number} prev 上期
 	 * @param {string} unit 单位
 	 */
-	function delta(cur, prev, unit) {
-		cur = Number(cur || 0);
-		prev = Number(prev || 0);
-		var diff = cur - prev;
-		var cls = 'flat';
-		if (diff > 0) {
-			cls = 'up';
-		} else if (diff < 0) {
-			cls = 'down';
-		}
-		var pct = prev === 0 ? null : Math.round(diff * 100 / Math.abs(prev));
-		var text = pct === null
-			? (diff === 0 ? '持平' : (diff > 0 ? '+' : '') + num(diff))
-			: (diff > 0 ? '+' : '') + pct + '%';
-		var label = diff === 0 ? '与上周持平'
-			: (diff > 0 ? '较上周增加 ' : '较上周减少 ') + num(Math.abs(diff)) + (unit || '');
-		return '<span class="mrf-delta ' + cls + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">'
-			+ esc(text) + '</span>';
-	}
-
 	/* ---------- 确认对话框 ---------- */
 
 	/**
@@ -523,18 +506,6 @@ import { num, numUnit, wan, amt } from '../utils/format';
 		return hay.indexOf(q.toLowerCase()) >= 0;
 	}
 
-	function emptyState(title, desc, actionLabel) {
-		var html = '<div class="mrf-empty-state">'
-			+ '<div class="mrf-empty-mark" aria-hidden="true">∅</div>'
-			+ '<b>' + esc(title) + '</b>'
-			+ (desc ? '<p>' + esc(desc) + '</p>' : '');
-		if (actionLabel) {
-			html += '<div class="mrf-empty-act"><button type="button" class="mrf-btn" data-empty-action>' + esc(actionLabel) + '</button></div>';
-		}
-		html += '</div>';
-		return html;
-	}
-
 	/**
 	 * 分页条。
 	 *
@@ -546,19 +517,6 @@ import { num, numUnit, wan, amt } from '../utils/format';
 	 * @param {string} unit 条数单位（「个项目」「人」…）
 	 * @param {string} attr 分页按钮的属性名，各处自己绑事件
 	 */
-	function pagerHtml(page, pages, total, unit, attr) {
-		if (pages <= 1) {
-			return '';
-		}
-		return '<div class="mrf-pager">'
-			+ '<button type="button" class="mrf-btn ghost sm" data-' + attr + '="1"'
-			+ (page <= 1 ? ' disabled' : '') + '>上一页</button>'
-			+ '<span>第 ' + page + ' / ' + pages + ' 页 · 共 ' + total + ' ' + unit + '</span>'
-			+ '<button type="button" class="mrf-btn ghost sm" data-' + attr + '="' + (page + 1) + '"'
-			+ (page >= pages ? ' disabled' : '') + '>下一页</button>'
-			+ '</div>';
-	}
-
 	/**
 	 * 排序按钮组（复用项目列表那套 mrf-fbtn 样式）。
 	 *
@@ -566,15 +524,6 @@ import { num, numUnit, wan, amt } from '../utils/format';
 	 * @param {string} current 当前排序 key
 	 * @param {string} attr 按钮属性名
 	 */
-	function sortBarHtml(defs, current, attr) {
-		var html = '<div class="mrf-sortbar">';
-		defs.forEach(function (d) {
-			html += '<button type="button" class="mrf-fbtn' + (current === d.key ? ' is-on' : '') + '"'
-				+ ' data-' + attr + '="' + d.key + '">' + esc(d.label) + '</button>';
-		});
-		return html + '</div>';
-	}
-
 	/* ---------- 明细行关联项目 ---------- */
 
 	/** 可关联的项目（当前用户可见的那些） */
@@ -769,39 +718,7 @@ import { num, numUnit, wan, amt } from '../utils/format';
 		}, 2200);
 	}
 
-	function fmtDate(value) {
-		if (!value) {
-			return '';
-		}
-		var parts = String(value).slice(0, 10).split('-');
-		if (parts.length !== 3) {
-			return value;
-		}
-		return parts[1] + '/' + parts[2];
-	}
-
 	/** 秒级时间戳 → 2026-11-28 */
-	function fmtStamp(ts) {
-		if (!ts) {
-			return '';
-		}
-		var d = new Date(ts * 1000);
-		var m = ('0' + (d.getMonth() + 1)).slice(-2);
-		var day = ('0' + d.getDate()).slice(-2);
-		return d.getFullYear() + '-' + m + '-' + day;
-	}
-
-	function today() {
-		var d = new Date();
-		var m = ('0' + (d.getMonth() + 1)).slice(-2);
-		var day = ('0' + d.getDate()).slice(-2);
-		return d.getFullYear() + '-' + m + '-' + day;
-	}
-
-	function isOverdue(value) {
-		return value && String(value).slice(0, 10) < today();
-	}
-
 	function url(path) {
 		return OC.generateUrl('/apps/reports' + path);
 	}
@@ -833,36 +750,6 @@ import { num, numUnit, wan, amt } from '../utils/format';
 		operating: '经营性租赁',
 		sublease: '转租赁'
 	};
-
-	var STAGES = [
-		{ key: 'reserve', label: '储备' },
-		{ key: 'initiate', label: '立项' },
-		{ key: 'dd', label: '尽调' },
-		{ key: 'risk', label: '风审' },
-		{ key: 'approve', label: '审批' },
-		{ key: 'sign', label: '签约' },
-		{ key: 'fund', label: '起租' },
-		{ key: 'post', label: '租后' }
-	];
-
-	var STAGE_INDEX = {};
-	STAGES.forEach(function (s, i) {
-		STAGE_INDEX[s.key] = i;
-	});
-
-	function stageIndex(key) {
-		return STAGE_INDEX[key] === undefined ? 0 : STAGE_INDEX[key];
-	}
-
-	function stageLabel(key) {
-		return STAGES[STAGE_INDEX[key] || 0].label;
-	}
-
-	function stagePill(key) {
-		// 储备=灰 · 立项/尽调=蓝 · 风审/审批=橙 · 签约/起租=绿 · 租后=青
-		var cls = 'stage-' + (STAGE_INDEX[key] !== undefined ? key : 'reserve');
-		return '<span class="mrf-pill ' + cls + '">' + stageLabel(key) + '</span>';
-	}
 
 	function pill(status) {
 		return '<span class="mrf-pill ' + (PROJ_PILL[status] || 'mute') + '">'
@@ -1887,24 +1774,6 @@ import { num, numUnit, wan, amt } from '../utils/format';
 	var ROW_LINKED = {visitText: 1, leaseText: 1, nextLeaseText: 1};
 
 	/** 老数据是纯文本（每行一条，可能用 / 分隔），统一转成单元格数组 */
-	function splitRows(text) {
-		var out = [];
-		String(text || '').split(/\r?\n/).forEach(function (line) {
-			var s = line.replace(/^\s*[-*·•]\s*/, '').trim();
-			if (!s) {
-				return;
-			}
-			if (s.indexOf('\t') >= 0) {
-				out.push(s.split('\t'));
-			} else if (/\s+[\/／]\s+/.test(s)) {
-				out.push(s.split(/\s+[\/／]\s+/));
-			} else {
-				out.push([s]);
-			}
-		});
-		return out;
-	}
-
 	function rowHtml(cols, cells) {
 		var html = '<div class="mrf-row">';
 		cols.forEach(function (c, i) {
@@ -2446,18 +2315,6 @@ import { num, numUnit, wan, amt } from '../utils/format';
 		var monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - dow));
 		var sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
 		return {from: ymd(monday), to: ymd(sunday)};
-	}
-
-	function ymd(d) {
-		var m = String(d.getMonth() + 1);
-		var day = String(d.getDate());
-		if (m.length < 2) {
-			m = '0' + m;
-		}
-		if (day.length < 2) {
-			day = '0' + day;
-		}
-		return d.getFullYear() + '-' + m + '-' + day;
 	}
 
 	function bindPlanActions(actions) {
