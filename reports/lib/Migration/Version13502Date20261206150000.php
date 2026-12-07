@@ -35,7 +35,7 @@ class Version13502Date20261206150000 extends SimpleMigrationStep {
 			// 部分唯一索引：只对未删除记录生效（PostgreSQL/MySQL 8+ 支持）
 			// 注意：Nextcloud 的 schema wrapper 可能不支持部分索引语法，这里仅加普通索引
 			// 实际唯一性在应用层通过 findByUserAndWeek + deleted_at=0 保证
-			$output->writeln('Added deleted_at column and index to msflreport_reports');
+			$output->info('Added deleted_at column and index to msflreport_reports');
 		}
 
 		return $schema;

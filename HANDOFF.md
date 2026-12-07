@@ -2542,3 +2542,24 @@ Nextcloud 的路由名是 `reports.<controller>.<action>[postfix]`，而 Symfony
 验证：DOM 断言预览页的部门看板：
 湖北业务部 +23%、河南业务部 -100%、湖南业务部 -16%、江西业务部 +90（上周 0，显示绝对值）。
 360 / 768 / 1440 三档宽度无溢出；217 tests / 828 assertions 全绿。
+
+## 47. 1.36.4 修复：升级时迁移崩溃（SimpleOutput::writeln 不存在）（2026-12-08）
+
+staging 实测 `occ upgrade`（1.33.9 → 1.36.x）时抛：
+
+```
+Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
+  in lib/Migration/Version13502Date20261206150000.php:38
+```
+
+`IOutput` 的实现 `OC\Migration\SimpleOutput` 只有 `info() / debug() / warning()` 等方法，
+没有 `writeln()`。而这行恰好写在「需要新增 deleted_at 列」的分支里 ——
+生产（1.33.9，还没有这一列）升级时必然命中，等于**升级必定失败**。
+
+修：`$output->writeln(...)` → `$output->info(...)`。
+
+验证（staging 容器，挂载的就是当前仓库）：
+- `occ upgrade` 成功：`Updated <reports> to 1.36.4`，`needsDbUpgrade: false`；
+- `GET /apps/reports/overview` 的 HTML 里确认加载 `tokens.css / style.css / ui.css / js/app.js`（模板修复在真实 Nextcloud 里生效）；
+- `GET /apps/reports/api/v1/{dashboard,reports,team}` 均 200（reports 返回 total/limit/offset）；
+- `GET /apps/reports/api/{dashboard,reports,team}` 均 404（旧路径确实已删）。
