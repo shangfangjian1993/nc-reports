@@ -4,6 +4,7 @@ import { num, numUnit, wan, amt } from '../utils/format';
 import { fmtDate, fmtStamp, today, isOverdue, ymd } from '../utils/datetime';
 import { STAGES, STAGE_INDEX, stageIndex, stageLabel, stagePill } from '../utils/stage';
 import { emptyState, pagerHtml, sortBarHtml, splitRows, delta } from '../utils/ui';
+import { initAppState } from '../state/app-state';
 
 (function () {
 	'use strict';
@@ -12,6 +13,13 @@ import { emptyState, pagerHtml, sortBarHtml, splitRows, delta } from '../utils/u
 	if (!root) {
 		return;
 	}
+
+	// 共享状态与上下文（state / 组织 / 岗位 / 权限位）由 src/state/app-state.ts 初始化。
+	// 之后只改属性（state.page = …），不再整体赋值。
+	const { state, ORG, ORG_ROOT, LEAVES, DEPT2, MY_DEPT3, MY_DEPT2, MY_DEPT_LABEL,
+		ME, MY_ROLES, MULTI, SEES_ALL, AREA_L2, AREA_L3, SELF_DEPT, HAS_SELF,
+		SCOPE_RANK, SCOPE, IS_SYSADMIN, CAN, MUST_REPORT, ROLES,
+		leafNameOf, dept2OfLeaf, deptLabelOf, dept2Name, myDeptPath } = initAppState(root);
 
 	/* ---------- 手机应用导航：NcAppNavigation 抽屉（1.33.6） ----------
 	 * 照 NC 35 文件 / 设置在手机上的行为（staging 390 宽实测）：
@@ -146,122 +154,6 @@ import { emptyState, pagerHtml, sortBarHtml, splitRows, delta } from '../utils/u
 		return;
 	}
 
-	var state = {
-		page: root.dataset.page || 'dashboard',
-		projectId: root.dataset.projectId || '',
-		manager: root.dataset.manager === '1',
-		uid: root.dataset.uid || '',
-		projectFormOpen: false,
-		taskFormOpen: false,
-		deptFilter: 'all',
-		dept3Filter: '',
-		projQuery: '',
-		projSort: 'updated',
-		projPage: 1
-	};
-
-	/* ---------- 组织架构 ---------- */
-
-	var ORG = {};
-	try {
-		ORG = JSON.parse(root.dataset.org || '{}') || {};
-	} catch (e) {
-		ORG = {};
-	}
-
-	var ORG_ROOT = ORG.root || '华中业务部';
-	var LEAVES = ORG.leaves || {};
-	var DEPT2 = ORG.tree || [];
-	var MY_DEPT3 = root.dataset.myDept || '';
-	var MY_DEPT2 = root.dataset.myDept2 || '';
-	var MY_DEPT_LABEL = root.dataset.myDeptLabel || '';
-
-	function leafNameOf(id) {
-		return LEAVES[id] ? LEAVES[id].name : '';
-	}
-
-	function dept2OfLeaf(id) {
-		return LEAVES[id] ? LEAVES[id].dept2 : '';
-	}
-
-	function deptLabelOf(id) {
-		return LEAVES[id] ? LEAVES[id].name : '未分配';
-	}
-
-	function dept2Name(id) {
-		for (var i = 0; i < DEPT2.length; i++) {
-			if (DEPT2[i].id === id) {
-				return DEPT2[i].name;
-			}
-		}
-		return '';
-	}
-
-	function myDeptPath() {
-		if (!MY_DEPT2) {
-			return '';
-		}
-		return ORG_ROOT + ' / ' + dept2Name(MY_DEPT2) + (MY_DEPT3 ? ' / ' + leafNameOf(MY_DEPT3) : '');
-	}
-
-	/* ---------- 我的岗位与权限 ---------- */
-
-	var ME = {};
-	try {
-		ME = JSON.parse(root.dataset.role || '{}') || {};
-	} catch (e) {
-		ME = {};
-	}
-	ME.can = ME.can || {};
-
-	// 1.32.3 显示层并集：兼岗的人按各岗位范围的并集显示入口与范围（与后端 Policy「任一岗位允许即允许」一致），
-	// 不再只看主岗。MY_ROLES 是各岗位；AREA_L2 / AREA_L3 是各岗位覆盖的省 / 三级部门；SEES_ALL = 有全辖岗位。
-	var MY_ROLES = (ME.roles && ME.roles.length) ? ME.roles : [ME];
-	var MULTI = MY_ROLES.length > 1;
-	var SEES_ALL = false;
-	var AREA_L2 = {};
-	var AREA_L3 = {};
-	var SELF_DEPT = '';
-	var HAS_SELF = false;
-	var SCOPE_RANK = { none: 0, self: 1, dept3: 2, dept2: 3, root: 4 };
-	var widest = 'none';
-	MY_ROLES.forEach(function (r) {
-		var sc = r.scope || 'none';
-		if ((SCOPE_RANK[sc] || 0) > (SCOPE_RANK[widest] || 0)) {
-			widest = sc;
-		}
-		if (sc === 'root') {
-			SEES_ALL = true;
-		} else if (sc === 'dept2' && r.dept2) {
-			AREA_L2[r.dept2] = true;
-		} else if (sc === 'dept3' && r.dept3) {
-			AREA_L3[r.dept3] = true;
-		} else if (sc === 'self') {
-			HAS_SELF = true;
-			if (!SELF_DEPT && r.dept3) {
-				SELF_DEPT = r.dept3;
-			}
-		}
-	});
-	// SCOPE = 各岗位里最宽的范围（决定「全辖 / 本省 / 本部门 / 本人」这类版式）；具体覆盖哪些省、部看 AREA_*
-	var SCOPE = ME.scopeAll || (widest !== 'none' ? widest : (ME.scope || 'self'));
-	var IS_SYSADMIN = ME.id === 'sysadmin';
-	var CAN = {
-		team: !!ME.can.team,
-		create: !!ME.can.create,
-		edit: ME.can.edit || 'none',
-		del: !!ME.can.delete,
-		configure: !!ME.can.configure,
-		manage: !!ME.can.manage
-	};
-	// 1.32.1：只有客户经理、业务主管需要写周报（后端口径 Role::mustReport，随 data-role 下发）
-	var MUST_REPORT = ME.mustReport === undefined ? !IS_SYSADMIN : !!ME.mustReport;
-	var ROLES = [];
-	try {
-		ROLES = JSON.parse(root.dataset.roles || '[]') || [];
-	} catch (e) {
-		ROLES = [];
-	}
 
 	// 管理幅度由角色决定，不再看 managers 组
 	state.manager = CAN.team;

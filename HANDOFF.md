@@ -2603,6 +2603,7 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 - `src/utils/datetime.ts`：fmtDate / fmtStamp / today / isOverdue / ymd
 - `src/utils/stage.ts`：STAGES / STAGE_INDEX / stageIndex / stageLabel / stagePill
 - `src/utils/ui.ts`：emptyState / pagerHtml / sortBarHtml / splitRows / delta
+- `src/state/app-state.ts`：initAppState()——共享状态与上下文（state / 组织 / 岗位 / 权限位）
 
 ### 下一步
 按视图继续抽取（先抽纯函数与工具，再抽 dashboard / projects / team / settings），
