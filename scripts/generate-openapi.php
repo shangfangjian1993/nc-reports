@@ -1008,40 +1008,43 @@ function buildOpenApiSpec(array $routes, array $operations): array {
             $paths[$path] = [];
         }
         
-        if ($annotation || $detailed) {
-            // 优先使用手动定义的详细规范，注解仅作补充
-            $paths[$path][$method] = [
-                'summary' => $annotation['summary'] ?? ($detailed['summary'] ?? $name),
-                'description' => $detailed['description'] ?? $annotation['description'] ?? '',
-                'tags' => $annotation['tags'] ?? ($detailed['tags'] ?? ['未分类']),
-                'parameters' => $detailed['parameters'] ?? $annotation['parameters'] ?? [],
-                'responses' => $detailed['responses'] ?? $annotation['responses'] ?? [
-                    '200' => ['description' => '成功'],
-                    '400' => ['description' => '参数错误'],
-                    '403' => ['description' => '权限不足'],
-                    '404' => ['description' => '未找到'],
-                    '500' => ['description' => '服务器错误'],
-                ],
-                'security' => $detailed['security'] ?? $annotation['security'] ?? [[ 'requesttoken' => [] ]],
+        // 确定 responses：优先 detailed，其次 annotation，最后默认
+        $responses = null;
+        if ($detailed && isset($detailed['responses']) && !empty($detailed['responses'])) {
+            $responses = $detailed['responses'];
+        } elseif ($annotation && isset($annotation['responses']) && !empty($annotation['responses'])) {
+            $responses = $annotation['responses'];
+        }
+        if (!$responses) {
+            $responses = [
+                '200' => ['description' => '成功'],
+                '400' => ['description' => '参数错误'],
+                '403' => ['description' => '权限不足'],
+                '404' => ['description' => '未找到'],
+                '500' => ['description' => '服务器错误'],
             ];
-            if ($detailed['requestBody'] ?? $annotation['requestBody'] ?? null) {
-                $paths[$path][$method]['requestBody'] = $detailed['requestBody'] ?? $annotation['requestBody'];
-            }
-        } else {
-            $paths[$path][$method] = [
-                'summary' => $name,
-                'description' => '',
-                'tags' => ['未分类'],
-                'parameters' => [],
-                'responses' => [
-                    '200' => ['description' => '成功'],
-                    '400' => ['description' => '参数错误'],
-                    '403' => ['description' => '权限不足'],
-                    '404' => ['description' => '未找到'],
-                    '500' => ['description' => '服务器错误'],
-                ],
-                'security' => [[ 'requesttoken' => [] ]],
-            ];
+        }
+
+        // 确定 security
+        $security = $detailed['security'] ?? $annotation['security'] ?? [[ 'requesttoken' => [] ]];
+
+        // 确定 requestBody
+        $requestBody = $detailed['requestBody'] ?? $annotation['requestBody'] ?? null;
+
+        if (!isset($paths[$path])) {
+            $paths[$path] = [];
+        }
+        
+        $paths[$path][$method] = [
+            'summary' => $annotation['summary'] ?? ($detailed['summary'] ?? $name),
+            'description' => $detailed['description'] ?? $annotation['description'] ?? '',
+            'tags' => $annotation['tags'] ?? ($detailed['tags'] ?? ['未分类']),
+            'parameters' => $detailed['parameters'] ?? $annotation['parameters'] ?? [],
+            'responses' => $responses,
+            'security' => $security,
+        ];
+        if ($requestBody) {
+            $paths[$path][$method]['requestBody'] = $requestBody;
         }
     }
     
