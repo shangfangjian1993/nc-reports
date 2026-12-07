@@ -2,7 +2,7 @@
 
 > 以 1.33.7 生产外观为基准（Nextcloud 35 原生外观 + 1.32.4 布局），把设计落到令牌上。
 > 令牌唯一来源：`reports/css/tokens.css`；机器可读副本：`docs/design-tokens.json`；
-> 门禁：`scripts/design-tokens-check.js`（由 `scripts/test.sh` 调用）。
+> 门禁：`scripts/design-tokens-check.cjs`（由 `scripts/test.sh` 调用）。
 
 ## 1. 设计原则
 
@@ -215,5 +215,5 @@
 2. **新值先加令牌。** 确实需要新值时：先在 `tokens.css` 加令牌（引用 NC 变量 + 回退值，写清用途注释）→ 同步本文件的令牌表与 `docs/design-tokens.json`（`python3` 生成脚本见 HANDOFF §35）→ 再去用。不要在规则里就地写数。
 3. **间距走 4px 网格**（`--mrf-sp-*`）。1.32.4 布局里留下的非 4 倍数间距（2 / 6 / 10 / 14 等，约 300 处）是历史值，为保证外观不变没有强改；改到哪一块时顺手并入网格，并在提交说明里写明可见变化。
 4. **不加**卡片底色、阴影、渐变、图表库；不自绘弹窗和提示条。
-5. **门禁**：`scripts/test.sh` 会跑 `design-tokens-check.js`：style.css / ui.css 出现写死颜色（#hex / rgb / hsl）、用到 tokens.css 没定义的 `--mrf-*`、还在用旧前缀 `--ds-*`、样式加载顺序不是 tokens → style → ui、`design-tokens.json` 与 tokens.css 不同步，任何一条都会让测试失败。允许清单写在脚本顶部，新增例外要写理由。
+5. **门禁**：`scripts/test.sh` 会跑 `design-tokens-check.cjs`：style.css / ui.css 出现写死颜色（#hex / rgb / hsl）、用到 tokens.css 没定义的 `--mrf-*`、还在用旧前缀 `--ds-*`、样式加载顺序不是 tokens → style → ui、`design-tokens.json` 与 tokens.css 不同步，任何一条都会让测试失败。允许清单写在脚本顶部，新增例外要写理由。
 6. 改外观要附前后截图（staging，桌面 1440 + 手机 390），说明哪些地方变了。

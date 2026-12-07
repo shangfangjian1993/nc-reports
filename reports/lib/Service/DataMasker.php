@@ -27,20 +27,24 @@ class DataMasker {
 	 * 脱敏手机号：138****1234
 	 */
 	public static function phone(string $phone): string {
-		if (!preg_match(self::PHONE_RE, $phone)) {
-			return $phone;
-		}
-		return substr($phone, 0, 3) . '****' . substr($phone, -4);
+		// 对「匹配到的号码」脱敏，而不是对整串做 substr：
+		// 「电话:13812345678」原来会被截成「电话:****5678」。
+		return (string)preg_replace_callback(
+			self::PHONE_RE,
+			static fn (array $m): string => substr($m[0], 0, 3) . '****' . substr($m[0], -4),
+			$phone
+		);
 	}
 
 	/**
 	 * 脱敏身份证号：前 6 后 4 保留
 	 */
 	public static function idCard(string $id): string {
-		if (!preg_match(self::IDCARD_RE, $id)) {
-			return $id;
-		}
-		return substr($id, 0, 6) . '********' . substr($id, -4);
+		return (string)preg_replace_callback(
+			self::IDCARD_RE,
+			static fn (array $m): string => substr($m[0], 0, 6) . '********' . substr($m[0], -4),
+			$id
+		);
 	}
 
 	/**

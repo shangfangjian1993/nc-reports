@@ -10,6 +10,8 @@ use OCA\MsflReport\Db\StageLogMapper;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Db\TaskMapper;
 use OCA\MsflReport\Service\Policy;
+use OCA\MsflReport\Service\RateLimiter;
+use OCA\MsflReport\Service\Reauth;
 use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\RoleStore;
 use OCA\MsflReport\Service\Settings;
@@ -278,48 +280,37 @@ abstract class BaseApiController extends Controller {
 	}
 
 	/**
-	 * 简单的 Redis 令牌桶限流（滑动窗口）。
-	 * 用法：$this->rateLimit('rl:report:save:' . $this->uid(), 30, 60);
+	 * 限流（实现见 Service\RateLimiter）。
 	 *
 	 * @throws TooManyRequestsException
 	 */
 	protected function rateLimit(string $key, int $max, int $windowSec): void {
-		try {
-			$redis = \OC::$server->getRedisFactory()->get('ratelimit');
-		} catch (\Exception) {
-			// Redis 不可用时不阻断业务，仅记录
-			return;
-		}
-		$now = time();
-		$pipe = $redis->multi(\Redis::PIPELINE);
-		$pipe->zRemRangeByScore($key, 0, $now - $windowSec);
-		$pipe->zCard($key);
-		$pipe->zAdd($key, $now, $now . '_' . uniqid('', true));
-		$pipe->expire($key, $windowSec + 1);
-		$results = $pipe->exec();
-		$current = (int)($results[1] ?? 0);
-		if ($current >= $max) {
-			$oldest = $redis->zRange($key, 0, 0);
-			$retry = $windowSec;
-			if ($oldest) {
-				$retry = max(1, $windowSec - ($now - (int)explode('_', $oldest[0])[0]));
-			}
-			throw new TooManyRequestsException('请求过于频繁，请稍后再试', null, ['Retry-After' => (string)$retry]);
-		}
+		RateLimiter::hit($key, $max, $windowSec);
 	}
 
 	/**
-	 * 获取客户端真实 IP（考虑反代）。
+	 * 敏感操作前要求二次认证；不满足时返回 403 响应，前端据此弹密码框。
+	 */
+	protected function requireReauth(): ?JSONResponse {
+		if (Reauth::isFresh(\OCP\Server::get(ISession::class))) {
+			return null;
+		}
+		return new JSONResponse([
+			'error' => 'reauth-required',
+			'message' => '这个操作需要重新确认密码。',
+		], Http::STATUS_FORBIDDEN);
+	}
+
+	/**
+	 * 获取客户端 IP。
+	 *
+	 * 不要自己读 X-Forwarded-For：那个头任何客户端都能伪造，
+	 * 拿来当限流键等于没限流。Nextcloud 的 getRemoteAddress() 已经会在
+	 * 请求来自 trusted_proxies 时才采用转发头（见 Request::getRemoteAddress）。
 	 */
 	protected function getClientIp(): string {
-		$request = $this->request;
-		$headers = $request->getHeaders();
-		foreach (['x-forwarded-for', 'x-real-ip', 'cf-connecting-ip'] as $h) {
-			if (!empty($headers[$h][0])) {
-				return trim(explode(',', $headers[$h][0])[0]);
-			}
-		}
-		return $request->getRemoteAddress() ?? 'unknown';
+		$ip = $this->request->getRemoteAddress();
+		return $ip !== '' ? $ip : 'unknown';
 	}
 
 	/**

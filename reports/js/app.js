@@ -641,7 +641,7 @@
 			: '');
 	}
 
-	function api(path, method, body) {
+	function api(path, method, body, retried) {
 		var opts = {
 			method: method || 'GET',
 			credentials: 'same-origin',
@@ -660,6 +660,15 @@
 					data = null;
 				}
 				if (!res.ok) {
+					// 敏感操作需要重新验证密码：弹框 → 验证 → 自动重试一次
+					if (res.status === 403 && data && data.error === 'reauth-required' && !retried) {
+						return askPassword().then(function (ok) {
+							if (!ok) {
+								throw new Error('已取消');
+							}
+							return api(path, method, body, true);
+						});
+					}
 					var detail = data && Array.isArray(data.messages) && data.messages.length
 						? data.messages.join('；')
 						: (data && (data.error || data.message));
@@ -667,6 +676,75 @@
 				}
 				return data;
 			});
+		});
+	}
+
+	/**
+	 * 弹出密码框做二次认证。返回 Promise<boolean>。
+	 */
+	function askPassword() {
+		return new Promise(function (resolve) {
+			var back = document.createElement('div');
+			back.className = 'mrf-dialog-back';
+			back.innerHTML = '<form class="mrf-dialog" role="dialog" aria-modal="true">'
+				+ '<h3>确认身份</h3>'
+				+ '<p>这个操作会改配置或删除数据，请再输入一次登录密码。</p>'
+				+ '<input type="password" name="password" autocomplete="current-password" placeholder="登录密码" required>'
+				+ '<p class="mrf-hint" data-msg></p>'
+				+ '<div class="mrf-dialog-foot">'
+				+ '<button type="button" class="mrf-btn ghost" data-cancel>取消</button>'
+				+ '<button type="submit" class="mrf-btn">确认</button>'
+				+ '</div></form>';
+			document.body.appendChild(back);
+			var form = back.querySelector('form');
+			var msg = back.querySelector('[data-msg]');
+			function close(v) {
+				back.classList.add('is-out');
+				window.setTimeout(function () {
+					back.remove();
+				}, 160);
+				resolve(v);
+			}
+			back.querySelector('[data-cancel]').addEventListener('click', function () {
+				close(false);
+			});
+			back.addEventListener('click', function (e) {
+				if (e.target === back) {
+					close(false);
+				}
+			});
+			form.addEventListener('submit', function (e) {
+				e.preventDefault();
+				var btn = form.querySelector('button[type="submit"]');
+				var pwd = form.password.value;
+				if (!pwd) {
+					return;
+				}
+				btn.disabled = true;
+				msg.textContent = '正在验证…';
+				fetch(OC.generateUrl('/apps/reports/api/reauth'), {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { requesttoken: OC.requestToken, 'Content-Type': 'application/json' },
+					body: JSON.stringify({ password: pwd })
+				}).then(function (res) {
+					return res.json().then(function (data) {
+						if (!res.ok) {
+							throw new Error((data && data.message) || ('HTTP ' + res.status));
+						}
+						close(true);
+					});
+				}).catch(function (err) {
+					btn.disabled = false;
+					msg.textContent = err.message || '验证失败';
+				});
+			});
+			window.setTimeout(function () {
+				var inp = form.password;
+				if (inp) {
+					inp.focus();
+				}
+			}, 30);
 		});
 	}
 

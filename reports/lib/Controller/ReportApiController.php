@@ -203,7 +203,9 @@ class ReportApiController extends BaseApiController {
 
 		return new JSONResponse([
 			'week' => $this->weekPayloadEnd($week),
-			'myReport' => $report ? $this->maskReport($report->toApi()) : null,
+			// 这份数据会回填到编辑表单，不能再脱敏：脱敏后的手机号/身份证
+			// 一旦被保存回去，原文就永久丢了。
+			'myReport' => $report?->toApi(),
 			'myLock' => ReportLock::describe($report, $me),
 			'mustReport' => Role::mustReport($me),
 			'team' => $team,
@@ -441,7 +443,12 @@ class ReportApiController extends BaseApiController {
 			'nextLeaseText'  => 'string:max:65535',
 			'submit'         => 'in:0,1',
 			'expectedAt'     => 'integer:min:0',
-		], $_POST);
+		],
+			// 注意：必须用框架解析后的参数，不能用 $_POST。
+			// 前端一律发 application/json，而 PHP 不会为 JSON 请求体填充 $_POST
+			// （Nextcloud 只把解码结果放进 $request->post / getParams()）。
+			$this->request->getParams()
+		);
 
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -484,20 +491,20 @@ class ReportApiController extends BaseApiController {
 			$report->setCreatedAt($now);
 		}
 
-		$report->setDoneText($data['doneText']);
-		$report->setPlanText($data['planText']);
-		$report->setRiskText($data['riskText']);
-		$report->setNeedText($data['needText']);
-		$report->setMood($data['mood']);
+		$report->setDoneText((string)$data['doneText']);
+		$report->setPlanText((string)$data['planText']);
+		$report->setRiskText((string)$data['riskText']);
+		$report->setNeedText((string)$data['needText']);
+		$report->setMood((string)($data['mood'] ?? '') !== '' ? (string)$data['mood'] : '正常');
 		$report->setInvestAmount(max(0, min(10000000, $data['investAmount'])));
 		$report->setLeaseCount(max(0, min(999, $data['leaseCount'])));
 		$report->setApproveCount(max(0, min(999, $data['approveCount'])));
 		$report->setVisitCount(max(0, min(999, $data['visitCount'])));
-		$report->setVisitText($data['visitText']);
-		$report->setLeaseText($data['leaseText']);
+		$report->setVisitText((string)$data['visitText']);
+		$report->setLeaseText((string)$data['leaseText']);
 		$report->setNextLeaseCount(max(0, min(999, $data['nextLeaseCount'])));
 		$report->setNextLeaseAmount(max(0, min(10000000, $data['nextLeaseAmount'])));
-		$report->setNextLeaseText($data['nextLeaseText']);
+		$report->setNextLeaseText((string)$data['nextLeaseText']);
 
 		// 乐观锁更新：updatedAt 单调递增
 		$newUpdatedAt = max($now, ($report->getUpdatedAt() ?? 0) + 1);
@@ -523,7 +530,7 @@ class ReportApiController extends BaseApiController {
 
 		return new JSONResponse([
 			'ok' => true,
-			'report' => $this->maskReport($saved->toApi()),
+			'report' => $saved->toApi(),
 			'lock' => ReportLock::describe($saved, $this->me(), $now),
 			'updatedAt' => $newUpdatedAt, // 返回新版本号供前端下次 expectedAt
 		]);
@@ -541,6 +548,9 @@ class ReportApiController extends BaseApiController {
 	 */
 	#[NoAdminRequired]
 	public function returnReport(string $uid = '', string $weekKey = ''): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}
@@ -565,6 +575,9 @@ class ReportApiController extends BaseApiController {
 	 */
 	#[NoAdminRequired]
 	public function lockReport(string $uid = '', string $weekKey = ''): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}
@@ -629,7 +642,8 @@ class ReportApiController extends BaseApiController {
 		$limit = max(1, min(60, $limit));
 		$out = [];
 		foreach ($this->reportMapper->findByUser($this->uid(), $limit) as $r) {
-			$out[] = $this->maskReport($r->toApi()) + ['label' => Week::label($r->getWeekKey())];
+			// 历史汇报可以点击回填到表单，同样不能脱敏
+			$out[] = $r->toApi() + ['label' => Week::label($r->getWeekKey())];
 		}
 		return new JSONResponse(['reports' => $out, 'current' => Week::current()]);
 	}

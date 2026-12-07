@@ -22,11 +22,22 @@ abstract class BaseTestCase extends TestCase {
 
 	protected string $savedConfig = '';
 
+	/** 当前测试用的会话（独立模式是内存替身） */
+	protected \OCP\ISession $session;
+
 	/** 独立模式的内存 appconfig：[app][key] => value，整个测试进程共用 */
 	protected static array $appValues = [];
 
 	protected function setUp(): void {
 		parent::setUp();
+		// 敏感操作要二次认证：测试默认「刚刚验证过」，需要测门禁的用例自己清掉
+		if (\defined('MSFL_TEST_STANDALONE') && MSFL_TEST_STANDALONE) {
+			$this->session = new \OCA\MsflReport\Tests\Support\FakeSession();
+			\OC::$server->set(\OCP\ISession::class, $this->session);
+		} else {
+			$this->session = \OCP\Server::get(\OCP\ISession::class);
+		}
+		$this->session->set(\OCA\MsflReport\Service\Reauth::SESSION_KEY, time());
 		if (\defined('MSFL_TEST_STANDALONE') && MSFL_TEST_STANDALONE) {
 			\OC::$server->set(IConfig::class, $this->memoryConfig());
 		}

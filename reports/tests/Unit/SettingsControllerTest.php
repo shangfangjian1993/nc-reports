@@ -163,4 +163,22 @@ final class SettingsControllerTest extends BaseTestCase {
 		Settings::flush();
 		$this->assertSame('华中业务部', Settings::config()['root'], '被拒绝的保存不能覆盖配置');
 	}
+
+	/**
+	 * 二次认证：会话里没有验证记录时，改配置必须 403 reauth-required。
+	 */
+	public function testSensitiveOperationRequiresReauth(): void {
+		$session = $this->session;
+		$session->remove(\OCA\MsflReport\Service\Reauth::SESSION_KEY);
+
+		$c = $this->controller('admin');
+		$res = $c->save();
+		$this->assertSame(403, $res->getStatus());
+		$this->assertSame('reauth-required', $res->getData()['error']);
+
+		// 验证过之后就能正常走到权限判断
+		$session->set(\OCA\MsflReport\Service\Reauth::SESSION_KEY, time());
+		$res2 = $c->save();
+		$this->assertNotSame('reauth-required', $res2->getData()['error'] ?? '');
+	}
 }

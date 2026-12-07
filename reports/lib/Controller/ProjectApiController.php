@@ -263,6 +263,9 @@ class ProjectApiController extends BaseApiController {
 	)]
 	#[NoAdminRequired]
 	public function deleteProject(int $id): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}
