@@ -1,0 +1,90 @@
+# 变更日志
+
+记录汇报应用的重要版本变更。格式基于 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化版本控制。
+
+---
+
+## [1.35.4] - 2026-12-07
+
+### 新增
+- OpenAPI 3.0 规范生成器（`scripts/generate-openapi.php`），生成 `reports/openapi.yaml`
+- Swagger UI 交互式 API 文档（`GET /api/v1/docs`，`reports/templates/api-docs.php`）
+- TypeScript API 客户端自动生成器（`scripts/generate-api-client.php`，生成 `src/api/generated-client.ts`）
+- API 契约测试套件（`reports/tests/Unit/ApiContractTest.php`）
+- GitHub Pages API 文档部署工作流（`.github/workflows/docs.yml`）
+- CI 中 OpenAPI 规范一致性检查步骤（`.github/workflows/ci.yml`）
+
+### 变更
+- 所有 API 路由增加 `/api/v1/` 前缀作为规范路径，保留 `/api/` 作为向后兼容别名
+- OpenAPI 规范仅文档化 `/api/v1/` 路径（34 路径、43 操作）
+- `composer.json` 增加 `zircote/swagger-php:^4.0` 依赖
+- `composer.json` autoload-dev 增加 `OCA\MsflReport\\` 映射
+
+### 修复
+- `scripts/generate-openapi.py` 中文全角句号语法错误
+- `ProjectApiController` / `TaskApiController` 缺失 `#[NoAdminRequired]` 的方法补全
+- `deleteProject` / `deletedProjects` 等方法缺失 `#[NoAdminRequired]` 导致静态检查失败
+- OpenAPI 生成器中空数组 responses 回退默认值的 `??` 运算符陷阱
+
+### 删除
+- 临时调试脚本（`fix_attr.py`、`fix_generate_openapi.py`、`fix_script.py`）
+
+---
+
+## [1.35.3] - 2026-12-0x
+
+### 新增
+- 项目台账阶段推进与留痕（`moveStage`、`stageLog`）
+- 项目审计日志与被周报提及记录（`projectAudit`、`projectMentions`）
+- 项目回收站与恢复（`deletedProjects`、`restoreProject`）
+- 任务状态流转（`moveTask`）
+- 周报并发锁与乐观锁（`ReportLock`、`expectedAt`）
+- 二次认证（`Reauth`，敏感操作前验证密码）
+- 接口限流（`RateLimiter`，Redis 滑动窗口）
+
+### 变更
+- 权限判定统一迁移至 `Service/Policy`
+- 岗位目录迁移至 `Service/Role` 与 `Service/RoleStore`
+- 设置统一存储于 Nextcloud `appconfig`（`org_config` 等）
+
+### 修复
+- 周报保存脱敏回写丢数据
+- 二次认证形同虚设
+
+---
+
+## [1.33.9] - 生产当前版本
+
+- 基础周报填写与项目管理功能
+- 基础权限与岗位体系
+
+---
+
+## 版本号说明
+
+| 版本 | 对应 | 说明 |
+|------|------|------|
+| `1.35.x` | 开发/主分支 | 当前最新，含 OpenAPI、契约测试、客户端 SDK 等 |
+| `1.33.x` | 生产 | 生产环境当前运行版本，功能相对精简 |
+
+---
+
+## 如何贡献变更日志
+
+每个合并到 `main` 的 PR 应在 `CHANGELOG.md` 中对应版本下增加条目，格式：
+
+```
+### 新增
+- 描述新增功能，关联 PR 编号
+
+### 变更
+- 描述向后兼容的变更
+
+### 修复
+- 描述缺陷修复
+
+### 删除
+- 描述移除的功能或文件
+```
+
+发布新版本时，基于 `git log` 中 Conventional Commits (`feat`/`fix`/`docs` 等) 自动生成或手动整理。
