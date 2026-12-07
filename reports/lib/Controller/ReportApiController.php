@@ -33,6 +33,7 @@ use OCP\IGroupManager;
 use OCP\IRequest;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OpenApi\Annotations as OA;
 
 /**
  * 周报相关接口：概览、保存 / 提交、团队周报、退回与封存。
@@ -70,6 +71,64 @@ class ReportApiController extends BaseApiController {
 		);
 	}
 
+	/**
+	 * 获取仪表盘数据
+	 *
+	 * @return array{
+	 *   week: array{key: string, label: string},
+	 *   myReport: array|null,
+	 *   myLock: array,
+	 *   mustReport: bool,
+	 *   team: array{total: int, submitted: int, pending: string[]},
+	 *   weekStats: array{invest: int, lease: int, approve: int, visit: int},
+	 *   portfolio: array,
+	 *   projects: array,
+	 *   myTasks: array,
+	 *   doneThisWeek: array,
+	 *   nextActivities: array,
+	 *   org: array,
+	 *   myDept3: string,
+	 *   myDept2: string,
+	 *   myDeptLabel: string,
+	 *   myRole: array,
+	 *   canTeam: bool,
+	 *   canConfigure: bool,
+	 *   canEditRoles: bool,
+	 *   isAdmin: bool,
+	 *   creditDept: string,
+	 *   urls: array
+	 * }
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[OA\Get(
+		path: '/api/dashboard',
+		summary: '获取仪表盘数据',
+		description: '返回当前用户的仪表盘数据，包括个人周报、团队统计、项目列表、任务列表等',
+		tags: ['周报'],
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '成功返回仪表盘数据',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'week', type: 'object', properties: [
+							new OA\Property(property: 'key', type: 'string', example: '2026-W49'),
+							new OA\Property(property: 'label', type: 'string', example: '第 49 周'),
+						]),
+						new OA\Property(property: 'myReport', type: 'object', nullable: true),
+						new OA\Property(property: 'myLock', type: 'object'),
+						new OA\Property(property: 'mustReport', type: 'boolean'),
+						new OA\Property(property: 'team', type: 'object'),
+						new OA\Property(property: 'weekStats', type: 'object'),
+						new OA\Property(property: 'projects', type: 'array', items: new OA\Items(type: 'object')),
+						new OA\Property(property: 'myTasks', type: 'array', items: new OA\Items(type: 'object')),
+					]
+				)
+			),
+			new OA\Response(response: 403, description: '权限不足'),
+		]
+	)]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function dashboard(): JSONResponse {
@@ -282,6 +341,81 @@ class ReportApiController extends BaseApiController {
 		return ['key' => $week, 'label' => Week::label($week)];
 	}
 
+	/**
+	 * 保存或提交周报
+	 *
+	 * @param string $weekKey 周次键 (格式: 2026-W48)
+	 * @param string $mood 心情 (顺利/正常/有风险/受阻)
+	 * @param int $investAmount 投放金额(万元)
+	 * @param int $leaseCount 起租笔数
+	 * @param int $approveCount 批复/上会笔数
+	 * @param int $visitCount 拜访客户数
+	 * @param string $visitText 拜访明细
+	 * @param string $leaseText 起租明细
+	 * @param int $nextLeaseCount 下周预计起租笔数
+	 * @param int $nextLeaseAmount 下周预计起租金额(万元)
+	 * @param string $nextLeaseText 下周起租明细
+	 * @param string $doneText 其他推进
+	 * @param string $planText 下周计划
+	 * @param string $riskText 风险与逾期
+	 * @param string $needText 需协调支持
+	 * @param int $submit 是否提交 (0=草稿, 1=提交)
+	 * @param int $expectedAt 乐观锁版本号
+	 * @return array{ok: bool, report: object, lock: object, updatedAt: int}
+	 */
+	#[NoAdminRequired]
+	#[OA\Post(
+		path: '/api/report',
+		summary: '保存或提交周报',
+		description: '保存周报草稿(submit=0)或正式提交周报(submit=1)，支持乐观锁并发控制',
+		tags: ['周报'],
+		requestBody: new OA\RequestBody(
+			required: true,
+			content: new OA\MediaType(
+				mediaType: 'application/json',
+				schema: new OA\Schema(
+					required: ['weekKey'],
+					properties: [
+						new OA\Property(property: 'weekKey', type: 'string', pattern: '^\d{4}-W\d{2}$', example: '2026-W49'),
+						new OA\Property(property: 'mood', type: 'string', enum: ['顺利', '正常', '有风险', '受阻'], example: '正常'),
+						new OA\Property(property: 'investAmount', type: 'integer', minimum: 0, maximum: 10000000, example: 120),
+						new OA\Property(property: 'leaseCount', type: 'integer', minimum: 0, maximum: 999, example: 2),
+						new OA\Property(property: 'approveCount', type: 'integer', minimum: 0, maximum: 999, example: 1),
+						new OA\Property(property: 'visitCount', type: 'integer', minimum: 0, maximum: 999, example: 5),
+						new OA\Property(property: 'visitText', type: 'string', maxLength: 65535, example: '客户A: 沟通进展\n客户B: 推进合同'),
+						new OA\Property(property: 'leaseText', type: 'string', maxLength: 65535, example: '项目A 起租 50万'),
+						new OA\Property(property: 'doneText', type: 'string', maxLength: 65535, example: '完成需求文档'),
+						new OA\Property(property: 'planText', type: 'string', maxLength: 65535, example: '下周拜访客户C'),
+						new OA\Property(property: 'riskText', type: 'string', maxLength: 65535, example: '项目B 逾期风险'),
+						new OA\Property(property: 'needText', type: 'string', maxLength: 65535, example: '需要法务支持'),
+						new OA\Property(property: 'nextLeaseCount', type: 'integer', minimum: 0, maximum: 999, example: 1),
+						new OA\Property(property: 'nextLeaseAmount', type: 'integer', minimum: 0, maximum: 10000000, example: 50),
+						new OA\Property(property: 'nextLeaseText', type: 'string', maxLength: 65535, example: '项目C 预计下周起租'),
+						new OA\Property(property: 'submit', type: 'integer', enum: [0, 1], example: 0),
+						new OA\Property(property: 'expectedAt', type: 'integer', minimum: 0, example: 1703000000),
+					]
+				)
+			)
+		),
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '保存/提交成功',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'ok', type: 'boolean', example: true),
+						new OA\Property(property: 'report', type: 'object'),
+						new OA\Property(property: 'lock', type: 'object'),
+						new OA\Property(property: 'updatedAt', type: 'integer', example: 1703000001),
+					]
+				)
+			),
+			new OA\Response(response: 400, description: '参数错误'),
+			new OA\Response(response: 403, description: '权限不足'),
+			new OA\Response(response: 409, description: '并发冲突，请刷新后重试'),
+			new OA\Response(response: 429, description: '请求过于频繁'),
+		]
+	)]
 	#[NoAdminRequired]
 	public function saveReport(): JSONResponse {
 		// 限流：30 次/分钟/用户 + 200 次/分钟/客户端IP
@@ -450,6 +584,42 @@ class ReportApiController extends BaseApiController {
 		return new JSONResponse(['ok' => true, 'report' => $this->maskReport($saved->toApi()), 'lock' => ReportLock::describe($saved, $me)]);
 	}
 
+	/**
+	 * 获取当前用户的历史周报列表
+	 *
+	 * @param int $limit 返回数量限制 (1-60)
+	 * @return array{reports: array, current: string}
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[OA\Get(
+		path: '/api/reports',
+		summary: '获取当前用户的历史周报列表',
+		description: '返回当前用户最近的周报记录，包含周次标签和周报数据',
+		tags: ['周报'],
+		parameters: [
+			new OA\Parameter(
+				name: 'limit',
+				in: 'query',
+				description: '返回数量限制 (1-60)',
+				required: false,
+				schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 60, default: 12)
+			),
+		],
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '成功返回周报列表',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'reports', type: 'array', items: new OA\Items(type: 'object')),
+						new OA\Property(property: 'current', type: 'string', example: '2026-W49'),
+					]
+				)
+			),
+			new OA\Response(response: 403, description: '权限不足'),
+		]
+	)]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function myReports(int $limit = 12): JSONResponse {
@@ -464,6 +634,50 @@ class ReportApiController extends BaseApiController {
 		return new JSONResponse(['reports' => $out, 'current' => Week::current()]);
 	}
 
+	/**
+	 * 获取团队周报统计
+	 *
+	 * @param string $weekKey 周次键 (格式: 2026-W48)
+	 * @return array{week: object, nav: object, rows: array, weekStats: object, total: int, submitted: int, scope: string, scopeLabel: string, areaLabel: string}
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[OA\Get(
+		path: '/api/team',
+		summary: '获取团队周报统计',
+		description: '返回团队成员的周报提交情况、业绩统计和导航信息',
+		tags: ['周报'],
+		parameters: [
+			new OA\Parameter(
+				name: 'weekKey',
+				in: 'query',
+				description: '周次键 (格式: 2026-W48)',
+				required: false,
+				schema: new OA\Schema(type: 'string', pattern: '^\d{4}-W\d{2}$')
+			),
+		],
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '成功返回团队周报数据',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'week', type: 'object'),
+						new OA\Property(property: 'nav', type: 'object'),
+						new OA\Property(property: 'rows', type: 'array', items: new OA\Items(type: 'object')),
+						new OA\Property(property: 'weekStats', type: 'object'),
+						new OA\Property(property: 'total', type: 'integer'),
+						new OA\Property(property: 'submitted', type: 'integer'),
+						new OA\Property(property: 'scope', type: 'string'),
+						new OA\Property(property: 'scopeLabel', type: 'string'),
+						new OA\Property(property: 'areaLabel', type: 'string'),
+					]
+				)
+			),
+			new OA\Response(response: 400, description: '周次格式错误或未来周'),
+			new OA\Response(response: 403, description: '权限不足'),
+		]
+	)]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function teamWeek(string $weekKey = ''): JSONResponse {
