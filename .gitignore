@@ -35,3 +35,6 @@ reports/js/app.js.map
 
 # Storybook 默认示例
 src/stories/
+
+# 本地临时工具/生成脚本
+.tools/

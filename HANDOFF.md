@@ -2597,18 +2597,23 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 - 抽取前后 `reports` 页 DOM 逐字节相同（dashboard 的合计数字本身依赖当前时间，非确定性，未作对比）；
 - 217 tests / 828 assertions 全绿。
 
-### 进度
-已抽出的模块（每次抽取后 `tsc` + 预览 DOM 对比验证）：
-- `src/utils/format.ts`：num / numUnit / wan / amt
-- `src/utils/datetime.ts`：fmtDate / fmtStamp / today / isOverdue / ymd
-- `src/utils/stage.ts`：STAGES / STAGE_INDEX / stageIndex / stageLabel / stagePill
-- `src/utils/ui.ts`：emptyState / pagerHtml / sortBarHtml / splitRows / delta
-- `src/state/app-state.ts`：initAppState()——共享状态与上下文（state / 组织 / 岗位 / 权限位）
-- `src/utils/url.ts`：url
-- `src/utils/gaps.ts`：gapsOf
-- `src/views/stage-summary.ts`：stageSummary
-- `src/utils/ui.ts` 增加 kpiNum
+### 进度（1.37.0 完成拆分）
+`src/legacy/app.js` 已删除，原 5,700 行单文件全部拆到 `src/legacy-split/` 的 17 个 ES 模块：
+01-shell（上下文与导航）、02-dialogs、03-project-tools、04-utils、05-constants、
+06-dashboard、07-audit-recycle、08-weekly-report、09-row-editor、10-project-list、
+11-project-detail、12-team、13-wizard、14-settings、15-members、16-motion、17-boot。
 
-### 下一步
-按视图继续抽取（先抽纯函数与工具，再抽 dashboard / projects / team / settings），
-legacy 清空后删除，`src/components` 里的重写版再逐一对齐语义后接入。
+拆分方式（`.tools/split_generate.py`，本地工具，不进仓库）：
+- 按文件里原有的功能分区注释归组；
+- 自动生成跨模块 import / export；
+- 所有顶层可执行语句（守卫、初始化、start()）按原始顺序收进 boot 的 init()，
+  由 src/app.ts 在全部模块加载完后调用，避免模块环上的求值顺序问题；
+- 会被整体重新赋值的变量（SET / LINK_PROJECTS / ROSTER / HEALTH）放进 src/state/shared.ts 的持有对象。
+
+### 验证
+- reports 页 DOM 与拆分前逐字节一致；dashboard / projects / team / settings 正常渲染；
+- tsc 0 错误；vite build 成功；217 tests / 828 assertions 全绿；sanity 7 项全过。
+
+### 后续
+- 各模块目前是 .js（无类型），可按模块逐个补类型、改 .ts；
+- src/components 里的重写版（wizard / history / reauth / UI 组件）尚未接入，需先与 legacy-split 的实现对齐语义。

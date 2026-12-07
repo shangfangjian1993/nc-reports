@@ -41,7 +41,8 @@ for (const f of ['reports/css/style.css', 'reports/css/ui.css']) {
 }
 
 // 2. 未定义的令牌
-for (const f of ['reports/css/style.css', 'reports/css/ui.css', 'src/legacy/app.js', 'reports/templates/main.php']) {
+const appSources = fs.readdirSync('src/legacy-split').filter((f) => f.endsWith('.js')).map((f) => path.join('src/legacy-split', f));
+for (const f of ['reports/css/style.css', 'reports/css/ui.css', ...appSources, 'reports/templates/main.php']) {
 	const src = f.endsWith('.css') ? strip(read(f)) : read(f);
 	const used = new Set([...src.matchAll(/var\((--mrf-[\w-]+)/g)].map((m) => m[1]));
 	for (const n of used) if (!defined.has(n) && !LOCAL.has(n)) fail(`${f} 用了未定义的令牌 ${n}`);
