@@ -234,6 +234,30 @@ PYEOF
 if [ $? -eq 0 ]; then ok "方法特性检查通过"; else bad "方法特性有遗漏"; fi
 
 echo
+echo "== 4. 运行时路由名唯一吗 =="
+# 同一个 controller#method 不能注册两次（例如旧路径 + /api/v1 新路径），
+# 否则 Symfony 的 RouteCollection 会按名字覆盖，前一条 URL 静默失效。
+# 同一方法要多路径时，给其中一条加 'postfix' => 'v1'（RouteParser 会把 postfix 拼进路由名）。
+python3 - "$APP" <<'PYEOF'
+import re, sys, os
+app = sys.argv[1]
+s = open(os.path.join(app, 'appinfo', 'routes.php'), encoding='utf-8').read()
+runtime = []
+for m in re.finditer(r"\['name'\s*=>\s*'([^']+)'([^\]]*)\]", s):
+    name, rest = m.group(1), m.group(2)
+    post = re.search(r"'postfix'\s*=>\s*'([^']*)'", rest)
+    ctrl, _, act = name.partition('#')
+    runtime.append(ctrl + '.' + act + (post.group(1) if post else ''))
+dup = sorted({n for n in runtime if runtime.count(n) > 1})
+if dup:
+    for d in dup:
+        print('    运行时路由名重复: ' + d)
+    sys.exit(1)
+print('    %d 条路由，运行时名字都唯一' % len(runtime))
+PYEOF
+if [ $? -eq 0 ]; then ok "路由名唯一"; else bad "有路由名冲突（后注册的会覆盖前一个 URL）"; fi
+
+echo
 if [ "$FAIL" -eq 0 ]; then
 	echo "静态自检全部通过"
 else
