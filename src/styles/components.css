@@ -1,0 +1,462 @@
+/* ============================================================
+   Components: Buttons, Forms, Tables, Chips, Badges, Tooltips
+   ============================================================ */
+
+/* ============================================================
+   按钮系统
+   ============================================================ */
+
+.mrf-btn {
+	height: var(--mrf-h-ctl);
+	padding: 0 14px;
+	border-radius: var(--mrf-r);
+	border: 1px solid transparent;
+	background: var(--mrf-primary);
+	color: #fff;
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
+	font-family: inherit;
+	cursor: pointer;
+	transition: background var(--mrf-dur-1) var(--mrf-ease), border-color var(--mrf-dur-1) var(--mrf-ease), box-shadow var(--mrf-dur-1) var(--mrf-ease);
+	white-space: nowrap;
+}
+
+.mrf-btn:hover {
+	background: var(--mrf-primary-hover);
+	border-color: var(--mrf-primary-hover);
+}
+
+.mrf-btn:active {
+	background: var(--mrf-primary-dark);
+}
+
+.mrf-btn:disabled {
+	opacity: .5;
+	filter: saturate(.7);
+	cursor: default;
+}
+
+.mrf-btn:focus-visible {
+	outline: var(--mrf-focus-outline);
+	outline-offset: 0;
+	box-shadow: var(--mrf-focus-gap);
+}
+
+.mrf-btn.ghost {
+	background: transparent;
+	border-color: var(--mrf-line);
+	color: var(--mrf-ink);
+}
+
+.mrf-btn.ghost:hover {
+	background: var(--mrf-hover);
+	border-color: var(--mrf-line);
+	color: var(--mrf-ink);
+}
+
+.mrf-btn.danger {
+	background: var(--mrf-danger);
+	border-color: var(--mrf-danger);
+	color: #fff;
+}
+
+.mrf-btn.danger:hover {
+	background: color-mix(in srgb, var(--mrf-danger) 85%, #000);
+}
+
+.mrf-btn.sm {
+	height: 28px;
+	padding: 0 10px;
+	font-size: var(--mrf-fs-aux);
+}
+
+/* 图标按钮 */
+.mrf-icon,
+.mrf-x,
+.mrf-row-del {
+	border: 0;
+	border-radius: var(--mrf-r);
+	background: transparent;
+	color: var(--mrf-ink);
+	box-shadow: none;
+	width: 32px;
+	height: 32px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	transition: background var(--mrf-dur-1) var(--mrf-ease), color var(--mrf-dur-1) var(--mrf-ease);
+}
+
+.mrf-icon:hover:not(:disabled),
+.mrf-x:hover:not(:disabled),
+.mrf-row-del:hover:not(:disabled) {
+	background: var(--mrf-hover);
+	color: var(--mrf-ink);
+}
+
+.mrf-x {
+	color: var(--mrf-muted);
+}
+
+.mrf-x:hover {
+	background: color-mix(in srgb, var(--mrf-danger) 10%, transparent);
+	color: var(--mrf-danger);
+}
+
+/* 文字按钮 */
+.mrf-btn.mrf-rowfill {
+	min-height: 0;
+	min-width: 0;
+	height: auto;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--mrf-primary);
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-regular);
+}
+
+.mrf-btn.mrf-rowfill:hover {
+	background: transparent;
+	color: var(--mrf-primary);
+	text-decoration: underline;
+}
+
+/* ============================================================
+   选择类按钮
+   ============================================================ */
+
+.mrf-chip.as-btn,
+.mrf-memchip {
+	border: 1px solid var(--mrf-line-max);
+	border-radius: var(--mrf-r);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
+	font-family: inherit;
+	box-shadow: none;
+	cursor: pointer;
+	transition: background var(--mrf-dur-1) var(--mrf-ease), border-color var(--mrf-dur-1) var(--mrf-ease), color var(--mrf-dur-1) var(--mrf-ease);
+}
+
+.mrf-chip.as-btn:hover,
+.mrf-memchip:hover {
+	border-color: var(--mrf-line-max);
+	color: var(--mrf-ink);
+	background: var(--mrf-hover);
+}
+
+.mrf-memchip.is-active {
+	border-color: var(--mrf-primary);
+	background: var(--mrf-primary-soft);
+	color: var(--mrf-primary-soft-ink);
+	font-weight: var(--mrf-fw-medium);
+}
+
+.mrf-memchip em {
+	font-style: normal;
+	font-size: var(--mrf-fs-aux);
+	color: inherit;
+}
+
+/* ============================================================
+   表单
+   ============================================================ */
+
+.mrf-form {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+.mrf-form-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--mrf-sp-5);
+	flex-wrap: wrap;
+	padding-bottom: 2px;
+}
+
+.mrf-form-head h2 {
+	margin: 0 0 var(--mrf-sp-1);
+	font-size: var(--mrf-fs-lg);
+	font-weight: var(--mrf-fw-medium);
+}
+
+.mrf-form-head p {
+	margin: 0;
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
+}
+
+.mrf-two {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--mrf-sp-4) 18px;
+}
+
+@media (max-width: 860px) {
+	.mrf-two {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.mrf-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.mrf-field label {
+	display: flex;
+	align-items: baseline;
+	gap: var(--mrf-sp-2);
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-regular);
+}
+
+.mrf-field .mrf-tip {
+	font-size: var(--mrf-fs-micro);
+	font-weight: var(--mrf-fw-regular);
+	color: var(--mrf-muted);
+}
+
+.mrf-field textarea,
+.mrf-field input[type="text"],
+.mrf-field input[type="date"],
+.mrf-field select {
+	width: 100%;
+	padding: 9px 11px;
+	border: 1px solid var(--mrf-line);
+	border-radius: var(--mrf-r);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
+	font-family: inherit;
+	line-height: var(--mrf-lh-relaxed);
+	transition: border-color .15s var(--mrf-ease), box-shadow .15s var(--mrf-ease);
+	box-sizing: border-box;
+}
+
+.mrf-field textarea {
+	min-height: 118px;
+	resize: vertical;
+}
+
+.mrf-field textarea.short {
+	min-height: 88px;
+}
+
+.mrf-field textarea:focus,
+.mrf-field input:focus,
+.mrf-field select:focus {
+	outline: none;
+	border-color: var(--mrf-primary);
+	box-shadow: 0 0 0 3px var(--mrf-primary-soft);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--mrf-primary) 15%, transparent);
+}
+
+.mrf-field textarea::placeholder,
+.mrf-field input::placeholder {
+	color: var(--mrf-muted);
+	opacity: .75;
+}
+
+/* 带入提示条 */
+.mrf-pullbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	flex-wrap: wrap;
+	padding: 10px 14px;
+	border-radius: var(--mrf-r);
+	background: color-mix(in srgb, var(--mrf-primary) 7%, transparent);
+	border: 1px solid color-mix(in srgb, var(--mrf-primary) 15%, transparent);
+	font-size: var(--mrf-fs-aux);
+}
+
+.mrf-pullbar span {
+	color: var(--mrf-ink);
+}
+
+.mrf-pullbar b {
+	font-weight: var(--mrf-fw-medium);
+}
+
+.mrf-pullbar .mrf-btn {
+	height: 28px;
+	padding: 0 11px;
+	font-size: var(--mrf-fs-aux);
+}
+
+.mrf-form-foot {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 14px;
+	padding-top: var(--mrf-sp-4);
+	border-top: 1px solid var(--mrf-line);
+}
+
+.mrf-form-foot .mrf-save-hint {
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
+	margin-right: auto;
+}
+
+/* 表单底部操作栏（向导） */
+.mrf-wizard-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--mrf-sp-2);
+	padding: var(--mrf-sp-2) var(--mrf-sp-4);
+	border-top: 1px solid var(--mrf-line);
+	background: var(--mrf-bg);
+	border-radius: 0 0 var(--mrf-r) var(--mrf-r);
+}
+
+.mrf-wizard-foot .mrf-foot-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--mrf-sp-2);
+	flex-wrap: wrap;
+}
+
+.mrf-wizard-foot .mrf-btn {
+	flex: 0 0 auto;
+}
+
+.mrf-save-hint {
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
+	margin-right: auto;
+}
+
+/* ============================================================
+   选择框/下拉
+   ============================================================ */
+
+.mrf-tb-select {
+	height: var(--mrf-h-ctl);
+	padding: 0 10px;
+	border: 1px solid var(--mrf-line);
+	border-radius: var(--mrf-r);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
+	font-family: inherit;
+	cursor: pointer;
+}
+
+.mrf-tb-select:focus-visible {
+	outline: var(--mrf-focus-outline);
+	outline-offset: 0;
+	box-shadow: var(--mrf-focus-gap);
+}
+
+/* ============================================================
+   日期/时间输入
+   ============================================================ */
+
+.mrf-field input[type="date"],
+.mrf-field input[type="time"],
+.mrf-field input[type="datetime-local"] {
+	padding-right: 36px; /* 留给原生日历图标 */
+}
+
+/* ============================================================
+   数字输入框（带单位后缀）
+   ============================================================ */
+
+.mrf-metric {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 8px;
+}
+
+.mrf-metric-label {
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
+	white-space: nowrap;
+}
+
+.mrf-metric-input {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.mrf-metric-input input {
+	width: 100%;
+	max-width: 120px;
+	padding: 8px 10px;
+	border: 1px solid var(--mrf-line);
+	border-radius: var(--mrf-r);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
+	font-family: inherit;
+	text-align: right;
+}
+
+.mrf-metric-input em {
+	font-style: normal;
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
+	white-space: nowrap;
+}
+
+/* ============================================================
+   内联表单（新建项目/任务）
+   ============================================================ */
+
+.mrf-inline-form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--mrf-sp-3) var(--mrf-sp-4);
+	padding: var(--mrf-sp-3);
+}
+
+.mrf-inline-form > input[name="title"] {
+	grid-column: 1 / -1;
+}
+
+/* ============================================================
+   文本域行高
+   ============================================================ */
+
+.mrf-field textarea {
+	min-height: 118px;
+	resize: vertical;
+	line-height: var(--mrf-lh-relaxed);
+}
+
+.mrf-field textarea.short {
+	min-height: 88px;
+}
+
+/* ============================================================
+   表单底部
+   ============================================================ */
+
+.mrf-form-foot {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 14px;
+	padding-top: var(--mrf-sp-4);
+	border-top: 1px solid var(--mrf-line);
+}
+
+.mrf-form-foot .mrf-save-hint {
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
+	margin-right: auto;
+}

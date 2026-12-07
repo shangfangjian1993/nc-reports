@@ -1,0 +1,425 @@
+/* ============================================================
+   Layout: Navigation, Toolbar, Panels, Sidebar
+   ============================================================ */
+
+/* ============================================================
+   左右分栏：跟 Nextcloud 的 app-navigation + app-content 一样
+   ============================================================ */
+
+.mrf {
+	display: grid;
+	grid-template-columns: var(--mrf-side-w) minmax(0, 1fr);
+	height: 100%;
+	min-height: 0;
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
+	line-height: var(--mrf-lh);
+}
+
+/* ============================================================
+   左栏：导航
+   照 Nextcloud 的 app-navigation ——
+   底色比内容区暗一档，右侧 1px 分隔线，内边距 8px。
+   ============================================================ */
+
+.mrf-nav {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	height: 100%;
+	/* 上内边距 44px：让第一个导航项的文字跟右侧第一行标题齐平 */
+	padding: 44px var(--mrf-sp-2) var(--mrf-sp-2);
+	overflow-y: auto;
+	overflow-x: hidden;
+	border-right: 1px solid var(--mrf-line);
+	background: var(--mrf-fill);
+	background: var(--mrf-nav-bg);
+}
+
+.mrf-nav-nav {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mrf-sp-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mrf-nav-link {
+	display: flex;
+	align-items: center;
+	gap: 0;
+	min-height: var(--mrf-h-ctl);
+	padding: 0 9px 0 0;
+	border-radius: var(--mrf-r);
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
+	line-height: 1.3;
+	text-decoration: none;
+	white-space: nowrap;
+	transition: background var(--mrf-dur-1) var(--mrf-ease), color var(--mrf-dur-1) var(--mrf-ease);
+}
+
+.mrf-nav-icon {
+	flex: 0 0 34px;
+	width: var(--mrf-h-ctl);
+	height: var(--mrf-h-ctl);
+	padding: 7px;
+	box-sizing: border-box;
+	opacity: .92;
+}
+
+.mrf-nav-link:hover {
+	background: color-mix(in srgb, var(--mrf-bg) 55%, transparent);
+	color: var(--mrf-ink);
+}
+
+.mrf-nav-link.is-active {
+	background: color-mix(in srgb, var(--mrf-primary) 18%, transparent);
+	color: var(--mrf-primary);
+	font-weight: var(--mrf-fw-medium);
+}
+
+.mrf-nav-link.is-active .mrf-nav-icon {
+	opacity: 1;
+}
+
+.mrf-nav-link:focus-visible {
+	outline: 2px solid var(--mrf-primary);
+	outline-offset: -2px;
+}
+
+.mrf-nav-foot {
+	margin-top: auto;
+	padding-top: 10px;
+	border-top: 1px solid color-mix(in srgb, var(--mrf-line) 100%, transparent);
+}
+
+.mrf-nav-role {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	padding: var(--mrf-sp-1) 10px 2px;
+}
+
+.mrf-nav-role b {
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
+}
+
+.mrf-nav-role em {
+	font-size: var(--mrf-fs-aux);
+	font-style: normal;
+	color: var(--mrf-muted);
+}
+
+.mrf-nav-role.is-multi + .mrf-nav-role.is-multi {
+	padding-top: 6px;
+}
+
+.mrf-nav-dept {
+	display: block;
+	padding: 0 10px;
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
+}
+
+/* ============================================================
+   右栏：内容区
+   ============================================================ */
+
+.mrf-main {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	padding: 0;
+	overflow: hidden;
+}
+
+/* ============================================================
+   工具栏
+   ============================================================ */
+
+.mrf-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--mrf-sp-2);
+	flex: 0 0 auto;
+	height: var(--mrf-h-ctl);
+	margin: var(--mrf-sp-2) var(--mrf-sp-12);
+}
+
+.mrf-toolbar.is-empty {
+	display: none;
+}
+
+.mrf-toolbar-start,
+.mrf-toolbar-end {
+	display: flex;
+	align-items: center;
+	gap: var(--mrf-sp-1);
+	flex: 0 0 auto;
+	min-width: 0;
+}
+
+.mrf-toolbar-mid {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	justify-content: flex-end;
+	padding-right: var(--mrf-sp-2);
+}
+
+.mrf-toolbar-start {
+	flex: 0 0 auto;
+	overflow: hidden;
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	margin-right: 14px;
+}
+
+.mrf-toolbar-title {
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
+	color: var(--mrf-ink);
+	white-space: nowrap;
+}
+
+.mrf-toolbar-mid .mrf-tb-select {
+	flex: 0 0 auto;
+	min-width: 140px;
+}
+
+.mrf-tb-select {
+	height: var(--mrf-h-ctl);
+	padding: 0 10px;
+	border: 1px solid var(--mrf-line);
+	border-radius: var(--mrf-r);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
+	font-family: inherit;
+	cursor: pointer;
+}
+
+.mrf-tb-select:focus-visible {
+	outline: var(--mrf-focus-outline);
+	outline-offset: 0;
+	box-shadow: var(--mrf-focus-gap);
+}
+
+/* ============================================================
+   页面内容区
+   ============================================================ */
+
+.mrf-view {
+	padding: 0 var(--mrf-sp-12);
+}
+
+/* ============================================================
+   面板
+   ============================================================ */
+
+.mrf-panel {
+	background: var(--mrf-bg);
+	border: 1px solid var(--mrf-line);
+	border-radius: var(--mrf-r);
+	margin-bottom: var(--mrf-sp-4);
+}
+
+.mrf-panel-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--mrf-sp-2);
+	padding: var(--mrf-sp-3) var(--mrf-sp-4);
+	border-bottom: 1px solid var(--mrf-line);
+	background: var(--mrf-fill);
+	border-radius: var(--mrf-r) var(--mrf-r) 0 0;
+}
+
+.mrf-panel-head h2 {
+	margin: 0;
+	font-size: var(--mrf-fs-lg);
+	font-weight: var(--mrf-fw-medium);
+	color: var(--mrf-ink);
+}
+
+.mrf-panel-body {
+	padding: var(--mrf-sp-4);
+}
+
+.mrf-panel.mrf-panel-form {
+	border: none;
+	background: transparent;
+	margin-bottom: 0;
+}
+
+.mrf-panel.mrf-panel-form .mrf-panel-head {
+	background: transparent;
+	border: none;
+	border-radius: 0;
+	padding: 0 0 var(--mrf-sp-2);
+}
+
+.mrf-side {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mrf-sp-4);
+}
+
+/* 面板计数徽标 */
+.mrf-count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	border-radius: 9px;
+	background: var(--mrf-primary-soft);
+	color: var(--mrf-primary);
+	font-size: var(--mrf-fs-micro);
+	font-weight: var(--mrf-fw-medium);
+	line-height: 1;
+}
+
+/* ============================================================
+   页头
+   ============================================================ */
+
+.mrf-hero {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--mrf-sp-6);
+	flex-wrap: wrap;
+	padding: var(--mrf-sp-5) var(--mrf-sp-6);
+	border-radius: var(--mrf-r-lg);
+	background: color-mix(in srgb, var(--mrf-primary) 8%, var(--mrf-bg));
+	border: 0;
+}
+
+.mrf-hero-text {
+	min-width: 0;
+}
+
+.mrf-hero h2 {
+	margin: 0 0 5px;
+	font-size: var(--mrf-fs-title);
+	font-weight: var(--mrf-fw-medium);
+}
+
+.mrf-hero p {
+	margin: 0;
+	font-size: var(--mrf-fs);
+	color: var(--mrf-muted);
+}
+
+.mrf-hero-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--mrf-sp-2);
+	flex-wrap: wrap;
+}
+
+/* ============================================================
+   KPI 条
+   ============================================================ */
+
+.mrf-kpi {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: var(--mrf-sp-3);
+}
+
+.mrf-kpi-item {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: var(--mrf-sp-3);
+	background: var(--mrf-bg);
+	border: 1px solid var(--mrf-line);
+	border-radius: var(--mrf-r);
+}
+
+.mrf-kpi-label {
+	font-size: var(--mrf-fs-aux);
+	color: var(--mrf-muted);
+}
+
+.mrf-kpi-value {
+	display: flex;
+	align-items: baseline;
+	gap: 4px;
+	font-size: var(--mrf-fs-h);
+	font-weight: var(--mrf-fw-medium);
+	color: var(--mrf-ink);
+	font-variant-numeric: tabular-nums;
+}
+
+.mrf-kpi-value small {
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-regular);
+	color: var(--mrf-muted);
+}
+
+/* ============================================================
+   进度条
+   ============================================================ */
+
+.mrf-bar {
+	height: 6px;
+	background: var(--mrf-line);
+	border-radius: 3px;
+	overflow: hidden;
+}
+
+.mrf-bar i {
+	display: block;
+	height: 100%;
+	background: var(--mrf-primary);
+	border-radius: 3px;
+	transition: width .3s var(--mrf-ease);
+}
+
+/* ============================================================
+   状态胶囊
+   ============================================================ */
+
+.mrf-pill {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 48px;
+	height: 20px;
+	padding: 0 8px;
+	border-radius: var(--mrf-r-pill);
+	font-size: var(--mrf-fs-micro);
+	font-weight: var(--mrf-fw-medium);
+	line-height: 1;
+	white-space: nowrap;
+}
+
+.mrf-pill.ok { background: var(--mrf-ok-soft); color: var(--mrf-ok-text); }
+.mrf-pill.info { background: var(--mrf-primary-soft); color: var(--mrf-primary); }
+.mrf-pill.wait { background: var(--mrf-warning-soft); color: var(--mrf-warning); }
+.mrf-pill.mute { background: var(--mrf-fill); color: var(--mrf-muted); }
+.mrf-pill.danger { background: var(--mrf-danger-soft); color: var(--mrf-danger); }
+
+/* ============================================================
+   分隔线
+   ============================================================ */
+
+.mrf-divider {
+	height: 1px;
+	background: var(--mrf-line);
+	margin: var(--mrf-sp-3) 0;
+}

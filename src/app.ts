@@ -1,9 +1,9 @@
 /** 应用入口点 - 初始化所有模块 */
 
+import './styles/index.css';
 import { initWizard } from './components/wizard';
 import { initHistory } from './components/history';
 import { toast, initToastStyles } from './utils/toast';
-import { initToastStyles as initToastStylesAlias } from './utils/toast';
 
 /** 全局错误捕获上报 */
 function setupGlobalErrorReporting(): void {

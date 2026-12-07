@@ -1,0 +1,11 @@
+{
+  "app.ts": {
+    "file": "js/app-DjvGQ1wd.js",
+    "name": "app",
+    "src": "app.ts",
+    "isEntry": true,
+    "css": [
+      "css/app-BPzmoeNU.css"
+    ]
+  }
+}

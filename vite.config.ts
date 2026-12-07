@@ -7,7 +7,7 @@ export default defineConfig({
   build: {
     outDir: '../reports',
     emptyOutDir: false,
-    manifest: true,
+    manifest: 'manifest.json',
     rollupOptions: {
       input: {
         app: resolve(__dirname, 'src/app.ts'),
@@ -26,6 +26,7 @@ export default defineConfig({
     minify: 'esbuild',
     sourcemap: true,
     target: 'es2020',
+    cssCodeSplit: true,
   },
   resolve: {
     alias: {

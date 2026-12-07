@@ -7,13 +7,22 @@ use OCP\Util;
 use OCP\IConfig;
 use OCP\Server;
 
+// 加载 Vite 构建的资源（生产环境用 manifest 解析哈希文件名）
+$manifestPath = __DIR__ . '/../manifest.json';
+$manifest = file_exists($manifestPath) ? json_decode(file_get_contents($manifestPath), true) : [];
+
+$appJs = $manifest['app.js']['file'] ?? 'js/app.js';
+$appCss = $manifest['app.js']['css'][0] ?? 'css/app.css';
+
 // 1.33.9 起：设计令牌最先加载，style.css / ui.css 只引用 --mrf-* 令牌（见 docs/DESIGN.md）
+// 现在由 Vite 构建统一输出，保留 tokens.css 兼容旧版
 Util::addStyle('reports', 'tokens');
-Util::addStyle('reports', 'style');
-// 1.33.5 起：Nextcloud 原生外观层（字体 / 颜色 / 导航 / 按钮 / 输入框 / 标签 / 表格 / 弹窗全部取 NC 35 主题变量），
-// 只管风格，布局沿用 style.css 的 1.32.4 原生布局；最后加载
+// 新的模块化 CSS 由 Vite 构建输出，直接加载
+Util::addStyle('reports', basename($appCss));
+// 1.33.5 起：Nextcloud 原生外观层（字体 / 颜色 / 导航 / 按钮 / 输入框 / 标签 / 表格 / 弹窗全部取 NC 35 主题变量）
 Util::addStyle('reports', 'ui');
-Util::addScript('reports', 'app');
+// Vite 构建的主入口 JS
+Util::addScript('reports', basename($appJs));
 
 // 安全相关：CSP nonce、Sentry DSN 注入
 $config = Server::getContainer()->query(IConfig::class);

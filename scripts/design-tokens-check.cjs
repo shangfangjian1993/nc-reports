@@ -50,12 +50,48 @@ for (const f of ['reports/css/style.css', 'reports/css/ui.css', 'reports/js/app.
 	if (old) fail(`${f} 还在用旧前缀 --ds-*：${[...new Set(old)].join(' ')}`);
 }
 
-// 3. 加载顺序
+// 3. 加载顺序：tokens → (style|app-*.css) → ui
 const tpl = read('reports/templates/main.php');
 const it = tpl.indexOf("addStyle('reports', 'tokens')");
 const is = tpl.indexOf("addStyle('reports', 'style')");
 const iu = tpl.indexOf("addStyle('reports', 'ui')");
-if (it < 0 || is < 0 || iu < 0 || !(it < is && is < iu)) fail('main.php 必须按 tokens → style → ui 顺序加载样式');
+
+// 查找所有 addStyle 调用
+const addStyleCalls = [];
+let idx = tpl.indexOf("addStyle('reports',");
+while (idx >= 0) {
+	const lineEnd = tpl.indexOf('\n', idx);
+	const line = tpl.substring(idx, lineEnd >= 0 ? lineEnd : tpl.length).trim();
+	if (line.includes("addStyle('reports',")) {
+		addStyleCalls.push({ pos: idx, line });
+	}
+	idx = tpl.indexOf("addStyle('reports',", idx + 1);
+}
+
+// 检查顺序：第一个必须是 tokens，第二个是 style 或 app-*.css，第三个是 ui
+if (addStyleCalls.length < 3) {
+	fail('main.php 至少需要 3 个 addStyle 调用：tokens, (style|app-*.css), ui');
+} else {
+	const first = addStyleCalls[0].line;
+	const second = addStyleCalls[1].line;
+	const third = addStyleCalls[2].line;
+
+	if (!first.includes("'tokens'")) {
+		fail('main.php 第一个 addStyle 必须是 tokens');
+	}
+	if (!third.includes("'ui'")) {
+		fail('main.php 第三个 addStyle 必须是 ui');
+	}
+	// 第二个可以是 style 或 app-*.css（动态生成的）
+	const secondOk = second.includes("'style'") || second.includes('app-') || second.includes('basename($appCss)') || second.includes('$appCss');
+	if (!secondOk) {
+		fail('main.php 第二个 addStyle 必须是 style 或 app-*.css (当前: ' + second + ')');
+	}
+	// 顺序检查
+	if (!(addStyleCalls[0].pos < addStyleCalls[1].pos && addStyleCalls[1].pos < addStyleCalls[2].pos)) {
+		fail('main.php 必须按 tokens → (style|app-*.css) → ui 顺序加载样式');
+	}
+}
 
 // 4. 文档同步
 try {
