@@ -54,6 +54,9 @@ return [
 		['name' => 'settings#publicHealth', 'url' => '/api/health', 'verb' => 'GET'],
 		['name' => 'settings#readiness', 'url' => '/api/ready', 'verb' => 'GET'],
 
+		// 二次认证（敏感操作前验证密码）
+		['name' => 'settings#reauth', 'url' => '/api/reauth', 'verb' => 'POST'],
+
 		// 人员归属
 		['name' => 'settings#roster', 'url' => '/api/roster', 'verb' => 'GET'],
 		['name' => 'settings#assign', 'url' => '/api/member/assign', 'verb' => 'POST'],

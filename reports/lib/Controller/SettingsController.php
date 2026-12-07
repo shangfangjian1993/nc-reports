@@ -490,4 +490,36 @@ class SettingsController extends Controller {
 		$u = $this->userSession->getUser();
 		$this->auditMapper->log('settings', 0, $action, $u?->getUID() ?? '', $u?->getDisplayName() ?? '', $detail);
 	}
+
+	/**
+	 * 二次认证：验证当前用户密码，用于敏感操作前的二次确认。
+	 */
+	#[NoAdminRequired]
+	public function reauth(): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$payload = $this->payload();
+		$password = trim((string)($payload['password'] ?? ''));
+		if ($password === '') {
+			return new JSONResponse(['error' => 'missing-password', 'message' => '请提供密码'], Http::STATUS_BAD_REQUEST);
+		}
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'unauthorized', 'message' => '未登录'], Http::STATUS_UNAUTHORIZED);
+		}
+		$uid = $user->getUID();
+		// 使用 Nextcloud 自带的用户认证
+		$userManager = \OC::$server->getUserManager();
+		$checkUser = $userManager->get($uid);
+		if ($checkUser === null) {
+			return new JSONResponse(['error' => 'user-not-found', 'message' => '用户不存在'], Http::STATUS_NOT_FOUND);
+		}
+		if (!$checkUser->checkPassword($password)) {
+			$this->audit('reauth', '密码验证失败');
+			return new JSONResponse(['error' => 'invalid-password', 'message' => '密码错误'], Http::STATUS_UNAUTHORIZED);
+		}
+		$this->audit('reauth', '密码验证成功');
+		return new JSONResponse(['ok' => true]);
+	}
 }
