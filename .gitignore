@@ -31,7 +31,7 @@ reports/css/app-*.css
 reports/css/app-*.css.map
 reports/js/app-*.js
 reports/js/app-*.js.map
-reports/manifest.json
+reports/js/app.js.map
 
 # Storybook 默认示例
 src/stories/

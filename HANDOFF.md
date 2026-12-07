@@ -2563,3 +2563,40 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 - `GET /apps/reports/overview` 的 HTML 里确认加载 `tokens.css / style.css / ui.css / js/app.js`（模板修复在真实 Nextcloud 里生效）；
 - `GET /apps/reports/api/v1/{dashboard,reports,team}` 均 200（reports 返回 total/limit/offset）；
 - `GET /apps/reports/api/{dashboard,reports,team}` 均 404（旧路径确实已删）。
+
+## 48. 前端模块化第一阶段：legacy 接入 Vite 构建（1.36.5，2026-12-08）
+
+### 现状问题
+`src/` 里的 TS 是对部分功能的**重写**（wizard/history/reauth/UI 组件），而完整的应用仍是
+`reports/js/app.js`（5,700 行 IIFE）。两者功能重叠，谁也不能单独上线，迁移一直停在半路。
+
+### 做法：先搭桥，再逐函数抽取
+1. `reports/js/app.js` 原样搬进 `src/legacy/app.js`（作为 ES 模块，IIFE 不变）；
+2. `src/app.ts` 只 `import './legacy/app.js'`，不再初始化重写版组件（避免双重渲染）；
+3. Vite 产物固定名：`reports/js/app.js`、`reports/css/app.css`，`manifest.json` 一并提交；
+4. 之后每次从 legacy 里删掉一个函数、搬进 `src/` 的 TS 模块并在文件顶部 import。
+   IIFE 闭包能直接用到模块级 import 的绑定，所以不需要一次性重写。
+
+第一条链路已打通：`esc` 用 `src/utils/helpers.ts`，`num / numUnit / wan / amt` 搬进
+`src/utils/format.ts`（语义 1:1 保留）。
+
+### 迁移时必须原样搬语义
+`src/utils/helpers.ts` 里的重写版与线上实现**语义不同**：
+`num(0)` 在线上是「—」（全站空值口径），重写版返回 `"0"`；`numUnit(0,'万')` 同理。
+迁移是把代码搬走，不是顺手「改进」；这类差异会让界面在悄悄变样。接线前必须对齐。
+
+### 构建与部署
+- `npm run build`（= `tsc --noEmit && vite build`）生成 `reports/js/app.js`、`reports/css/app.css`、`reports/manifest.json`；
+- 产物提交进仓库（生产不跑构建），文件头有「请勿手改」标记；
+- `reports/js/` 下的 `app-*.js` 等旧哈希产物已删除；
+- 设计令牌检查改为扫描 `src/legacy/app.js`。
+
+### 验证
+- `tsc --noEmit` 0 错误；
+- 预览页 5 个页面全部正常渲染（不再停在「正在加载…」）；
+- 抽取前后 `reports` 页 DOM 逐字节相同（dashboard 的合计数字本身依赖当前时间，非确定性，未作对比）；
+- 217 tests / 828 assertions 全绿。
+
+### 下一步
+按视图继续抽取（先抽纯函数与工具，再抽 dashboard / projects / team / settings），
+legacy 清空后删除，`src/components` 里的重写版再逐一对齐语义后接入。

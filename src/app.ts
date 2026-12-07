@@ -1,76 +1,12 @@
-/** 应用入口点 - 初始化所有模块 */
+/** 应用入口。
+ *
+ * 目前完整的应用实现还在 src/legacy/app.js（原 reports/js/app.js），
+ * 这里先把它作为一个模块引入；后续会把其中的功能逐个抽成 src/ 下的 TS 模块，
+ * legacy 文件随之变小，直到删除。
+ *
+ * 注意：src/components 里的 wizard/history/reauth 是迁移中的重写版，
+ * 与 legacy 实现功能重叠，在 legacy 退出前不要同时初始化，否则会双重渲染。
+ */
 
 import './styles/index.css';
-import { initWizard } from './components/wizard';
-import { initHistory } from './components/history';
-import { toast, initToastStyles } from './utils/toast';
-
-/** 全局错误捕获上报 */
-function setupGlobalErrorReporting(): void {
-  const sentryDsn = (window as Window & { SENTRY_DSN?: string }).SENTRY_DSN;
-  if (!sentryDsn) return;
-
-  // 使用 const 断言让 TypeScript 知道这是非空字符串
-  const dsn: string = sentryDsn;
-
-  function reportError(err: Error | null, source: string): void {
-    if (!err) return;
-    console.error(err);
-    const mrfEl = document.querySelector('#mrf') as HTMLElement | null;
-    fetch(dsn, {
-      method: 'POST',
-      body: JSON.stringify({
-        err: err.stack || err.message || String(err),
-        src: source,
-        u: mrfEl?.dataset?.uid || '',
-        url: location.href,
-        ua: navigator.userAgent,
-      }),
-      keepalive: true,
-    }).catch(() => {});
-  }
-
-  window.addEventListener('error', (e) => reportError(e.error, 'global'));
-  window.addEventListener('unhandledrejection', (e) => reportError(e.reason instanceof Error ? e.reason : new Error(String(e.reason)), 'promise'));
-}
-
-/** DOM 就绪后初始化 */
-document.addEventListener('DOMContentLoaded', () => {
-  // 初始化 Toast 样式
-  initToastStyles();
-
-  // 全局错误上报
-  setupGlobalErrorReporting();
-
-  // 初始化向导
-  initWizard();
-
-  // 初始化历史/回收站
-  initHistory();
-
-  // 标记应用就绪
-  document.documentElement.classList.add('mrf-ready');
-});
-
-/** 导出供调试用 */
-declare global {
-  interface Window {
-    __MRF_DEBUG__: {
-      getState: () => unknown;
-      toast: typeof import('./utils/toast').toast;
-    };
-  }
-  interface ImportMetaEnv {
-    readonly DEV: boolean;
-  }
-  interface ImportMeta {
-    readonly env: ImportMetaEnv;
-  }
-}
-
-if (import.meta.env?.DEV) {
-  window.__MRF_DEBUG__ = {
-    getState: () => import('./state/store').then((m) => m.getState()),
-    toast,
-  };
-}
+import './legacy/app.js';
