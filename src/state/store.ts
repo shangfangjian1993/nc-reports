@@ -72,7 +72,7 @@ const initialState: AppState = {
   me: null,
   uid: '',
   org: {},
-  can: { team: false, create: false, edit: 'none', delete: false, configure: false, manage: false },
+  can: { team: false, create: false, edit: 'none', delete: false, configure: false, manage: false, reauthForSensitive: false },
   mustReport: false,
   canTeam: false,
   canConfigure: false,

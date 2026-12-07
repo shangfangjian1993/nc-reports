@@ -5,6 +5,7 @@ import { apiPost } from '../api/client';
 import { collectAllRows, bindRows, addRow, fillRowsData } from '../utils/rows';
 import { toast, toastError, toastSuccess } from '../utils/toast';
 import { stamp, esc, timeAgo } from '../utils/helpers';
+import { withReauth } from './reauth';
 import type { StepNumber, RowsData, Report, ReportLock, RowData, SaveReportResponse } from '../types';
 
 /** 步骤定义 */
@@ -251,7 +252,7 @@ async function runManual(isSubmit: boolean, btn: HTMLButtonElement): Promise<voi
   const otherBtn = domRefs.form?.querySelector(`[data-submit="${isSubmit ? '0' : '1'}"]`) as HTMLButtonElement;
   if (otherBtn) otherBtn.disabled = true;
 
-  try {
+  const executeSubmit = async () => {
     const payload = buildPayload(isSubmit);
     const res = await apiPost<SaveReportResponse>('/api/report', payload);
 
@@ -288,6 +289,16 @@ async function runManual(isSubmit: boolean, btn: HTMLButtonElement): Promise<voi
       if (selectors.autosaveAllowed()) {
         setAuto(`已保存 · ${time}`, 'is-saved');
       }
+    }
+  };
+
+  try {
+    if (isSubmit) {
+      // 提交操作需要二次认证
+      await withReauth(executeSubmit, '提交汇报是正式操作，需要再次验证身份');
+    } else {
+      // 保存草稿不需要二次认证
+      await executeSubmit();
     }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : '未知错误';

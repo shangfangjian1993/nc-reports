@@ -1,6 +1,6 @@
 /* ============================================================
    Main CSS Entry Point
-   Import order matters: tokens → base → layout → components → tables → wizard → mobile → print
+   Import order matters: tokens → base → layout → components → tables → wizard → reauth → mobile → print
    ============================================================ */
 
 @import './tokens.css';
@@ -9,5 +9,6 @@
 @import './components.css';
 @import './tables.css';
 @import './wizard.css';
+@import './reauth.css';
 @import './mobile.css';
 @import './print.css';

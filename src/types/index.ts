@@ -25,6 +25,7 @@ export interface RoleContext {
     delete: boolean;
     configure: boolean;
     manage: boolean;
+    reauthForSensitive: boolean;
   };
   roles?: RoleEntry[];
   rowId?: number;

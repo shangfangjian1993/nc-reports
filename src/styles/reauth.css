@@ -1,0 +1,163 @@
+/* ============================================================
+   Reauth Modal: 敏感操作二次认证
+   ============================================================ */
+
+.mrf-reauth-modal {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: var(--mrf-z-modal);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--mrf-sp-4);
+	animation: mrf-reauth-in .15s var(--mrf-ease);
+}
+
+@keyframes mrf-reauth-in {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+.mrf-reauth-backdrop {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background: rgba(0, 0, 0, 0.4);
+	backdrop-filter: blur(2px);
+}
+
+.mrf-reauth-dialog {
+	position: relative;
+	z-index: 1;
+	width: 100%;
+	max-width: 360px;
+	background: var(--mrf-bg);
+	border: 1px solid var(--mrf-line);
+	border-radius: var(--mrf-r-lg);
+	box-shadow: 0 8px 32px var(--mrf-shadow-color);
+	overflow: hidden;
+}
+
+.mrf-reauth-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--mrf-sp-3) var(--mrf-sp-4);
+	border-bottom: 1px solid var(--mrf-line);
+}
+
+.mrf-reauth-header h3 {
+	margin: 0;
+	font-size: var(--mrf-fs-lg);
+	font-weight: var(--mrf-fw-medium);
+	color: var(--mrf-ink);
+}
+
+.mrf-reauth-close {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border: none;
+	border-radius: var(--mrf-r);
+	background: transparent;
+	color: var(--mrf-muted);
+	font-size: var(--mrf-fs);
+	cursor: pointer;
+	transition: background .15s var(--mrf-ease), color .15s var(--mrf-ease);
+}
+
+.mrf-reauth-close:hover {
+	background: var(--mrf-hover);
+	color: var(--mrf-ink);
+}
+
+.mrf-reauth-body {
+	padding: var(--mrf-sp-4);
+}
+
+.mrf-reauth-body > p {
+	margin: 0 0 var(--mrf-sp-3);
+	font-size: var(--mrf-fs);
+	color: var(--mrf-muted);
+	line-height: 1.6;
+}
+
+.mrf-reauth-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mrf-sp-3);
+}
+
+.mrf-reauth-form .mrf-field {
+	margin: 0;
+}
+
+.mrf-reauth-form .mrf-field label {
+	display: block;
+	margin-bottom: 4px;
+	font-size: var(--mrf-fs-aux);
+	font-weight: var(--mrf-fw-medium);
+	color: var(--mrf-ink);
+}
+
+.mrf-reauth-form .mrf-field input {
+	width: 100%;
+	padding: 10px 12px;
+	border: 1px solid var(--mrf-line);
+	border-radius: var(--mrf-r);
+	background: var(--mrf-bg);
+	color: var(--mrf-ink);
+	font-size: var(--mrf-fs);
+	font-family: inherit;
+	box-sizing: border-box;
+	transition: border-color .15s var(--mrf-ease), box-shadow .15s var(--mrf-ease);
+}
+
+.mrf-reauth-form .mrf-field input:focus {
+	outline: none;
+	border-color: var(--mrf-primary);
+	box-shadow: 0 0 0 3px var(--mrf-primary-soft);
+}
+
+.mrf-reauth-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--mrf-sp-2);
+	margin-top: var(--mrf-sp-2);
+}
+
+.mrf-reauth-actions .mrf-btn {
+	min-width: 80px;
+}
+
+/* 手机端适配 */
+@media (max-width: 480px) {
+	.mrf-reauth-dialog {
+		max-width: 100%;
+		margin: var(--mrf-sp-4);
+		border-radius: var(--mrf-r);
+	}
+
+	.mrf-reauth-header {
+		padding: var(--mrf-sp-3);
+	}
+
+	.mrf-reauth-body {
+		padding: var(--mrf-sp-3);
+	}
+
+	.mrf-reauth-actions {
+		flex-direction: column-reverse;
+	}
+
+	.mrf-reauth-actions .mrf-btn {
+		width: 100%;
+	}
+}
