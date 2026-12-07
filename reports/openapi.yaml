@@ -458,49 +458,159 @@ paths:
       tags:
         - 周报
       parameters: []
-      responses:
-        200:
-          description: 成功
-        400:
-          description: 参数错误
-        403:
-          description: 权限不足
-        404:
-          description: 未找到
-        500:
-          description: 服务器错误
+      responses: []
       security:
         - requesttoken: []
   /api/report:
     post:
       summary: 保存或提交周报
-      description: ''
+      description: 保存周报草稿(submit=0)或正式提交周报(submit=1)，支持乐观锁并发控制
       tags:
-        - 未分类
+        - 周报
       parameters: []
       responses:
         200:
-          description: 成功
+          description: 保存/提交成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  report:
+                    $ref: '#/components/schemas/Report'
+                  lock:
+                    type: object
+                  updatedAt:
+                    type: integer
+                    example: 1703000001
         400:
           description: 参数错误
         403:
           description: 权限不足
-        404:
-          description: 未找到
-        500:
-          description: 服务器错误
+        409:
+          description: 并发冲突，请刷新后重试
+        429:
+          description: 请求过于频繁
       security:
         - requesttoken: []
+      requestBody:
+        description: 周报数据
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - weekKey
+              properties:
+                weekKey:
+                  type: string
+                  pattern: '^\d{4}-W\d{2}$'
+                  example: 2026-W49
+                mood:
+                  type: string
+                  enum:
+                    - 顺利
+                    - 正常
+                    - 有风险
+                    - 受阻
+                  example: 正常
+                investAmount:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000000
+                  example: 120
+                leaseCount:
+                  type: integer
+                  minimum: 0
+                  maximum: 999
+                  example: 2
+                approveCount:
+                  type: integer
+                  minimum: 0
+                  maximum: 999
+                  example: 1
+                visitCount:
+                  type: integer
+                  minimum: 0
+                  maximum: 999
+                  example: 5
+                visitText:
+                  type: string
+                  maxLength: 65535
+                  example: '客户A: 沟通进展'
+                leaseText:
+                  type: string
+                  maxLength: 65535
+                  example: 项目A 起租 50万
+                doneText:
+                  type: string
+                  maxLength: 65535
+                  example: 完成需求文档
+                planText:
+                  type: string
+                  maxLength: 65535
+                  example: 下周拜访客户C
+                riskText:
+                  type: string
+                  maxLength: 65535
+                  example: 项目B 逾期风险
+                needText:
+                  type: string
+                  maxLength: 65535
+                  example: 需要法务支持
+                nextLeaseCount:
+                  type: integer
+                  minimum: 0
+                  maximum: 999
+                  example: 1
+                nextLeaseAmount:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000000
+                  example: 50
+                nextLeaseText:
+                  type: string
+                  maxLength: 65535
+                  example: 项目C 预计下周起租
+                submit:
+                  type: integer
+                  enum:
+                    - 0
+                    - 1
+                  example: 0
+                expectedAt:
+                  type: integer
+                  minimum: 0
+                  example: 1703000000
   /api/reports:
     get:
       summary: 获取当前用户的历史周报列表
       description: 返回当前用户最近的周报记录，包含周次标签和周报数据
       tags:
         - 周报
-      parameters: []
+      parameters:
+        - name: limit
+        - in: query
+        - description: ''
+        - required: false
+        - schema:
+        -   type: string
       responses:
         200:
-          description: 成功
+          description: 成功返回周报列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reports:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Report'
         400:
           description: 参数错误
         403:
@@ -517,18 +627,40 @@ paths:
       description: 返回团队成员的周报提交情况、业绩统计和导航信息
       tags:
         - 周报
-      parameters: []
+      parameters:
+        - name: weekKey
+        - in: query
+        - description: 周次，默认本周
+        - required: false
+        - schema:
+        -   type: string
+        -   pattern: '^\d{4}-W\d{2}$'
       responses:
         200:
-          description: 成功
+          description: 成功返回团队统计
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  weekKey:
+                    type: string
+                  weekLabel:
+                    type: string
+                  members:
+                    type: array
+                    items:
+                      type: object
+                  summary:
+                    type: object
+                  nav:
+                    type: object
         400:
           description: 参数错误
         403:
           description: 权限不足
         404:
           description: 未找到
-        500:
-          description: 服务器错误
       security:
         - requesttoken: []
   /api/report/return:
@@ -540,17 +672,37 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
+          description: 退回成功
         400:
           description: 参数错误
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 周报不存在
       security:
         - requesttoken: []
+      requestBody:
+        description: 退回原因
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - uid
+                - weekKey
+                - reason
+              properties:
+                uid:
+                  type: string
+                  example: user123
+                weekKey:
+                  type: string
+                  pattern: '^\d{4}-W\d{2}$'
+                  example: 2026-W49
+                reason:
+                  type: string
+                  example: 数据有误，请修正
   /api/report/lock:
     post:
       summary: 'report_api#lockReport'
@@ -560,17 +712,33 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
+          description: 锁定成功
         400:
           description: 参数错误
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 周报不存在
       security:
         - requesttoken: []
+      requestBody:
+        description: 锁定周报参数
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - uid
+                - weekKey
+              properties:
+                uid:
+                  type: string
+                  example: user123
+                weekKey:
+                  type: string
+                  pattern: '^\d{4}-W\d{2}$'
+                  example: 2026-W49
   /api/report/delete:
     post:
       summary: 'report_api#deleteReport'
@@ -580,17 +748,33 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
+          description: 删除成功
         400:
           description: 参数错误
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 周报不存在
       security:
         - requesttoken: []
+      requestBody:
+        description: 删除周报参数
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - uid
+                - weekKey
+              properties:
+                uid:
+                  type: string
+                  example: user123
+                weekKey:
+                  type: string
+                  pattern: '^\d{4}-W\d{2}$'
+                  example: 2026-W49
   /api/report/deleted:
     get:
       summary: 'report_api#deletedReports'
@@ -600,15 +784,18 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
+          description: 成功返回已删除周报列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reports:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Report'
         403:
           description: 权限不足
-        404:
-          description: 未找到
-        500:
-          description: 服务器错误
       security:
         - requesttoken: []
   /api/report/restore:
@@ -620,17 +807,28 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
+          description: 恢复成功
         400:
           description: 参数错误
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 周报不存在
       security:
         - requesttoken: []
+      requestBody:
+        description: 恢复周报参数
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - id
+              properties:
+                id:
+                  type: integer
+                  example: 1
   /api/report/hard-delete:
     post:
       summary: 'report_api#hardDeleteReport'
@@ -640,17 +838,33 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
+          description: 永久删除成功
         400:
           description: 参数错误
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 周报不存在
       security:
         - requesttoken: []
+      requestBody:
+        description: 永久删除周报参数
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - uid
+                - weekKey
+              properties:
+                uid:
+                  type: string
+                  example: user123
+                weekKey:
+                  type: string
+                  pattern: '^\d{4}-W\d{2}$'
+                  example: 2026-W49
   /api/project:
     post:
       summary: 新建或更新项目
@@ -660,37 +874,145 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
+          description: 保存成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  project:
+                    $ref: '#/components/schemas/Project'
         400:
           description: 参数错误
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 项目不存在
+        422:
+          description: 参数验证失败
       security:
         - requesttoken: []
       requestBody:
+        description: 项目数据
         required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                id:
+                  type: integer
+                  example: 0
+                name:
+                  type: string
+                  example: 项目A
+                description:
+                  type: string
+                  example: 项目描述
+                status:
+                  type: string
+                  enum:
+                    - planning
+                    - active
+                    - paused
+                    - done
+                  example: active
+                startDate:
+                  type: string
+                  format: date
+                  example: 2024-01-01
+                dueDate:
+                  type: string
+                  format: date
+                  example: 2024-12-31
+                clientName:
+                  type: string
+                  example: 客户A
+                bizType:
+                  type: string
+                  enum:
+                    - direct
+                    - saleback
+                    - operating
+                    - sublease
+                  example: direct
+                assetDesc:
+                  type: string
+                  example: 资产描述
+                amount:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000000
+                  example: 1000000
+                termMonths:
+                  type: integer
+                  minimum: 0
+                  maximum: 600
+                  example: 12
+                rate:
+                  type: number
+                  format: float
+                  minimum: 0
+                  maximum: 100
+                  example: 5.5
+                stage:
+                  type: string
+                  enum:
+                    - reserve
+                    - initiate
+                    - dd
+                    - risk
+                    - approve
+                    - sign
+                    - fund
+                    - post
+                  example: initiate
+                nextAction:
+                  type: string
+                  example: 跟进合同
+                nextDate:
+                  type: string
+                  format: date
+                  example: 2024-02-01
+                deptId:
+                  type: string
+                  example: dept_001
   /api/project/{id}:
     delete:
       summary: 删除项目（软删除）
       description: 软删除项目，可通过回收站恢复
       tags:
         - 项目
-      parameters: []
+      parameters:
+        - name: id
+        - in: path
+        - description: 项目ID
+        - required: true
+        - schema:
+        -   type: integer
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  restorable:
+                    type: boolean
+                    example: true
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 项目不存在
       security:
         - requesttoken: []
     get:
@@ -698,18 +1020,49 @@ paths:
       description: 返回项目详情、任务列表、成员列表、权限标识、审计日志、时间线
       tags:
         - 项目
-      parameters: []
+      parameters:
+        - name: id
+        - in: path
+        - description: 项目ID
+        - required: true
+        - schema:
+        -   type: integer
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
+          description: 成功返回项目详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  project:
+                    $ref: '#/components/schemas/Project'
+                  tasks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
+                  members:
+                    type: array
+                    items:
+                      type: object
+                  canEdit:
+                    type: boolean
+                  canDelete:
+                    type: boolean
+                  canManage:
+                    type: boolean
+                  audit:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditEntry'
+                  timeline:
+                    type: array
+                    items:
+                      type: object
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 项目不存在
       security:
         - requesttoken: []
   /api/project/{id}/restore:
@@ -718,18 +1071,32 @@ paths:
       description: 从回收站恢复项目
       tags:
         - 项目
-      parameters: []
+      parameters:
+        - name: id
+        - in: path
+        - description: 项目ID
+        - required: true
+        - schema:
+        -   type: integer
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
+          description: 恢复成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  project:
+                    $ref: '#/components/schemas/Project'
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 项目不存在
+        400:
+          description: 项目未被删除
       security:
         - requesttoken: []
   /api/projects/deleted:
@@ -741,15 +1108,18 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
+          description: 成功返回回收站项目列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  projects:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Project'
         403:
           description: 权限不足
-        404:
-          description: 未找到
-        500:
-          description: 服务器错误
       security:
         - requesttoken: []
   /api/project/{id}/audit:
@@ -758,18 +1128,29 @@ paths:
       description: 返回项目的操作审计日志
       tags:
         - 项目
-      parameters: []
+      parameters:
+        - name: id
+        - in: path
+        - description: 项目ID
+        - required: true
+        - schema:
+        -   type: integer
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
+          description: 成功返回审计日志
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  audit:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditEntry'
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 项目不存在
       security:
         - requesttoken: []
   /api/project/{id}/mentions:
@@ -778,18 +1159,29 @@ paths:
       description: 返回最近 12 周内提到该项目的周报明细
       tags:
         - 项目
-      parameters: []
+      parameters:
+        - name: id
+        - in: path
+        - description: 项目ID
+        - required: true
+        - schema:
+        -   type: integer
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
+          description: 成功返回提及记录
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mentions:
+                    type: array
+                    items:
+                      type: object
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 项目不存在
       security:
         - requesttoken: []
   /api/project/{id}/stage:
@@ -798,18 +1190,53 @@ paths:
       description: 推进项目到下一阶段或回退阶段
       tags:
         - 项目
-      parameters: []
+      parameters:
+        - name: id
+        - in: path
+        - description: 项目ID
+        - required: true
+        - schema:
+        -   type: integer
+        - name: stage
+        - in: query
+        - description: 目标阶段
+        - required: false
+        - schema:
+        -   type: string
+        -   enum:
+        -     - reserve
+        -     - initiate
+        -     - dd
+        -     - risk
+        -     - approve
+        -     - sign
+        -     - fund
+        -     - post
+        - name: note
+        - in: query
+        - description: 阶段变更原因
+        - required: false
+        - schema:
+        -   type: string
       responses:
         200:
-          description: 成功
+          description: 阶段推进成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  project:
+                    $ref: '#/components/schemas/Project'
         400:
-          description: 参数错误
+          description: 参数错误或阶段相同
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 项目不存在
       security:
         - requesttoken: []
   /api/task:
@@ -821,37 +1248,110 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
+          description: 保存成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  task:
+                    $ref: '#/components/schemas/Task'
         400:
           description: 参数错误
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 项目或任务不存在
       security:
         - requesttoken: []
       requestBody:
+        description: 任务数据
         required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - projectId
+              properties:
+                id:
+                  type: integer
+                  example: 0
+                projectId:
+                  type: integer
+                  minimum: 1
+                  example: 1
+                title:
+                  type: string
+                  example: 任务标题
+                description:
+                  type: string
+                  example: 任务描述
+                assigneeId:
+                  type: string
+                  example: user123
+                status:
+                  type: string
+                  enum:
+                    - todo
+                    - doing
+                    - done
+                  example: todo
+                priority:
+                  type: integer
+                  minimum: 0
+                  maximum: 2
+                  example: 1
+                dueDate:
+                  type: string
+                  format: date
+                  example: 2024-12-31
   /api/task/{id}/status:
     post:
       summary: 修改任务状态
       description: 修改任务状态（todo/doing/done）
       tags:
         - 任务
-      parameters: []
+      parameters:
+        - name: id
+        - in: path
+        - description: 任务ID
+        - required: true
+        - schema:
+        -   type: integer
+        - name: status
+        - in: query
+        - description: 目标状态
+        - required: false
+        - schema:
+        -   type: string
+        -   enum:
+        -     - todo
+        -     - doing
+        -     - done
       responses:
         200:
-          description: 成功
+          description: 状态更新成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  task:
+                    $ref: '#/components/schemas/Task'
         400:
-          description: 参数错误
+          description: 参数错误或状态无效
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 任务或项目不存在
       security:
         - requesttoken: []
   /api/task/{id}:
@@ -860,18 +1360,28 @@ paths:
       description: 删除任务（硬删除）
       tags:
         - 任务
-      parameters: []
+      parameters:
+        - name: id
+        - in: path
+        - description: 任务ID
+        - required: true
+        - schema:
+        -   type: integer
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
         403:
           description: 权限不足
         404:
-          description: 未找到
-        500:
-          description: 服务器错误
+          description: 任务不存在
       security:
         - requesttoken: []
   /api/org:
@@ -883,15 +1393,18 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
+          description: 成功返回组织架构
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orgChart:
+                    type: array
+                    items:
+                      type: object
         403:
           description: 权限不足
-        404:
-          description: 未找到
-        500:
-          description: 服务器错误
       security:
         - requesttoken: []
   /api/members:
@@ -903,15 +1416,18 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
+          description: 成功返回成员列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  members:
+                    type: array
+                    items:
+                      type: object
         403:
           description: 权限不足
-        404:
-          description: 未找到
-        500:
-          description: 服务器错误
       security:
         - requesttoken: []
   /api/settings:
@@ -923,15 +1439,9 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
+          description: 成功返回设置
         403:
           description: 权限不足
-        404:
-          description: 未找到
-        500:
-          description: 服务器错误
       security:
         - requesttoken: []
     post:
@@ -942,17 +1452,35 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
+          description: 保存成功
         400:
           description: 参数错误
         403:
           description: 权限不足
-        404:
-          description: 未找到
-        500:
-          description: 服务器错误
       security:
         - requesttoken: []
+      requestBody:
+        description: 设置数据
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                orgExcludeRoles:
+                  type: array
+                  items:
+                    type: string
+                excludeGroups:
+                  type: array
+                  items:
+                    type: string
+                reviewerGroups:
+                  type: array
+                  items:
+                    type: string
+                sentryDsn:
+                  type: string
   /api/settings/reset:
     post:
       summary: 'settings#reset'
@@ -1022,17 +1550,10 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
-        403:
-          description: 权限不足
-        404:
-          description: 未找到
-        500:
-          description: 服务器错误
-      security:
-        - requesttoken: []
+          description: 健康
+        503:
+          description: 不健康
+      security: []
   /api/ready:
     get:
       summary: 'settings#readiness'
@@ -1042,17 +1563,10 @@ paths:
       parameters: []
       responses:
         200:
-          description: 成功
-        400:
-          description: 参数错误
-        403:
-          description: 权限不足
-        404:
-          description: 未找到
-        500:
-          description: 服务器错误
-      security:
-        - requesttoken: []
+          description: 就绪
+        503:
+          description: 未就绪
+      security: []
   /api/reauth:
     post:
       summary: 'settings#reauth'

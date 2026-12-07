@@ -48,6 +48,12 @@ jobs:
           cd reports
           SKIP_CLASS_CHECK=1 bash scripts/sanity.sh
 
+      - name: OpenAPI Spec Generation
+        run: |
+          cd ..
+          php scripts/generate-openapi.php reports/openapi.yaml
+          git diff --exit-code reports/openapi.yaml || (echo "OpenAPI spec is out of date. Run: php scripts/generate-openapi.php reports/openapi.yaml" && exit 1)
+
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-latest
