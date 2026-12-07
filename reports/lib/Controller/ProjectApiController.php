@@ -259,6 +259,8 @@ class ProjectApiController extends BaseApiController {
 			])),
 			new OA\Response(response: 403, description: '权限不足'),
 			new OA\Response(response: 404, description: '项目不存在'),
+		],
+	)]
 	#[NoAdminRequired]
 	public function deleteProject(int $id): JSONResponse {
 		if (!$this->isStaff()) {
@@ -301,7 +303,8 @@ class ProjectApiController extends BaseApiController {
 				)
 			),
 			new OA\Response(response: 403, description: '权限不足'),
-		]
+		],
+	)]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function deletedProjects(): JSONResponse {
@@ -354,6 +357,8 @@ class ProjectApiController extends BaseApiController {
 			new OA\Response(response: 403, description: '权限不足'),
 			new OA\Response(response: 404, description: '项目不存在'),
 			new OA\Response(response: 400, description: '项目未被删除'),
+		],
+	)]
 	#[NoAdminRequired]
 	public function restoreProject(int $id): JSONResponse {
 		if (!$this->isStaff()) {
@@ -411,6 +416,8 @@ class ProjectApiController extends BaseApiController {
 			),
 			new OA\Response(response: 403, description: '权限不足'),
 			new OA\Response(response: 404, description: '项目不存在'),
+		],
+	)]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function projectMentions(int $id): JSONResponse {
@@ -514,6 +521,8 @@ class ProjectApiController extends BaseApiController {
 			),
 			new OA\Response(response: 403, description: '权限不足'),
 			new OA\Response(response: 404, description: '项目不存在'),
+		],
+	)]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function projectAudit(int $id): JSONResponse {
@@ -578,7 +587,8 @@ class ProjectApiController extends BaseApiController {
 			new OA\Response(response: 400, description: '参数错误或阶段相同'),
 			new OA\Response(response: 403, description: '权限不足'),
 			new OA\Response(response: 404, description: '项目不存在'),
-		]
+		],
+	)]
 	#[NoAdminRequired]
 	public function moveStage(int $id, string $stage = 'reserve', string $note = ''): JSONResponse {
 		if (!$this->isStaff()) {
@@ -646,7 +656,8 @@ class ProjectApiController extends BaseApiController {
 			),
 			new OA\Response(response: 403, description: '权限不足'),
 			new OA\Response(response: 404, description: '项目不存在'),
-		]
+		],
+	)]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function projectDetail(int $id): JSONResponse {

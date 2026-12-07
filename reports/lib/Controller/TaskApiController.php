@@ -112,6 +112,8 @@ class TaskApiController extends BaseApiController {
 			new OA\Response(response: 400, description: '参数错误'),
 			new OA\Response(response: 403, description: '权限不足'),
 			new OA\Response(response: 404, description: '项目或任务不存在'),
+		],
+	)]
 	#[NoAdminRequired]
 	public function saveTask(
 		int $id = 0,
@@ -219,6 +221,8 @@ class TaskApiController extends BaseApiController {
 			new OA\Response(response: 400, description: '参数错误或状态无效'),
 			new OA\Response(response: 403, description: '权限不足'),
 			new OA\Response(response: 404, description: '任务或项目不存在'),
+		],
+	)]
 	#[NoAdminRequired]
 	public function moveTask(int $id, string $status = 'todo'): JSONResponse {
 		if (!$this->isStaff()) {
@@ -276,6 +280,8 @@ class TaskApiController extends BaseApiController {
 			),
 			new OA\Response(response: 403, description: '权限不足'),
 			new OA\Response(response: 404, description: '任务不存在'),
+		],
+	)]
 	#[NoAdminRequired]
 	public function deleteTask(int $id): JSONResponse {
 		if (!$this->isStaff()) {

@@ -1,21 +1,313 @@
 openapi: 3.0.3
 info:
-  title: '汇报应用 API'
-  version: '1.35.3'
-  description: 'Nextcloud 汇报应用的 REST API 文档'
+  title: 汇报应用 API
+  version: 1.35.3
+  description: Nextcloud 汇报应用的 REST API 文档
   contact:
-  name: 'shangfangjian'
-  email: 'shangfangjian@example.com'
+    name: shangfangjian
+    email: 'shangfangjian@example.com'
 servers:
   - url: /apps/reports/api
-    description: 本地开发环境
+  - description: 本地开发环境
 components:
   securitySchemes:
     requesttoken:
       type: apiKey
       in: header
       name: requesttoken
-      description: 'Nextcloud requesttoken (CSRF 保护)'
+      description: Nextcloud requesttoken (CSRF 保护)
+  schemas:
+    Report:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        userId:
+          type: string
+          example: user123
+        userName:
+          type: string
+          example: 张三
+        weekKey:
+          type: string
+          format: date-week
+          example: 2024-W01
+        weekLabel:
+          type: string
+          example: 2024年第1周
+        mood:
+          type: string
+          enum:
+            - 顺利
+            - 正常
+            - 有风险
+            - 受阻
+          example: 正常
+        investAmount:
+          type: integer
+          example: 1000000
+        leaseCount:
+          type: integer
+          example: 5
+        approveCount:
+          type: integer
+          example: 3
+        visitCount:
+          type: integer
+          example: 10
+        nextLeaseCount:
+          type: integer
+          example: 2
+        nextLeaseAmount:
+          type: integer
+          example: 500000
+        visitText:
+          type: string
+          example: 拜访客户A...
+        leaseText:
+          type: string
+          example: 起租项目B...
+        doneText:
+          type: string
+          example: 完成合同签署...
+        planText:
+          type: string
+          example: 下周计划跟进...
+        riskText:
+          type: string
+          example: 项目C有延期风险...
+        needText:
+          type: string
+          example: 需要协调资源...
+        status:
+          type: string
+          enum:
+            - draft
+            - submitted
+            - returned
+            - locked
+          example: submitted
+        lockedBy:
+          type: string
+          nullable: true
+          example: manager1
+        lockedAt:
+          type: integer
+          nullable: true
+          example: 1703000001
+        createdAt:
+          type: integer
+          example: 1703000000
+        updatedAt:
+          type: integer
+          example: 1703000001
+        deletedAt:
+          type: integer
+          nullable: true
+          example: 0
+    Project:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: 项目A
+        description:
+          type: string
+          example: 项目描述
+        status:
+          type: string
+          enum:
+            - planning
+            - active
+            - paused
+            - done
+          example: active
+        startDate:
+          type: string
+          format: date
+          nullable: true
+          example: 2024-01-01
+        dueDate:
+          type: string
+          format: date
+          nullable: true
+          example: 2024-12-31
+        clientName:
+          type: string
+          nullable: true
+          example: 客户A
+        bizType:
+          type: string
+          enum:
+            - direct
+            - saleback
+            - operating
+            - sublease
+          example: direct
+        assetDesc:
+          type: string
+          nullable: true
+          example: 资产描述
+        amount:
+          type: integer
+          minimum: 0
+          maximum: 100000000
+          example: 1000000
+        termMonths:
+          type: integer
+          minimum: 0
+          maximum: 600
+          example: 12
+        rate:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+          example: 5.5
+        stage:
+          type: string
+          enum:
+            - reserve
+            - initiate
+            - dd
+            - risk
+            - approve
+            - sign
+            - fund
+            - post
+          example: initiate
+        nextAction:
+          type: string
+          nullable: true
+          example: 跟进合同
+        nextDate:
+          type: string
+          format: date
+          nullable: true
+          example: 2024-02-01
+        deptId:
+          type: string
+          nullable: true
+          example: dept_001
+        ownerId:
+          type: string
+          example: user123
+        ownerName:
+          type: string
+          example: 张三
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 60
+        taskTotal:
+          type: integer
+          example: 10
+        taskDone:
+          type: integer
+          example: 6
+        createdAt:
+          type: integer
+          example: 1703000000
+        updatedAt:
+          type: integer
+          example: 1703000001
+        deletedAt:
+          type: integer
+          nullable: true
+          example: 0
+    Task:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        projectId:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: 任务标题
+        description:
+          type: string
+          example: 任务描述
+        assigneeId:
+          type: string
+          nullable: true
+          example: user123
+        assigneeName:
+          type: string
+          nullable: true
+          example: 李四
+        status:
+          type: string
+          enum:
+            - todo
+            - doing
+            - done
+          example: todo
+        priority:
+          type: integer
+          minimum: 0
+          maximum: 2
+          example: 1
+        dueDate:
+          type: string
+          format: date
+          nullable: true
+          example: 2024-12-31
+        createdAt:
+          type: integer
+          example: 1703000000
+        updatedAt:
+          type: integer
+          example: 1703000001
+    AuditEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        entity:
+          type: string
+          example: project
+        entityId:
+          type: integer
+          example: 1
+        action:
+          type: string
+          example: create
+        detail:
+          type: string
+          example: 创建了项目：项目A
+        userId:
+          type: string
+          example: user123
+        userName:
+          type: string
+          example: 张三
+        createdAt:
+          type: integer
+          example: 1703000000
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          example: bad-request
+        message:
+          type: string
+          example: 参数错误
+    SuccessResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
 security:
   - requesttoken: []
 paths:
@@ -24,18 +316,19 @@ paths:
       summary: 'page#index'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /overview:
@@ -43,18 +336,19 @@ paths:
       summary: 'page#overview'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /report:
@@ -62,18 +356,19 @@ paths:
       summary: 'page#report'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /projects:
@@ -81,18 +376,19 @@ paths:
       summary: 'page#projects'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /projects/{id}:
@@ -100,18 +396,19 @@ paths:
       summary: 'page#project'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /team:
@@ -119,18 +416,19 @@ paths:
       summary: 'page#team'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /settings:
@@ -138,94 +436,99 @@ paths:
       summary: 'page#settings'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/dashboard:
     get:
-      summary: 'report_api#dashboard'
-      description: ''
+      summary: 获取仪表盘数据
+      description: 返回当前用户的仪表盘数据，包括个人周报、团队统计、项目列表、任务列表等
       tags:
-      - 未分类
+        - 周报
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/report:
     post:
-      summary: 'report_api#saveReport'
+      summary: 保存或提交周报
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/reports:
     get:
-      summary: 'report_api#myReports'
-      description: ''
+      summary: 获取当前用户的历史周报列表
+      description: 返回当前用户最近的周报记录，包含周次标签和周报数据
       tags:
-      - 未分类
+        - 周报
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/team:
     get:
-      summary: 'report_api#teamWeek'
-      description: ''
+      summary: 获取团队周报统计
+      description: 返回团队成员的周报提交情况、业绩统计和导航信息
       tags:
-      - 未分类
+        - 周报
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/report/return:
@@ -233,18 +536,19 @@ paths:
       summary: 'report_api#returnReport'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/report/lock:
@@ -252,18 +556,19 @@ paths:
       summary: 'report_api#lockReport'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/report/delete:
@@ -271,18 +576,19 @@ paths:
       summary: 'report_api#deleteReport'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/report/deleted:
@@ -290,18 +596,19 @@ paths:
       summary: 'report_api#deletedReports'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/report/restore:
@@ -309,18 +616,19 @@ paths:
       summary: 'report_api#restoreReport'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/report/hard-delete:
@@ -328,227 +636,242 @@ paths:
       summary: 'report_api#hardDeleteReport'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/project:
     post:
-      summary: 'project_api#saveProject'
-      description: ''
+      summary: 新建或更新项目
+      description: 创建新项目或更新现有项目
       tags:
-      - 未分类
+        - 项目
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
+      requestBody:
+        required: true
   /api/project/{id}:
     delete:
-      summary: 'project_api#deleteProject'
-      description: ''
+      summary: 删除项目（软删除）
+      description: 软删除项目，可通过回收站恢复
       tags:
-      - 未分类
+        - 项目
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
+      security:
+        - requesttoken: []
+    get:
+      summary: 获取项目详情
+      description: 返回项目详情、任务列表、成员列表、权限标识、审计日志、时间线
+      tags:
+        - 项目
+      parameters: []
+      responses:
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/project/{id}/restore:
     post:
-      summary: 'project_api#restoreProject'
-      description: ''
+      summary: 恢复被删的项目
+      description: 从回收站恢复项目
       tags:
-      - 未分类
+        - 项目
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/projects/deleted:
     get:
-      summary: 'project_api#deletedProjects'
-      description: ''
+      summary: 获取回收站项目列表
+      description: 返回已删除的项目列表，包含删除时间和删除人
       tags:
-      - 未分类
+        - 项目
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/project/{id}/audit:
     get:
-      summary: 'project_api#projectAudit'
-      description: ''
+      summary: 获取项目操作审计日志
+      description: 返回项目的操作审计日志
       tags:
-      - 未分类
+        - 项目
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/project/{id}/mentions:
     get:
-      summary: 'project_api#projectMentions'
-      description: ''
+      summary: 获取项目被提及的周报记录
+      description: 返回最近 12 周内提到该项目的周报明细
       tags:
-      - 未分类
+        - 项目
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/project/{id}/stage:
     post:
-      summary: 'project_api#moveStage'
-      description: ''
+      summary: 推进项目阶段
+      description: 推进项目到下一阶段或回退阶段
       tags:
-      - 未分类
+        - 项目
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
-      security:
-        - requesttoken: []
-  /api/project/{id}:
-    get:
-      summary: 'project_api#projectDetail'
-      description: ''
-      tags:
-      - 未分类
-      responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/task:
     post:
-      summary: 'task_api#saveTask'
-      description: ''
+      summary: 新建或更新任务
+      description: 创建新任务或更新现有任务
       tags:
-      - 未分类
+        - 任务
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
+      requestBody:
+        required: true
   /api/task/{id}/status:
     post:
-      summary: 'task_api#moveTask'
-      description: ''
+      summary: 修改任务状态
+      description: 修改任务状态（todo/doing/done）
       tags:
-      - 未分类
+        - 任务
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/task/{id}:
     delete:
-      summary: 'task_api#deleteTask'
-      description: ''
+      summary: 删除任务
+      description: 删除任务（硬删除）
       tags:
-      - 未分类
+        - 任务
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/org:
@@ -556,18 +879,19 @@ paths:
       summary: 'org_api#orgChart'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/members:
@@ -575,18 +899,19 @@ paths:
       summary: 'org_api#members'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/settings:
@@ -594,37 +919,38 @@ paths:
       summary: 'settings#get'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
-  /api/settings:
     post:
       summary: 'settings#save'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/settings/reset:
@@ -632,18 +958,19 @@ paths:
       summary: 'settings#reset'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/settings/health:
@@ -651,18 +978,19 @@ paths:
       summary: 'settings#health'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/settings/sentry-dsn:
@@ -670,18 +998,19 @@ paths:
       summary: 'settings#saveSentryDsn'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/health:
@@ -689,18 +1018,19 @@ paths:
       summary: 'settings#publicHealth'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/ready:
@@ -708,18 +1038,19 @@ paths:
       summary: 'settings#readiness'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/reauth:
@@ -727,18 +1058,19 @@ paths:
       summary: 'settings#reauth'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/roster:
@@ -746,18 +1078,19 @@ paths:
       summary: 'settings#roster'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/member/assign:
@@ -765,18 +1098,19 @@ paths:
       summary: 'settings#assign'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/member/role:
@@ -784,18 +1118,19 @@ paths:
       summary: 'settings#addRole'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
   /api/member/role/{id}:
@@ -803,17 +1138,18 @@ paths:
       summary: 'settings#removeRole'
       description: ''
       tags:
-      - 未分类
+        - 未分类
+      parameters: []
       responses:
-        '200':
-          description: '成功'
-        '400':
-          description: '参数错误'
-        '403':
-          description: '权限不足'
-        '404':
-          description: '未找到'
-        '500':
-          description: '服务器错误'
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
       security:
         - requesttoken: []
