@@ -1,0 +1,218 @@
+/* ============================================================
+   Table Component Styles
+   ============================================================ */
+
+.mrf-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.mrf-table__container {
+  position: relative;
+  width: 100%;
+}
+
+.mrf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--mrf-fs);
+  color: var(--mrf-ink);
+  table-layout: fixed;
+}
+
+.mrf-table__thead {
+  background: var(--mrf-fill);
+}
+
+.mrf-table__header-row {
+  border-bottom: 2px solid var(--mrf-line);
+}
+
+.mrf-table__th {
+  padding: var(--mrf-sp-2) var(--mrf-sp-3);
+  font-size: var(--mrf-fs-aux);
+  font-weight: var(--mrf-fw-medium);
+  color: var(--mrf-muted);
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: bottom;
+  border-bottom: 2px solid var(--mrf-line);
+  transition: background var(--mrf-dur-1) var(--mrf-ease);
+}
+
+.mrf-table__th--align-center {
+  text-align: center;
+}
+
+.mrf-table__th--align-right {
+  text-align: right;
+}
+
+.mrf-table__th--sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.mrf-table__th--sortable:hover {
+  background: var(--mrf-hover);
+}
+
+.mrf-table__th-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mrf-sp-1);
+}
+
+.mrf-table__sort-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--mrf-muted);
+  flex-shrink: 0;
+}
+
+.mrf-table__tbody {
+  background: var(--mrf-bg);
+}
+
+.mrf-table__row {
+  transition: background var(--mrf-dur-1) var(--mrf-ease);
+}
+
+.mrf-table--striped .mrf-table__tbody .mrf-table__row:nth-child(even) {
+  background: var(--mrf-fill);
+}
+
+.mrf-table--hoverable .mrf-table__row:hover {
+  background: var(--mrf-hover);
+}
+
+.mrf-table__row:focus-visible {
+  outline: var(--mrf-focus-outline);
+  outline-offset: -2px;
+}
+
+.mrf-table__td {
+  padding: var(--mrf-sp-2) var(--mrf-sp-3);
+  border-bottom: 1px solid var(--mrf-line);
+  vertical-align: top;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mrf-table__td--align-center {
+  text-align: center;
+}
+
+.mrf-table__td--align-right {
+  text-align: right;
+}
+
+.mrf-table--bordered .mrf-table__td {
+  border-right: 1px solid var(--mrf-line);
+}
+
+.mrf-table--bordered .mrf-table__td:last-child {
+  border-right: none;
+}
+
+.mrf-table--bordered .mrf-table__th {
+  border-right: 1px solid var(--mrf-line);
+}
+
+.mrf-table--bordered .mrf-table__th:last-child {
+  border-right: none;
+}
+
+.mrf-table__row:last-child .mrf-table__td {
+  border-bottom: none;
+}
+
+.mrf-table__empty-row {
+  text-align: center;
+}
+
+.mrf-table__empty-cell {
+  padding: var(--mrf-sp-6) var(--mrf-sp-4);
+  color: var(--mrf-muted);
+  font-size: var(--mrf-fs-aux);
+}
+
+.mrf-table__empty {
+  color: var(--mrf-muted);
+  font-size: var(--mrf-fs-aux);
+}
+
+.mrf-table__actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mrf-sp-1);
+}
+
+.mrf-table__action-btn {
+  padding: 4px 8px;
+  font-size: var(--mrf-fs-micro);
+  white-space: nowrap;
+}
+
+.mrf-table__action-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 4px;
+}
+
+.mrf-table--compact .mrf-table__th,
+.mrf-table--compact .mrf-table__td {
+  padding: var(--mrf-sp-1) var(--mrf-sp-2);
+  font-size: var(--mrf-fs-aux);
+}
+
+.mrf-table--sticky-header .mrf-table__thead {
+  position: sticky;
+  top: 0;
+  z-index: var(--mrf-z-sticky);
+  background: var(--mrf-fill);
+}
+
+.mrf-table__loading {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.8);
+  z-index: var(--mrf-z-sticky);
+  color: var(--mrf-muted);
+  font-size: var(--mrf-fs-aux);
+}
+
+@media (max-width: 768px) {
+  .mrf-table-wrapper {
+    border: 1px solid var(--mrf-line);
+    border-radius: var(--mrf-r);
+  }
+
+  .mrf-table__container {
+    min-width: 600px;
+  }
+}
+
+/* Dark mode */
+@media (prefers-color-scheme: dark) {
+  .mrf-table__thead {
+    background: var(--mrf-fill);
+  }
+
+  .mrf-table__tbody {
+    background: var(--mrf-bg);
+  }
+}

@@ -1,0 +1,186 @@
+/* ============================================================
+   Button Component Styles
+   ============================================================ */
+
+.mrf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mrf-sp-2);
+  height: var(--mrf-h-ctl);
+  padding: 0 var(--mrf-sp-4);
+  border-radius: var(--mrf-r);
+  border: 1px solid transparent;
+  background: var(--mrf-primary);
+  color: #fff;
+  font-size: var(--mrf-fs);
+  font-weight: var(--mrf-fw-medium);
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--mrf-dur-1) var(--mrf-ease),
+    border-color var(--mrf-dur-1) var(--mrf-ease),
+    box-shadow var(--mrf-dur-1) var(--mrf-ease);
+  box-sizing: border-box;
+}
+
+.mrf-btn:hover:not(:disabled) {
+  background: var(--mrf-primary-hover);
+  border-color: var(--mrf-primary-hover);
+}
+
+.mrf-btn:active:not(:disabled) {
+  background: var(--mrf-primary-dark);
+}
+
+.mrf-btn:focus-visible {
+  outline: var(--mrf-focus-outline);
+  outline-offset: 0;
+  box-shadow: var(--mrf-focus-gap);
+}
+
+.mrf-btn:disabled,
+.mrf-btn.mrf-btn--disabled {
+  opacity: 0.5;
+  filter: saturate(0.7);
+  cursor: not-allowed;
+}
+
+/* Variants */
+.mrf-btn--primary {
+  background: var(--mrf-primary);
+  border-color: var(--mrf-primary);
+  color: #fff;
+}
+
+.mrf-btn--primary:hover:not(:disabled) {
+  background: var(--mrf-primary-hover);
+  border-color: var(--mrf-primary-hover);
+}
+
+.mrf-btn--secondary {
+  background: var(--mrf-bg);
+  border-color: var(--mrf-line);
+  color: var(--mrf-ink);
+}
+
+.mrf-btn--secondary:hover:not(:disabled) {
+  background: var(--mrf-hover);
+  border-color: var(--mrf-line);
+}
+
+.mrf-btn--ghost {
+  background: transparent;
+  border-color: var(--mrf-line);
+  color: var(--mrf-ink);
+}
+
+.mrf-btn--ghost:hover:not(:disabled) {
+  background: var(--mrf-hover);
+  border-color: var(--mrf-line);
+}
+
+.mrf-btn--danger {
+  background: var(--mrf-danger);
+  border-color: var(--mrf-danger);
+  color: #fff;
+}
+
+.mrf-btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mrf-danger) 85%, #000);
+}
+
+.mrf-btn--text {
+  background: transparent;
+  border-color: transparent;
+  color: var(--mrf-primary);
+  padding: 0;
+  height: auto;
+  min-height: 0;
+}
+
+.mrf-btn--text:hover:not(:disabled) {
+  background: transparent;
+  color: var(--mrf-primary-hover);
+  text-decoration: underline;
+}
+
+/* Sizes */
+.mrf-btn--sm {
+  height: 28px;
+  padding: 0 var(--mrf-sp-2);
+  font-size: var(--mrf-fs-aux);
+}
+
+.mrf-btn--lg {
+  height: 44px;
+  padding: 0 var(--mrf-sp-6);
+  font-size: var(--mrf-fs-lg);
+}
+
+.mrf-btn--full-width {
+  width: 100%;
+}
+
+/* Loading state */
+.mrf-btn--loading {
+  position: relative;
+  color: transparent !important;
+  pointer-events: none;
+}
+
+.mrf-btn__spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  animation: mrf-btn-spin 0.8s linear infinite;
+}
+
+@keyframes mrf-btn-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.mrf-btn__spinner circle {
+  stroke: currentColor;
+  stroke-width: 3;
+  fill: none;
+  stroke-dasharray: 31.4 31.4;
+  stroke-linecap: round;
+}
+
+/* Icon positions */
+.mrf-btn__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mrf-btn__icon--left {
+  margin-right: var(--mrf-sp-1);
+}
+
+.mrf-btn__icon--right {
+  margin-left: var(--mrf-sp-1);
+}
+
+.mrf-btn__content {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Dark mode adjustments */
+@media (prefers-color-scheme: dark) {
+  .mrf-btn--secondary {
+    background: var(--mrf-bg);
+    border-color: var(--mrf-line);
+  }
+}

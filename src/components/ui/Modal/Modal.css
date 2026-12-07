@@ -1,0 +1,231 @@
+/* ============================================================
+   Modal Component Styles
+   ============================================================ */
+
+.mrf-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--mrf-z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--mrf-sp-4);
+  animation: mrf-modal-in 0.15s var(--mrf-ease);
+}
+
+@keyframes mrf-modal-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.mrf-modal--hidden {
+  display: none;
+}
+
+.mrf-modal__backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(2px);
+  animation: mrf-modal-backdrop-in 0.15s var(--mrf-ease);
+}
+
+@keyframes mrf-modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.mrf-modal__dialog {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 520px;
+  background: var(--mrf-bg);
+  border: 1px solid var(--mrf-line);
+  border-radius: var(--mrf-r-lg);
+  box-shadow: 0 8px 32px var(--mrf-shadow-color);
+  overflow: hidden;
+  animation: mrf-modal-dialog-in 0.2s var(--mrf-ease);
+}
+
+@keyframes mrf-modal-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Sizes */
+.mrf-modal--sm {
+  max-width: 360px;
+}
+
+.mrf-modal--md {
+  max-width: 520px;
+}
+
+.mrf-modal--lg {
+  max-width: 720px;
+}
+
+.mrf-modal--xl {
+  max-width: 960px;
+}
+
+.mrf-modal--full {
+  max-width: 100%;
+  max-height: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+}
+
+/* Header */
+.mrf-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mrf-sp-3);
+  padding: var(--mrf-sp-4) var(--mrf-sp-5);
+  border-bottom: 1px solid var(--mrf-line);
+}
+
+.mrf-modal__title {
+  margin: 0;
+  font-size: var(--mrf-fs-lg);
+  font-weight: var(--mrf-fw-medium);
+  color: var(--mrf-ink);
+  flex: 1;
+}
+
+.mrf-modal__description {
+  margin: var(--mrf-sp-1) 0 0;
+  font-size: var(--mrf-fs-aux);
+  color: var(--mrf-muted);
+  line-height: 1.6;
+}
+
+.mrf-modal__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--mrf-r);
+  background: transparent;
+  color: var(--mrf-muted);
+  cursor: pointer;
+  transition: background var(--mrf-dur-1) var(--mrf-ease), color var(--mrf-dur-1) var(--mrf-ease);
+}
+
+.mrf-modal__close:hover {
+  background: var(--mrf-hover);
+  color: var(--mrf-ink);
+}
+
+.mrf-modal__close:focus-visible {
+  outline: var(--mrf-focus-outline);
+  outline-offset: 2px;
+}
+
+/* Body */
+.mrf-modal__body {
+  padding: var(--mrf-sp-4) var(--mrf-sp-5);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+/* Message text */
+.mrf-modal__message {
+  margin: 0;
+  font-size: var(--mrf-fs);
+  color: var(--mrf-ink);
+  line-height: 1.7;
+}
+
+/* Footer */
+.mrf-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mrf-sp-2);
+  padding: var(--mrf-sp-3) var(--mrf-sp-5);
+  border-top: 1px solid var(--mrf-line);
+  background: var(--mrf-fill);
+}
+
+.mrf-modal__footer > * {
+  flex-shrink: 0;
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+  .mrf-modal {
+    padding: var(--mrf-sp-2);
+    align-items: flex-end;
+  }
+
+  .mrf-modal__dialog {
+    max-width: 100%;
+    max-height: 85vh;
+    border-radius: var(--mrf-r-lg) var(--mrf-r-lg) 0 0;
+    animation: mrf-modal-slide-up 0.25s var(--mrf-ease);
+  }
+
+  @keyframes mrf-modal-slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(100%);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .mrf-modal__header {
+    padding: var(--mrf-sp-3) var(--mrf-sp-4);
+  }
+
+  .mrf-modal__body {
+    padding: var(--mrf-sp-3) var(--mrf-sp-4);
+    max-height: 50vh;
+  }
+
+  .mrf-modal__footer {
+    padding: var(--mrf-sp-3) var(--mrf-sp-4);
+    flex-direction: column-reverse;
+  }
+
+  .mrf-modal__footer > * {
+    width: 100%;
+  }
+}
+
+/* Fullscreen mobile */
+@media (max-width: 480px) {
+  .mrf-modal--full {
+    max-height: 100%;
+    border-radius: 0;
+  }
+}
