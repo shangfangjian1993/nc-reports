@@ -187,7 +187,7 @@ function extractAnnotationsFromSource(string $source, string $controllerName): a
 function getDetailedOperations(): array {
     return [
         // POST /api/report - 保存或提交周报
-        'POST /api/report' => [
+        'POST /api/v1/report' => [
             'description' => '保存周报草稿(submit=0)或正式提交周报(submit=1)，支持乐观锁并发控制',
             'requestBody' => [
                 'description' => '周报数据',
@@ -245,7 +245,7 @@ function getDetailedOperations(): array {
         ],
         
         // GET /api/reports - 获取当前用户的历史周报列表
-        'GET /api/reports' => [
+        'GET /api/v1/reports' => [
             'responses' => [
                 '200' => [
                     'description' => '成功返回周报列表',
@@ -271,7 +271,7 @@ function getDetailedOperations(): array {
         ],
         
         // GET /api/team - 获取团队周报统计
-        'GET /api/team' => [
+        'GET /api/v1/team' => [
             'parameters' => [
                 ['name' => 'weekKey', 'in' => 'query', 'description' => '周次，默认本周', 'required' => false, 'schema' => ['type' => 'string', 'pattern' => '^\\d{4}-W\\d{2}$']],
             ],
@@ -300,7 +300,7 @@ function getDetailedOperations(): array {
         ],
         
         // POST /api/report/return - 退回周报
-        'POST /api/report/return' => [
+        'POST /api/v1/report/return' => [
             'requestBody' => [
                 'description' => '退回原因',
                 'required' => true,
@@ -327,7 +327,7 @@ function getDetailedOperations(): array {
         ],
         
         // POST /api/report/lock - 锁定周报
-        'POST /api/report/lock' => [
+        'POST /api/v1/report/lock' => [
             'requestBody' => [
                 'description' => '锁定周报参数',
                 'required' => true,
@@ -353,7 +353,7 @@ function getDetailedOperations(): array {
         ],
         
         // POST /api/report/delete - 删除周报
-        'POST /api/report/delete' => [
+        'POST /api/v1/report/delete' => [
             'requestBody' => [
                 'description' => '删除周报参数',
                 'required' => true,
@@ -379,7 +379,7 @@ function getDetailedOperations(): array {
         ],
         
         // GET /api/report/deleted - 已删除周报列表
-        'GET /api/report/deleted' => [
+        'GET /api/v1/report/deleted' => [
             'responses' => [
                 '200' => [
                     'description' => '成功返回已删除周报列表',
@@ -399,7 +399,7 @@ function getDetailedOperations(): array {
         ],
         
         // POST /api/report/restore - 恢复周报
-        'POST /api/report/restore' => [
+        'POST /api/v1/report/restore' => [
             'requestBody' => [
                 'description' => '恢复周报参数',
                 'required' => true,
@@ -424,7 +424,7 @@ function getDetailedOperations(): array {
         ],
         
         // POST /api/report/hard-delete - 永久删除周报
-        'POST /api/report/hard-delete' => [
+        'POST /api/v1/report/hard-delete' => [
             'requestBody' => [
                 'description' => '永久删除周报参数',
                 'required' => true,
@@ -450,7 +450,7 @@ function getDetailedOperations(): array {
         ],
         
         // POST /api/project - 新建或更新项目
-        'POST /api/project' => [
+        'POST /api/v1/project' => [
             'requestBody' => [
                 'description' => '项目数据',
                 'required' => true,
@@ -504,7 +504,7 @@ function getDetailedOperations(): array {
         ],
         
         // DELETE /api/project/{id} - 删除项目
-        'DELETE /api/project/{id}' => [
+        'DELETE /api/v1/project/{id}' => [
             'parameters' => [
                 ['name' => 'id', 'in' => 'path', 'description' => '项目ID', 'required' => true, 'schema' => ['type' => 'integer']],
             ],
@@ -529,7 +529,7 @@ function getDetailedOperations(): array {
         ],
         
         // GET /api/projects/deleted - 回收站项目列表
-        'GET /api/projects/deleted' => [
+        'GET /api/v1/projects/deleted' => [
             'responses' => [
                 '200' => [
                     'description' => '成功返回回收站项目列表',
@@ -549,7 +549,7 @@ function getDetailedOperations(): array {
         ],
         
         // POST /api/project/{id}/restore - 恢复项目
-        'POST /api/project/{id}/restore' => [
+        'POST /api/v1/project/{id}/restore' => [
             'parameters' => [
                 ['name' => 'id', 'in' => 'path', 'description' => '项目ID', 'required' => true, 'schema' => ['type' => 'integer']],
             ],
@@ -575,7 +575,7 @@ function getDetailedOperations(): array {
         ],
         
         // GET /api/project/{id}/audit - 项目审计日志
-        'GET /api/project/{id}/audit' => [
+        'GET /api/v1/project/{id}/audit' => [
             'parameters' => [
                 ['name' => 'id', 'in' => 'path', 'description' => '项目ID', 'required' => true, 'schema' => ['type' => 'integer']],
             ],
@@ -599,7 +599,7 @@ function getDetailedOperations(): array {
         ],
         
         // GET /api/project/{id}/mentions - 项目被提及记录
-        'GET /api/project/{id}/mentions' => [
+        'GET /api/v1/project/{id}/mentions' => [
             'parameters' => [
                 ['name' => 'id', 'in' => 'path', 'description' => '项目ID', 'required' => true, 'schema' => ['type' => 'integer']],
             ],
@@ -623,7 +623,7 @@ function getDetailedOperations(): array {
         ],
         
         // POST /api/project/{id}/stage - 推进项目阶段
-        'POST /api/project/{id}/stage' => [
+        'POST /api/v1/project/{id}/stage' => [
             'parameters' => [
                 ['name' => 'id', 'in' => 'path', 'description' => '项目ID', 'required' => true, 'schema' => ['type' => 'integer']],
                 ['name' => 'stage', 'in' => 'query', 'description' => '目标阶段', 'required' => false, 'schema' => ['type' => 'string', 'enum' => ['reserve', 'initiate', 'dd', 'risk', 'approve', 'sign', 'fund', 'post']]],
@@ -651,7 +651,7 @@ function getDetailedOperations(): array {
         ],
         
         // GET /api/project/{id} - 获取项目详情
-        'GET /api/project/{id}' => [
+        'GET /api/v1/project/{id}' => [
             'parameters' => [
                 ['name' => 'id', 'in' => 'path', 'description' => '项目ID', 'required' => true, 'schema' => ['type' => 'integer']],
             ],
@@ -682,7 +682,7 @@ function getDetailedOperations(): array {
         ],
         
         // POST /api/task - 新建或更新任务
-        'POST /api/task' => [
+        'POST /api/v1/task' => [
             'requestBody' => [
                 'description' => '任务数据',
                 'required' => true,
@@ -727,7 +727,7 @@ function getDetailedOperations(): array {
         ],
         
         // POST /api/task/{id}/status - 修改任务状态
-        'POST /api/task/{id}/status' => [
+        'POST /api/v1/task/{id}/status' => [
             'parameters' => [
                 ['name' => 'id', 'in' => 'path', 'description' => '任务ID', 'required' => true, 'schema' => ['type' => 'integer']],
                 ['name' => 'status', 'in' => 'query', 'description' => '目标状态', 'required' => false, 'schema' => ['type' => 'string', 'enum' => ['todo', 'doing', 'done']]],
@@ -754,7 +754,7 @@ function getDetailedOperations(): array {
         ],
         
         // DELETE /api/task/{id} - 删除任务
-        'DELETE /api/task/{id}' => [
+        'DELETE /api/v1/task/{id}' => [
             'parameters' => [
                 ['name' => 'id', 'in' => 'path', 'description' => '任务ID', 'required' => true, 'schema' => ['type' => 'integer']],
             ],
@@ -778,7 +778,7 @@ function getDetailedOperations(): array {
         ],
         
         // GET /api/org - 组织架构
-        'GET /api/org' => [
+        'GET /api/v1/org' => [
             'responses' => [
                 '200' => [
                     'description' => '成功返回组织架构',
@@ -798,7 +798,7 @@ function getDetailedOperations(): array {
         ],
         
         // GET /api/members - 成员列表
-        'GET /api/members' => [
+        'GET /api/v1/members' => [
             'responses' => [
                 '200' => [
                     'description' => '成功返回成员列表',
@@ -818,7 +818,7 @@ function getDetailedOperations(): array {
         ],
         
         // GET /api/settings - 获取设置
-        'GET /api/settings' => [
+        'GET /api/v1/settings' => [
             'responses' => [
                 '200' => ['description' => '成功返回设置'],
                 '403' => ['description' => '权限不足'],
@@ -826,7 +826,7 @@ function getDetailedOperations(): array {
         ],
         
         // POST /api/settings - 保存设置
-        'POST /api/settings' => [
+        'POST /api/v1/settings' => [
             'requestBody' => [
                 'description' => '设置数据',
                 'required' => true,
@@ -852,7 +852,7 @@ function getDetailedOperations(): array {
         ],
         
         // GET /api/health - 公开健康检查
-        'GET /api/health' => [
+        'GET /api/v1/health' => [
             'responses' => [
                 '200' => ['description' => '健康'],
                 '503' => ['description' => '不健康'],
@@ -861,7 +861,7 @@ function getDetailedOperations(): array {
         ],
         
         // GET /api/ready - 就绪检查
-        'GET /api/ready' => [
+        'GET /api/v1/ready' => [
             'responses' => [
                 '200' => ['description' => '就绪'],
                 '503' => ['description' => '未就绪'],
@@ -990,6 +990,11 @@ function buildOpenApiSpec(array $routes, array $operations): array {
         $path = $route['url'];
         $method = strtolower($route['verb']);
         $name = $route['name'];
+
+        // 跳过向后兼容的 /api/ 别名，OpenAPI 仅文档化 /api/v1/ 路径
+        if (str_starts_with($path, '/api/') && !str_starts_with($path, '/api/v1/')) {
+            continue;
+        }
         
         // 查找匹配的注解
         $annotation = null;
