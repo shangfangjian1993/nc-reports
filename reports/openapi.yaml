@@ -1,0 +1,819 @@
+openapi: 3.0.3
+info:
+  title: '汇报应用 API'
+  version: '1.35.3'
+  description: 'Nextcloud 汇报应用的 REST API 文档'
+  contact:
+  name: 'shangfangjian'
+  email: 'shangfangjian@example.com'
+servers:
+  - url: /apps/reports/api
+    description: 本地开发环境
+components:
+  securitySchemes:
+    requesttoken:
+      type: apiKey
+      in: header
+      name: requesttoken
+      description: 'Nextcloud requesttoken (CSRF 保护)'
+security:
+  - requesttoken: []
+paths:
+  /:
+    get:
+      summary: 'page#index'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /overview:
+    get:
+      summary: 'page#overview'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /report:
+    get:
+      summary: 'page#report'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /projects:
+    get:
+      summary: 'page#projects'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /projects/{id}:
+    get:
+      summary: 'page#project'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /team:
+    get:
+      summary: 'page#team'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /settings:
+    get:
+      summary: 'page#settings'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/dashboard:
+    get:
+      summary: 'report_api#dashboard'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/report:
+    post:
+      summary: 'report_api#saveReport'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/reports:
+    get:
+      summary: 'report_api#myReports'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/team:
+    get:
+      summary: 'report_api#teamWeek'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/report/return:
+    post:
+      summary: 'report_api#returnReport'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/report/lock:
+    post:
+      summary: 'report_api#lockReport'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/report/delete:
+    post:
+      summary: 'report_api#deleteReport'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/report/deleted:
+    get:
+      summary: 'report_api#deletedReports'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/report/restore:
+    post:
+      summary: 'report_api#restoreReport'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/report/hard-delete:
+    post:
+      summary: 'report_api#hardDeleteReport'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/project:
+    post:
+      summary: 'project_api#saveProject'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/project/{id}:
+    delete:
+      summary: 'project_api#deleteProject'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/project/{id}/restore:
+    post:
+      summary: 'project_api#restoreProject'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/projects/deleted:
+    get:
+      summary: 'project_api#deletedProjects'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/project/{id}/audit:
+    get:
+      summary: 'project_api#projectAudit'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/project/{id}/mentions:
+    get:
+      summary: 'project_api#projectMentions'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/project/{id}/stage:
+    post:
+      summary: 'project_api#moveStage'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/project/{id}:
+    get:
+      summary: 'project_api#projectDetail'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/task:
+    post:
+      summary: 'task_api#saveTask'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/task/{id}/status:
+    post:
+      summary: 'task_api#moveTask'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/task/{id}:
+    delete:
+      summary: 'task_api#deleteTask'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/org:
+    get:
+      summary: 'org_api#orgChart'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/members:
+    get:
+      summary: 'org_api#members'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/settings:
+    get:
+      summary: 'settings#get'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/settings:
+    post:
+      summary: 'settings#save'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/settings/reset:
+    post:
+      summary: 'settings#reset'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/settings/health:
+    get:
+      summary: 'settings#health'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/settings/sentry-dsn:
+    post:
+      summary: 'settings#saveSentryDsn'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/health:
+    get:
+      summary: 'settings#publicHealth'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/ready:
+    get:
+      summary: 'settings#readiness'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/reauth:
+    post:
+      summary: 'settings#reauth'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/roster:
+    get:
+      summary: 'settings#roster'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/member/assign:
+    post:
+      summary: 'settings#assign'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/member/role:
+    post:
+      summary: 'settings#addRole'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []
+  /api/member/role/{id}:
+    delete:
+      summary: 'settings#removeRole'
+      description: ''
+      tags:
+      - 未分类
+      responses:
+        '200':
+          description: '成功'
+        '400':
+          description: '参数错误'
+        '403':
+          description: '权限不足'
+        '404':
+          description: '未找到'
+        '500':
+          description: '服务器错误'
+      security:
+        - requesttoken: []

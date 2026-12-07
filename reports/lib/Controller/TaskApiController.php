@@ -29,6 +29,7 @@ use OCP\IGroupManager;
 use OCP\IRequest;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OpenApi\Annotations as OA;
 
 /**
  * 项目下的任务接口：新增、改状态、删除。
@@ -72,6 +73,45 @@ class TaskApiController extends BaseApiController {
 		);
 	}
 
+	#[NoAdminRequired]
+	#[OA\Post(
+		path: '/api/task',
+		summary: '新建或更新任务',
+		description: '创建新任务或更新现有任务',
+		tags: ['任务'],
+		requestBody: new OA\RequestBody(
+			required: true,
+			content: new OA\MediaType(
+				mediaType: 'application/json',
+				schema: new OA\Schema(
+					required: ['title', 'projectId'],
+					properties: [
+						new OA\Property(property: 'id', type: 'integer', example: 0),
+						new OA\Property(property: 'projectId', type: 'integer', minimum: 1, example: 1),
+						new OA\Property(property: 'title', type: 'string', example: '任务标题'),
+						new OA\Property(property: 'description', type: 'string', example: '任务描述'),
+						new OA\Property(property: 'assigneeId', type: 'string', example: 'user123'),
+						new OA\Property(property: 'status', type: 'string', enum: ['todo', 'doing', 'done'], example: 'todo'),
+						new OA\Property(property: 'priority', type: 'integer', minimum: 0, maximum: 2, example: 1),
+						new OA\Property(property: 'dueDate', type: 'string', format: 'date', example: '2024-12-31'),
+					]
+				)
+			)
+		),
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '保存成功',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'ok', type: 'boolean', example: true),
+						new OA\Property(property: 'task', type: 'object'),
+					]
+				)
+			),
+			new OA\Response(response: 400, description: '参数错误'),
+			new OA\Response(response: 403, description: '权限不足'),
+			new OA\Response(response: 404, description: '项目或任务不存在'),
 	#[NoAdminRequired]
 	public function saveTask(
 		int $id = 0,
@@ -144,6 +184,42 @@ class TaskApiController extends BaseApiController {
 	}
 
 	#[NoAdminRequired]
+	#[OA\Post(
+		path: '/api/task/{id}/status',
+		summary: '修改任务状态',
+		description: '修改任务状态（todo/doing/done）',
+		tags: ['任务'],
+		parameters: [
+			new OA\Parameter(
+				name: 'id',
+				in: 'path',
+				description: '任务ID',
+				required: true,
+				schema: new OA\Schema(type: 'integer')
+			),
+			new OA\Parameter(
+				name: 'status',
+				in: 'query',
+				description: '目标状态',
+				required: false,
+				schema: new OA\Schema(type: 'string', enum: ['todo', 'doing', 'done'], default: 'todo')
+			),
+		],
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '状态更新成功',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'ok', type: 'boolean', example: true),
+						new OA\Property(property: 'task', type: 'object'),
+					]
+				)
+			),
+			new OA\Response(response: 400, description: '参数错误或状态无效'),
+			new OA\Response(response: 403, description: '权限不足'),
+			new OA\Response(response: 404, description: '任务或项目不存在'),
+	#[NoAdminRequired]
 	public function moveTask(int $id, string $status = 'todo'): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -173,6 +249,33 @@ class TaskApiController extends BaseApiController {
 		return new JSONResponse(['ok' => true, 'task' => $this->taskMapper->update($task)->toApi()]);
 	}
 
+	#[NoAdminRequired]
+	#[OA\Delete(
+		path: '/api/task/{id}',
+		summary: '删除任务',
+		description: '删除任务（硬删除）',
+		tags: ['任务'],
+		parameters: [
+			new OA\Parameter(
+				name: 'id',
+				in: 'path',
+				description: '任务ID',
+				required: true,
+				schema: new OA\Schema(type: 'integer')
+			),
+		],
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '删除成功',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'ok', type: 'boolean', example: true),
+					]
+				)
+			),
+			new OA\Response(response: 403, description: '权限不足'),
+			new OA\Response(response: 404, description: '任务不存在'),
 	#[NoAdminRequired]
 	public function deleteTask(int $id): JSONResponse {
 		if (!$this->isStaff()) {

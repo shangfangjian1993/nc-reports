@@ -30,6 +30,7 @@ use OCP\IGroupManager;
 use OCP\IRequest;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OpenApi\Annotations as OA;
 
 /**
  * 项目台账接口：增删改查、回收站、批量导入、操作留痕、被周报提及。
@@ -82,6 +83,56 @@ class ProjectApiController extends BaseApiController {
 		);
 	}
 
+	#[NoAdminRequired]
+	#[OA\Post(
+		path: '/api/project',
+		summary: '新建或更新项目',
+		description: '创建新项目或更新现有项目',
+		tags: ['项目'],
+		requestBody: new OA\RequestBody(
+			required: true,
+			content: new OA\MediaType(
+				mediaType: 'application/json',
+				schema: new OA\Schema(
+					required: ['name'],
+					properties: [
+						new OA\Property(property: 'id', type: 'integer', example: 0),
+						new OA\Property(property: 'name', type: 'string', example: '项目A'),
+						new OA\Property(property: 'description', type: 'string', example: '项目描述'),
+						new OA\Property(property: 'status', type: 'string', enum: ['planning', 'active', 'paused', 'done'], example: 'active'),
+						new OA\Property(property: 'startDate', type: 'string', format: 'date', example: '2024-01-01'),
+						new OA\Property(property: 'dueDate', type: 'string', format: 'date', example: '2024-12-31'),
+						new OA\Property(property: 'clientName', type: 'string', example: '客户A'),
+						new OA\Property(property: 'bizType', type: 'string', enum: ['direct', 'saleback', 'operating', 'sublease'], example: 'direct'),
+						new OA\Property(property: 'assetDesc', type: 'string', example: '资产描述'),
+						new OA\Property(property: 'amount', type: 'integer', minimum: 0, maximum: 100000000, example: 1000),
+						new OA\Property(property: 'termMonths', type: 'integer', minimum: 0, maximum: 600, example: 12),
+						new OA\Property(property: 'rate', type: 'number', format: 'float', minimum: 0, maximum: 100, example: 5.5),
+						new OA\Property(property: 'stage', type: 'string', enum: ['reserve', 'initiate', 'dd', 'risk', 'approve', 'sign', 'fund', 'post'], example: 'initiate'),
+						new OA\Property(property: 'nextAction', type: 'string', example: '跟进合同'),
+						new OA\Property(property: 'nextDate', type: 'string', format: 'date', example: '2024-02-01'),
+						new OA\Property(property: 'deptId', type: 'string', example: 'dept_001'),
+					]
+				)
+			)
+		),
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '保存成功',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'ok', type: 'boolean', example: true),
+						new OA\Property(property: 'project', type: 'object'),
+					]
+				)
+			),
+			new OA\Response(response: 400, description: '参数错误'),
+			new OA\Response(response: 403, description: '权限不足'),
+			new OA\Response(response: 404, description: '项目不存在'),
+			new OA\Response(response: 422, description: '参数验证失败'),
+		]
+	)]
 	#[NoAdminRequired]
 	public function saveProject(
 		int $id = 0,
@@ -187,6 +238,28 @@ class ProjectApiController extends BaseApiController {
 	}
 
 	#[NoAdminRequired]
+	#[OA\Delete(
+		path: '/api/project/{id}',
+		summary: '删除项目（软删除）',
+		description: '软删除项目，可通过回收站恢复',
+		tags: ['项目'],
+		parameters: [
+			new OA\Parameter(
+				name: 'id',
+				in: 'path',
+				description: '项目ID',
+				required: true,
+				schema: new OA\Schema(type: 'integer')
+			),
+		],
+		responses: [
+			new OA\Response(response: 200, description: '删除成功', content: new OA\JsonContent(properties: [
+				new OA\Property(property: 'ok', type: 'boolean', example: true),
+				new OA\Property(property: 'restorable', type: 'boolean', example: true),
+			])),
+			new OA\Response(response: 403, description: '权限不足'),
+			new OA\Response(response: 404, description: '项目不存在'),
+	#[NoAdminRequired]
 	public function deleteProject(int $id): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -212,6 +285,25 @@ class ProjectApiController extends BaseApiController {
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[OA\Get(
+		path: '/api/projects/deleted',
+		summary: '获取回收站项目列表',
+		description: '返回已删除的项目列表，包含删除时间和删除人',
+		tags: ['项目'],
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '成功返回回收站项目列表',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'projects', type: 'array', items: new OA\Items(type: 'object'))
+					]
+				)
+			),
+			new OA\Response(response: 403, description: '权限不足'),
+		]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function deletedProjects(): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -233,6 +325,35 @@ class ProjectApiController extends BaseApiController {
 	/**
 	 * 恢复被删的项目。
 	 */
+	#[NoAdminRequired]
+	#[OA\Post(
+		path: '/api/project/{id}/restore',
+		summary: '恢复被删的项目',
+		description: '从回收站恢复项目',
+		tags: ['项目'],
+		parameters: [
+			new OA\Parameter(
+				name: 'id',
+				in: 'path',
+				description: '项目ID',
+				required: true,
+				schema: new OA\Schema(type: 'integer')
+			),
+		],
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '恢复成功',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'ok', type: 'boolean', example: true),
+						new OA\Property(property: 'project', type: 'object'),
+					]
+				)
+			),
+			new OA\Response(response: 403, description: '权限不足'),
+			new OA\Response(response: 404, description: '项目不存在'),
+			new OA\Response(response: 400, description: '项目未被删除'),
 	#[NoAdminRequired]
 	public function restoreProject(int $id): JSONResponse {
 		if (!$this->isStaff()) {
@@ -262,6 +383,34 @@ class ProjectApiController extends BaseApiController {
 	 *
 	 * 周报明细的第 4 列存项目 id，这里反查最近若干周。
 	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[OA\Get(
+		path: '/api/project/{id}/mentions',
+		summary: '获取项目被提及的周报记录',
+		description: '返回最近 12 周内提到该项目的周报明细',
+		tags: ['项目'],
+		parameters: [
+			new OA\Parameter(
+				name: 'id',
+				in: 'path',
+				description: '项目ID',
+				required: true,
+				schema: new OA\Schema(type: 'integer')
+			),
+		],
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '成功返回提及记录',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'mentions', type: 'array', items: new OA\Items(type: 'object'))
+					]
+				)
+			),
+			new OA\Response(response: 403, description: '权限不足'),
+			new OA\Response(response: 404, description: '项目不存在'),
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function projectMentions(int $id): JSONResponse {
@@ -339,6 +488,34 @@ class ProjectApiController extends BaseApiController {
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[OA\Get(
+		path: '/api/project/{id}/audit',
+		summary: '获取项目操作审计日志',
+		description: '返回项目的操作审计日志',
+		tags: ['项目'],
+		parameters: [
+			new OA\Parameter(
+				name: 'id',
+				in: 'path',
+				description: '项目ID',
+				required: true,
+				schema: new OA\Schema(type: 'integer')
+			),
+		],
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '成功返回审计日志',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'audit', type: 'array', items: new OA\Items(type: 'object'))
+					]
+				)
+			),
+			new OA\Response(response: 403, description: '权限不足'),
+			new OA\Response(response: 404, description: '项目不存在'),
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function projectAudit(int $id): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -358,6 +535,50 @@ class ProjectApiController extends BaseApiController {
 		return new JSONResponse(['audit' => $out]);
 	}
 
+	#[NoAdminRequired]
+	#[OA\Post(
+		path: '/api/project/{id}/stage',
+		summary: '推进项目阶段',
+		description: '推进项目到下一阶段或回退阶段',
+		tags: ['项目'],
+		parameters: [
+			new OA\Parameter(
+				name: 'id',
+				in: 'path',
+				description: '项目ID',
+				required: true,
+				schema: new OA\Schema(type: 'integer')
+			),
+			new OA\Parameter(
+				name: 'stage',
+				in: 'query',
+				description: '目标阶段',
+				required: false,
+				schema: new OA\Schema(type: 'string', enum: ['reserve', 'initiate', 'dd', 'risk', 'approve', 'sign', 'fund', 'post'])
+			),
+			new OA\Parameter(
+				name: 'note',
+				in: 'query',
+				description: '阶段变更原因',
+				required: false,
+				schema: new OA\Schema(type: 'string')
+			),
+		],
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '阶段推进成功',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'ok', type: 'boolean', example: true),
+						new OA\Property(property: 'project', type: 'object'),
+					]
+				)
+			),
+			new OA\Response(response: 400, description: '参数错误或阶段相同'),
+			new OA\Response(response: 403, description: '权限不足'),
+			new OA\Response(response: 404, description: '项目不存在'),
+		]
 	#[NoAdminRequired]
 	public function moveStage(int $id, string $stage = 'reserve', string $note = ''): JSONResponse {
 		if (!$this->isStaff()) {
@@ -390,6 +611,42 @@ class ProjectApiController extends BaseApiController {
 		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
 	}
 
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[OA\Get(
+		path: '/api/project/{id}',
+		summary: '获取项目详情',
+		description: '返回项目详情、任务列表、成员列表、权限标识、审计日志、时间线',
+		tags: ['项目'],
+		parameters: [
+			new OA\Parameter(
+				name: 'id',
+				in: 'path',
+				description: '项目ID',
+				required: true,
+				schema: new OA\Schema(type: 'integer')
+			),
+		],
+		responses: [
+			new OA\Response(
+				response: 200,
+				description: '成功返回项目详情',
+				content: new OA\JsonContent(
+					properties: [
+						new OA\Property(property: 'project', type: 'object'),
+						new OA\Property(property: 'tasks', type: 'array', items: new OA\Items(type: 'object')),
+						new OA\Property(property: 'members', type: 'array', items: new OA\Items(type: 'object')),
+						new OA\Property(property: 'canEdit', type: 'boolean'),
+						new OA\Property(property: 'canDelete', type: 'boolean'),
+						new OA\Property(property: 'canManage', type: 'boolean'),
+						new OA\Property(property: 'audit', type: 'array', items: new OA\Items(type: 'object')),
+						new OA\Property(property: 'timeline', type: 'array', items: new OA\Items(type: 'object')),
+					]
+				)
+			),
+			new OA\Response(response: 403, description: '权限不足'),
+			new OA\Response(response: 404, description: '项目不存在'),
+		]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function projectDetail(int $id): JSONResponse {
