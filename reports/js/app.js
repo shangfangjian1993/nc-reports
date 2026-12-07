@@ -1702,12 +1702,61 @@
 		bindHistoryRecycle();
 	}
 
+	/* 周报历史分页：每页 20 条 */
+	var HIST = {
+		main: { page: 1, size: 20, total: 0 },
+		ro: { page: 1, size: 20, total: 0 }
+	};
+
+	/**
+	 * 历史列表的翻页条。
+	 * @param {string} kind main | ro
+	 */
+	function histPager(kind) {
+		var st = HIST[kind];
+		var pages = Math.max(1, Math.ceil((st.total || 0) / st.size));
+		if (pages <= 1) {
+			return '';
+		}
+		return '<div class="mrf-histpager">'
+			+ '<button type="button" class="mrf-btn ghost sm" data-hist-page="' + (st.page - 1) + '"'
+			+ (st.page <= 1 ? ' disabled' : '') + '>上一页</button>'
+			+ '<span>第 ' + st.page + ' / ' + pages + ' 页 · 共 ' + st.total + ' 份</span>'
+			+ '<button type="button" class="mrf-btn ghost sm" data-hist-page="' + (st.page + 1) + '"'
+			+ (st.page >= pages ? ' disabled' : '') + '>下一页</button>'
+			+ '</div>';
+	}
+
+	/**
+	 * 绑定翻页按钮：换页后重新加载。
+	 * @param {string} kind main | ro
+	 * @param {Function} reload
+	 */
+	function bindHistPager(box, kind, reload) {
+		if (!box) {
+			return;
+		}
+		box.querySelectorAll('[data-hist-page]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var next = parseInt(btn.dataset.histPage, 10) || 1;
+				if (next < 1 || next === HIST[kind].page) {
+					return;
+				}
+				HIST[kind].page = next;
+				reload();
+			});
+		});
+	}
+
 	/** 只读的历史周报（不需要写周报的人以前交过的，照常能看） */
 	function loadHistoryReadonly() {
 		var showDeleted = document.getElementById('mrf-show-deleted')?.checked;
-		var url = showDeleted ? '/api/v1/report/deleted?limit=60' : '/api/v1/reports?limit=60';
+		var st = HIST.ro;
+		var url = (showDeleted ? '/api/v1/report/deleted' : '/api/v1/reports')
+			+ '?limit=' + st.size + '&offset=' + (st.page - 1) * st.size;
 		api(url).then(function (data) {
 			var list = (data && data.reports) || [];
+			st.total = (data && data.total) || 0;
 			var panel = document.getElementById('mrf-history-panel');
 			var box = document.getElementById(showDeleted ? 'mrf-history-deleted' : 'mrf-history-ro');
 			var otherBox = document.getElementById(showDeleted ? 'mrf-history-ro' : 'mrf-history-deleted');
@@ -1735,7 +1784,8 @@
 				return '<button type="button" class="mrf-hist-item" data-week="' + esc(r.weekKey) + '" data-id="' + esc(r.id) + '">'
 					+ '<span class="wk">' + esc(r.label) + deletedInfo + '</span>'
 					+ '<span class="dt">' + amount + '</span></button>';
-			}).join('');
+			}).join('') + histPager('ro');
+			bindHistPager(box, 'ro', loadHistoryReadonly);
 			if (viewBox) {
 				viewBox.innerHTML = '';
 			}
@@ -1816,6 +1866,7 @@
 			return;
 		}
 		toggle.addEventListener('change', function () {
+			HIST.ro.page = 1;
 			loadHistoryReadonly();
 		});
 	}
@@ -2998,7 +3049,9 @@
 		if (!box) {
 			return;
 		}
-		api('/api/v1/reports?limit=60').then(function (data) {
+		var st = HIST.main;
+		api('/api/v1/reports?limit=' + st.size + '&offset=' + (st.page - 1) * st.size).then(function (data) {
+			st.total = data.total || 0;
 			if (!data.reports.length) {
 				box.innerHTML = '<span class="mrf-muted">还没有历史记录</span>';
 				return;
@@ -3009,7 +3062,8 @@
 				return '<button type="button" class="mrf-hist-item" data-week="' + esc(r.weekKey) + '">'
 					+ '<span class="wk">' + esc(r.label) + flag + '</span>'
 					+ '<span class="dt">' + amount + '</span></button>';
-			}).join('');
+			}).join('') + histPager('main');
+			bindHistPager(box, 'main', loadHistory);
 			box.querySelectorAll('[data-week]').forEach(function (el) {
 				el.addEventListener('click', function () {
 					var target = data.reports.filter(function (r) {

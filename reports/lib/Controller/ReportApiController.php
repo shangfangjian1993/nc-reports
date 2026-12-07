@@ -635,17 +635,24 @@ class ReportApiController extends BaseApiController {
 	)]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function myReports(int $limit = 12): JSONResponse {
+	public function myReports(int $limit = 12, int $offset = 0): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}
 		$limit = max(1, min(60, $limit));
+		$offset = max(0, $offset);
 		$out = [];
-		foreach ($this->reportMapper->findByUser($this->uid(), $limit) as $r) {
+		foreach ($this->reportMapper->findByUser($this->uid(), $limit, $offset) as $r) {
 			// 历史汇报可以点击回填到表单，同样不能脱敏
 			$out[] = $r->toApi() + ['label' => Week::label($r->getWeekKey())];
 		}
-		return new JSONResponse(['reports' => $out, 'current' => Week::current()]);
+		return new JSONResponse([
+			'reports' => $out,
+			'current' => Week::current(),
+			'total' => $this->reportMapper->countByUser($this->uid()),
+			'limit' => $limit,
+			'offset' => $offset,
+		]);
 	}
 
 	/**
@@ -813,20 +820,26 @@ class ReportApiController extends BaseApiController {
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function deletedReports(int $limit = 60): JSONResponse {
+	public function deletedReports(int $limit = 60, int $offset = 0): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}
 		$limit = max(1, min(200, $limit));
+		$offset = max(0, $offset);
 		$out = [];
 		// 在 SQL 里就按本人过滤：全库取前 N 条再筛，别人删得多时会看不到自己的
-		foreach ($this->reportMapper->findDeleted($limit, $this->uid()) as $r) {
+		foreach ($this->reportMapper->findDeleted($limit, $this->uid(), $offset) as $r) {
 			$out[] = $this->maskReport($r->toApi()) + [
 				'label' => Week::label($r->getWeekKey()),
 				'deletedAt' => $r->getDeletedAt(),
 			];
 		}
-		return new JSONResponse(['reports' => $out]);
+		return new JSONResponse([
+			'reports' => $out,
+			'total' => $this->reportMapper->countDeleted($this->uid()),
+			'limit' => $limit,
+			'offset' => $offset,
+		]);
 	}
 
 	/**

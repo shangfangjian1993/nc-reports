@@ -56,14 +56,29 @@ class ReportMapper extends QBMapper {
 	/**
 	 * @return Report[]
 	 */
-	public function findByUser(string $userId, int $limit = 12): array {
+	public function findByUser(string $userId, int $limit = 12, int $offset = 0): array {
 		$qb = $this->baseQb();
 		$qb->select('*')
 			->from($this->getTableName())
 			->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
 			->orderBy('week_key', 'DESC')
-			->setMaxResults($limit);
+			->setMaxResults($limit)
+			->setFirstResult(max(0, $offset));
 		return $this->findEntities($qb);
+	}
+
+	/**
+	 * 某人一共交过多少份周报（分页要用）。
+	 */
+	public function countByUser(string $userId): int {
+		$qb = $this->baseQb();
+		$qb->selectAlias($qb->func()->count('id'), 'cnt')
+			->from($this->getTableName())
+			->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
+		$res = $qb->executeQuery();
+		$row = $res->fetch();
+		$res->closeCursor();
+		return (int)($row['cnt'] ?? 0);
 	}
 
 	public function countByWeek(string $weekKey): int {
@@ -155,17 +170,33 @@ class ReportMapper extends QBMapper {
 	 *
 	 * @return Report[]
 	 */
-	public function findDeleted(int $limit = 60, string $userId = ''): array {
+	public function findDeleted(int $limit = 60, string $userId = '', int $offset = 0): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
 			->where($qb->expr()->gt('deleted_at', $qb->createNamedParameter(0)))
 			->orderBy('deleted_at', 'DESC')
-			->setMaxResults($limit);
+			->setMaxResults($limit)
+			->setFirstResult(max(0, $offset));
 		if ($userId !== '') {
 			$qb->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
 		}
 		return $this->findEntities($qb);
+	}
+
+	/**
+	 * 回收站里某人一共有多少份（分页要用）。
+	 */
+	public function countDeleted(string $userId): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectAlias($qb->func()->count('id'), 'cnt')
+			->from($this->getTableName())
+			->where($qb->expr()->gt('deleted_at', $qb->createNamedParameter(0)))
+			->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
+		$res = $qb->executeQuery();
+		$row = $res->fetch();
+		$res->closeCursor();
+		return (int)($row['cnt'] ?? 0);
 	}
 
 	/**

@@ -513,7 +513,32 @@
 				return {members: MEMBERS};
 			}
 			if (path.indexOf('/api/reports') === 0) {
-				return {reports: [REPORTS.liujun], current: '2026-W49'};
+				// 造 45 条历史，用来验证分页
+				var q = new URLSearchParams(path.split('?')[1] || '');
+				var limit = parseInt(q.get('limit') || '20', 10);
+				var offset = parseInt(q.get('offset') || '0', 10);
+				var total = 45;
+				var list = [];
+				for (var i = offset; i < Math.min(offset + limit, total); i++) {
+					var wk = 49 - i;
+					var year = wk > 0 ? 2026 : 2025;
+					var w = wk > 0 ? wk : wk + 52;
+					var key = year + '-W' + String(w).padStart(2, '0');
+					list.push({
+						id: 100 + i, userId: 'liujun', weekKey: key,
+						label: '第 ' + w + ' 周 · 示例',
+						investAmount: (i % 5) * 320, leaseCount: i % 3,
+						doneText: '示例内容 ' + i, planText: '', riskText: '', needText: '',
+						visitText: '', leaseText: '', nextLeaseText: '',
+						mood: '正常', visitCount: 0, approveCount: 0,
+						nextLeaseCount: 0, nextLeaseAmount: 0, updatedAt: 1796020000 - i * 1000,
+						submittedAt: 1796020000 - i * 1000, lockState: 0
+					});
+				}
+				return {reports: list, current: '2026-W49', total: total, limit: limit, offset: offset};
+			}
+			if (path.indexOf('/api/report/deleted') === 0) {
+				return {reports: [], total: 0};
 			}
 			return {ok: true};
 		}

@@ -2491,3 +2491,37 @@ Nextcloud 的路由名是 `reports.<controller>.<action>[postfix]`，而 Symfony
 - `scripts/sanity.sh`：6 项全过（含路由名唯一）
 - 用 staging 容器里真实的 `OC\AppFramework\Routing\RouteParser` 解析新的 `routes.php`：
   `/api/v1/dashboard` 能解析到 `report_api#dashboard`，`/api/dashboard` 无匹配
+
+## 45. 1.36.2 周报历史分页 + 预览壳修复（2026-12-07）
+
+### 周报历史分页
+
+历史列表原来一次拉 60 条、没有翻页，交得久的人最早几份看不到。
+
+- 后端：
+  - `ReportMapper::findByUser($uid, $limit, $offset)`、`findDeleted($limit, $uid, $offset)` 支持 offset；
+  - 新增 `countByUser()` / `countDeleted()`；
+  - `GET /api/v1/reports`、`GET /api/v1/report/deleted` 接受 `offset`，返回 `total/limit/offset`。
+- 前端（`js/app.js`）：
+  - 每页 20 条，`#mrf-history` 与只读的 `#mrf-history-ro`（含回收站）都带翻页条；
+  - 共享 `HIST` 状态 + `histPager()` / `bindHistPager()`；
+  - 回收站切换时回到第一页。
+- 样式：`style.css` 新增 `.mrf-histpager`。
+- 预览桩 `preview/stub.js`：`/api/reports` 返回 45 条假数据并支持 limit/offset，方便验证分页。
+
+尚未迁移到 `src/components/history.ts`（TS 迁移进行中，迁移时需同步这个功能）。
+
+### 预览壳一直是空壳（顺带修掉）
+
+仓库重构（应用挪进 `reports/`）之后，`preview/index.html` 里的 `../js/app.js`、`../css/style.css`
+指向了仓库根目录下并不存在的 `js/`、`css/`。结果预览页永远停在「正在加载…」，
+`preview/regress.sh` 的「无溢出」检查也因此是空转（页面没渲染，当然不溢出）。
+
+修：
+- 资源路径改为 `../reports/js/app.js`、`../reports/css/*.css`；
+- 预览页按生产顺序加载 `tokens → style → ui`（之前只加载 style.css，令牌全是兜底值）。
+
+验证（当前模型不支持读图，改用 DOM 断言）：
+- 历史列表 20 条，分页条显示「第 1 / 3 页 · 共 45 份」，上一页禁用、下一页可用；
+- 点击下一页后显示「第 2 / 3 页」；
+- sysadmin 的只读面板同样分页。

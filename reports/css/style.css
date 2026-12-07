@@ -5728,3 +5728,26 @@
 		flex-basis: 100%;
 	}
 }
+
+/* ---------- 历史周报分页 ---------- */
+
+.mrf-histpager {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: 6px;
+	padding: 10px 0 2px;
+	border-top: 1px solid var(--mrf-line);
+	color: var(--mrf-muted);
+	font-size: 12px;
+}
+
+.mrf-histpager span {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.mrf-histpager .mrf-btn {
+	min-width: 68px;
+}
