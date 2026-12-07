@@ -253,4 +253,39 @@ final class ReportLockTest extends BaseTestCase {
 		$this->assertSame('未提交', $out['label']);
 		$this->assertFalse($out['closed']);
 	}
+
+	/**
+	 * canManage 必须与 Policy::canManageReports 同口径。
+	 *
+	 * 以前 ReportLock 直接读 $me['can']['manage']（各岗位权限的并集），
+	 * 而 Policy 是逐岗位判定；兼岗时两者可能给出不同结论。
+	 */
+	public function testCanManageMatchesPolicy(): void {
+		$cases = [
+			$this->am(),
+			$this->gm(),
+			// 顶层 can 是并集（true），但唯一岗位没有 manage：以岗位为准
+			[
+				'id' => 'dual-top-true',
+				'can' => ['manage' => true],
+				'roles' => [['id' => 'am', 'scope' => 'self', 'can' => ['manage' => false]]],
+			],
+			// 顶层 can 没合并到（false），但某个岗位有 manage
+			[
+				'id' => 'dual-role-true',
+				'can' => ['manage' => false],
+				'roles' => [
+					['id' => 'am', 'scope' => 'self', 'can' => ['manage' => false]],
+					['id' => 'gm', 'scope' => 'root', 'can' => ['manage' => true]],
+				],
+			],
+		];
+		foreach ($cases as $me) {
+			$this->assertSame(
+				\OCA\MsflReport\Service\Policy::canManageReports($me),
+				ReportLock::canManage($me),
+				'ReportLock::canManage 必须与 Policy 同口径（' . ($me['id'] ?? '?') . '）'
+			);
+		}
+	}
 }

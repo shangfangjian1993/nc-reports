@@ -82,9 +82,12 @@ class ReportLock {
 
 	/**
 	 * 能不能管理别人的周报（退回、封存）。
+	 *
+	 * 必须和 Policy::canManageReports() 同口径：$me['can'] 只是各岗位权限的并集，
+	 * 兼岗时直接读它可能与逐岗位判定的结果不一致。这里统一交给 Policy。
 	 */
 	public static function canManage(array $me): bool {
-		return !empty($me['can']['manage']);
+		return Policy::canManageReports($me);
 	}
 
 	/**

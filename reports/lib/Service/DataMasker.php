@@ -93,15 +93,15 @@ class DataMasker {
 	}
 
 	/**
-	 * 审计详情脱敏：actorId、detail 中的敏感信息
+	 * 审计记录脱敏：只处理 detail 里的手机号 / 身份证号。
+	 *
+	 * actorId 必须原样保留：审计的意义就是追责，
+	 * 打码成 ****abcd 之后重名时根本对不上人。
 	 *
 	 * @param array<string, mixed> $audit
 	 * @return array<string, mixed>
 	 */
 	public static function audit(array $audit): array {
-		if (isset($audit['actorId']) && is_string($audit['actorId'])) {
-			$audit['actorId'] = self::uid($audit['actorId']);
-		}
 		if (isset($audit['detail']) && is_string($audit['detail'])) {
 			$audit['detail'] = self::text($audit['detail']);
 		}

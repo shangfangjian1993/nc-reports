@@ -788,6 +788,9 @@ class ReportApiController extends BaseApiController {
 	 */
 	#[NoAdminRequired]
 	public function deleteReport(string $weekKey = ''): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}
@@ -800,7 +803,7 @@ class ReportApiController extends BaseApiController {
 		if (ReportLock::isLocked($report, $this->me(), time())) {
 			return new JSONResponse(['error' => 'locked', 'message' => '已封存的周报不可删除，请联系管理员'], Http::STATUS_FORBIDDEN);
 		}
-		$this->reportMapper->softDelete((int)$report->getId(), $this->uid());
+		$this->reportMapper->softDelete((int)$report->getId());
 		$this->audit(Audit::ENTITY_REPORT, (int)$report->getId(), Audit::ACTION_DELETE, Week::label($weekKey));
 		return new JSONResponse(['ok' => true]);
 	}
@@ -816,10 +819,8 @@ class ReportApiController extends BaseApiController {
 		}
 		$limit = max(1, min(200, $limit));
 		$out = [];
-		foreach ($this->reportMapper->findDeleted($limit) as $r) {
-			if ($r->getUserId() !== $this->uid()) {
-				continue; // 只看自己的
-			}
+		// 在 SQL 里就按本人过滤：全库取前 N 条再筛，别人删得多时会看不到自己的
+		foreach ($this->reportMapper->findDeleted($limit, $this->uid()) as $r) {
 			$out[] = $this->maskReport($r->toApi()) + [
 				'label' => Week::label($r->getWeekKey()),
 				'deletedAt' => $r->getDeletedAt(),
@@ -833,6 +834,9 @@ class ReportApiController extends BaseApiController {
 	 */
 	#[NoAdminRequired]
 	public function restoreReport(int $id = 0): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}
@@ -851,7 +855,7 @@ class ReportApiController extends BaseApiController {
 		if ((string)$row['user_id'] !== $this->uid()) {
 			return $this->denied();
 		}
-		$this->reportMapper->restore($id, $this->uid());
+		$this->reportMapper->restore($id);
 		$this->audit(Audit::ENTITY_REPORT, $id, Audit::ACTION_RESTORE, '恢复 ' . Week::label($row['week_key']));
 		return new JSONResponse(['ok' => true]);
 	}
@@ -861,6 +865,9 @@ class ReportApiController extends BaseApiController {
 	 */
 	#[NoAdminRequired]
 	public function hardDeleteReport(string $uid = '', string $weekKey = ''): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}

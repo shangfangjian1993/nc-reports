@@ -122,8 +122,11 @@ class ReportMapper extends QBMapper {
 
 	/**
 	 * 软删除：标记 deleted_at = now
+	 *
+	 * 不记「谁删的」：reports 表没有 deleted_by 列，
+	 * 操作人记在审计表（audit）里，所以这里不需要 actor 参数。
 	 */
-	public function softDelete(int $id, string $actorId): void {
+	public function softDelete(int $id): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->update($this->getTableName())
 			->set('deleted_at', $qb->createNamedParameter(time()))
@@ -135,7 +138,7 @@ class ReportMapper extends QBMapper {
 	/**
 	 * 恢复：deleted_at = 0
 	 */
-	public function restore(int $id, string $actorId): void {
+	public function restore(int $id): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->update($this->getTableName())
 			->set('deleted_at', $qb->createNamedParameter(0))
@@ -145,17 +148,23 @@ class ReportMapper extends QBMapper {
 	}
 
 	/**
-	 * 回收站列表：只查 deleted_at > 0
+	 * 回收站列表：只查 deleted_at > 0。
+	 *
+	 * $userId 非空时只查这个人的：以前是全库取前 N 条再在 PHP 里过滤，
+	 * 别人删得多的时候，自己的记录会被挤出窗口、看起来像「回收站是空的」。
 	 *
 	 * @return Report[]
 	 */
-	public function findDeleted(int $limit = 60): array {
+	public function findDeleted(int $limit = 60, string $userId = ''): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
 			->where($qb->expr()->gt('deleted_at', $qb->createNamedParameter(0)))
 			->orderBy('deleted_at', 'DESC')
 			->setMaxResults($limit);
+		if ($userId !== '') {
+			$qb->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
+		}
 		return $this->findEntities($qb);
 	}
 
