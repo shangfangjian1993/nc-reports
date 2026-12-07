@@ -20,7 +20,19 @@
 Header: requesttoken: <nextcloud_request_token>
 ```
 
-公开健康检查接口（`/api/health`, `/api/ready`）无需认证。
+公开健康检查接口（`/api/v1/health`, `/api/v1/ready`）无需认证。
+
+### 1.4 API 版本管理
+
+| 版本 | 路径前缀 | 状态 | 说明 |
+|------|----------|------|------|
+| v1 | `/api/v1/` | 稳定 | 当前规范版本，所有新功能在此版本发布 |
+| v0 | `/api/` | 弃用 | 向后兼容别名，指向 v1 相同控制器方法，未来版本可能移除 |
+
+**迁移指南**：
+- 现有 `/api/` 调用继续正常工作，无需立即更改
+- 新集成请使用 `/api/v1/` 前缀
+- 如需从 v0 迁移到 v1，仅需将路径前缀从 `/api/` 替换为 `/api/v1/`，控制器方法和参数完全兼容
 
 ### 1.2 状态码
 
@@ -50,7 +62,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 2.1 保存或提交周报
 
-`POST /api/report`
+`POST /api/v1/report`
 
 保存周报草稿（`submit=0`）或正式提交周报（`submit=1`），支持乐观锁并发控制。
 
@@ -101,7 +113,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 2.2 获取我的周报列表
 
-`GET /api/reports`
+`GET /api/v1/reports`
 
 返回当前用户最近的周报记录。
 
@@ -121,7 +133,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 2.3 获取团队周报统计
 
-`GET /api/team`
+`GET /api/v1/team`
 
 返回团队成员的周报提交情况、业绩统计和导航信息。
 
@@ -147,7 +159,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 2.4 退回周报
 
-`POST /api/report/return`
+`POST /api/v1/report/return`
 
 退回用户的周报，需要说明原因。
 
@@ -165,7 +177,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 2.5 锁定周报
 
-`POST /api/report/lock`
+`POST /api/v1/report/lock`
 
 锁定指定用户的周报，防止进一步修改。
 
@@ -182,7 +194,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 2.6 删除周报（软删除）
 
-`POST /api/report/delete`
+`POST /api/v1/report/delete`
 
 将周报移至回收站。
 
@@ -199,7 +211,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 2.7 获取已删除周报列表
 
-`GET /api/report/deleted`
+`GET /api/v1/report/deleted`
 
 返回回收站中的周报列表。
 
@@ -209,7 +221,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 2.8 恢复周报
 
-`POST /api/report/restore`
+`POST /api/v1/report/restore`
 
 从回收站恢复已删除的周报。
 
@@ -225,7 +237,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 2.9 永久删除周报
 
-`POST /api/report/hard-delete`
+`POST /api/v1/report/hard-delete`
 
 从数据库永久删除周报（不可恢复）。
 
@@ -244,7 +256,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 3.1 新建或更新项目
 
-`POST /api/project`
+`POST /api/v1/project`
 
 创建新项目或更新现有项目。
 
@@ -284,7 +296,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 3.2 获取项目详情
 
-`GET /api/project/{id}`
+`GET /api/v1/project/{id}`
 
 返回项目详情、任务列表、成员列表、权限标识、审计日志、时间线。
 
@@ -315,7 +327,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 3.3 删除项目（软删除）
 
-`DELETE /api/project/{id}`
+`DELETE /api/v1/project/{id}`
 
 将项目移至回收站，可随时恢复。
 
@@ -340,7 +352,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 3.4 恢复项目
 
-`POST /api/project/{id}/restore`
+`POST /api/v1/project/{id}/restore`
 
 从回收站恢复已删除的项目。
 
@@ -356,7 +368,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 3.5 获取回收站项目列表
 
-`GET /api/projects/deleted`
+`GET /api/v1/projects/deleted`
 
 返回已删除的项目列表，包含删除时间和删除人。
 
@@ -374,7 +386,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 3.6 推进项目阶段
 
-`POST /api/project/{id}/stage`
+`POST /api/v1/project/{id}/stage`
 
 推进项目到下一阶段或回退阶段。回退必须写明原因。
 
@@ -397,7 +409,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 3.7 获取项目审计日志
 
-`GET /api/project/{id}/audit`
+`GET /api/v1/project/{id}/audit`
 
 返回项目的操作审计日志（最近 50 条）。
 
@@ -413,7 +425,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 3.8 获取项目被提及记录
 
-`GET /api/project/{id}/mentions`
+`GET /api/v1/project/{id}/mentions`
 
 返回最近 12 周内提到该项目的周报明细。
 
@@ -431,7 +443,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 4.1 新建或更新任务
 
-`POST /api/task`
+`POST /api/v1/task`
 
 创建新任务或更新现有任务。
 
@@ -463,7 +475,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 4.2 修改任务状态
 
-`POST /api/task/{id}/status`
+`POST /api/v1/task/{id}/status`
 
 修改任务状态（todo/doing/done）。项目编辑权或本人是被指派人时可操作。
 
@@ -485,7 +497,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 4.3 删除任务
 
-`DELETE /api/task/{id}`
+`DELETE /api/v1/task/{id}`
 
 删除任务（硬删除）。需要项目编辑权。
 
@@ -511,7 +523,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 5.1 获取组织架构
 
-`GET /api/org`
+`GET /api/v1/org`
 
 返回组织架构图。
 
@@ -521,7 +533,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 5.2 获取成员列表
 
-`GET /api/members`
+`GET /api/v1/members`
 
 返回成员列表。
 
@@ -531,7 +543,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 5.3 人员归属（roster）
 
-`GET /api/roster`
+`GET /api/v1/roster`
 
 返回人员归属信息。
 
@@ -541,7 +553,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 5.4 成员指派
 
-`POST /api/member/assign`
+`POST /api/v1/member/assign`
 
 指派成员。
 
@@ -551,7 +563,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 5.5 添加角色
 
-`POST /api/member/role`
+`POST /api/v1/member/role`
 
 添加岗位角色（仅系统管理员）。
 
@@ -561,7 +573,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 5.6 移除角色
 
-`DELETE /api/member/role/{id}`
+`DELETE /api/v1/member/role/{id}`
 
 移除岗位角色（仅系统管理员）。
 
@@ -579,7 +591,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 6.1 获取设置
 
-`GET /api/settings`
+`GET /api/v1/settings`
 
 返回系统配置。
 
@@ -589,7 +601,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 6.2 保存设置
 
-`POST /api/settings`
+`POST /api/v1/settings`
 
 保存系统配置。
 
@@ -608,7 +620,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 6.3 重置设置
 
-`POST /api/settings/reset`
+`POST /api/v1/settings/reset`
 
 重置设置为默认值。
 
@@ -618,7 +630,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 6.4 保存 Sentry DSN
 
-`POST /api/settings/sentry-dsn`
+`POST /api/v1/settings/sentry-dsn`
 
 保存 Sentry 错误追踪 DSN。
 
@@ -628,7 +640,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 6.5 健康检查
 
-`GET /api/settings/health`
+`GET /api/v1/settings/health`
 
 检查设置服务健康状态。
 
@@ -640,7 +652,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 7.1 公开健康检查
 
-`GET /api/health`
+`GET /api/v1/health`
 
 供 K8s/负载均衡探活，无需登录。
 
@@ -650,7 +662,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 7.2 就绪检查
 
-`GET /api/ready`
+`GET /api/v1/ready`
 
 供 K8s/负载均衡探活，无需登录。
 
@@ -660,7 +672,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 ### 7.3 二次认证
 
-`POST /api/reauth`
+`POST /api/v1/reauth`
 
 敏感操作前验证密码。
 
@@ -777,7 +789,7 @@ Header: requesttoken: <nextcloud_request_token>
 
 | 接口 | 限流规则 |
 |------|----------|
-| POST /api/report | 30 次/分钟/用户 + 200 次/分钟/客户端 IP |
+| POST /api/v1/report | 30 次/分钟/用户 + 200 次/分钟/客户端 IP |
 | 其他接口 | 按 Nextcloud 默认限流 |
 
 ---
