@@ -19,6 +19,10 @@
 
 
 
+import { gapsOf } from '../utils/gaps';
+import { stageSummary } from '../views/stage-summary';
+
+export { gapsOf, stageSummary };
 import { fmtDate, isOverdue } from '../utils/datetime';
 import { amt, num } from '../utils/format';
 import { esc } from '../utils/helpers';
@@ -187,38 +191,6 @@ export function renderDashboard() {
 	}).catch(function (err?: any) {
 		view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
 	});
-}
-function gapsOf(depts?: any, gapData?: any) {
-	if (gapData && gapData.groups) {
-		return gapData;
-	}
-	var groups: any = [];
-	var byId = {};
-	var row = function (d?: any) {
-		var due = d.due === undefined ? d.members : d.due;
-		var sub = Math.min(due, d.submitted || 0);
-		return { id: d.id, name: d.name, due: due, submitted: sub, gap: due - sub, children: [] };
-	};
-	(depts || []).forEach(function (d?: any) {
-		if (d.level === 2) {
-			(byId as any)[d.id] = row(d);
-			groups.push((byId as any)[d.id]);
-		}
-	});
-	(depts || []).forEach(function (d?: any) {
-		if (d.level === 3 && (byId as any)[d.parent]) {
-			var c = row(d);
-			if (c.gap > 0) {
-				(byId as any)[d.parent].children.push(c);
-			}
-		}
-	});
-	groups = groups.filter(function (g?: any) {
-		return g.gap > 0;
-	});
-	var gap = 0;
-	groups.forEach(function (g?: any) { gap += g.gap; });
-	return { gap: gap, groups: groups };
 }
 function submitProgress(team?: any, depts?: any, gapData?: any) {
 	var total = (team && team.total) || 0;
@@ -404,37 +376,6 @@ function rolePanel(counts?: any) {
 	return '<section class="mrf-panel"><div class="mrf-panel-head"><h2>岗位构成</h2>'
 		+ '<a href="' + url('/team') + '">组织架构</a></div>'
 		+ '<div class="mrf-panel-body"><div class="mrf-dist">' + rows + '</div></div></section>';
-}
-function stageSummary(port?: any) {
-	var by = (port && port.byStage) || {};
-	var total = 0;
-	Object.keys(by).forEach(function (k?: any) {
-		total += by[k].count;
-	});
-	if (!total) {
-		return '';
-	}
-	var html = '<section class="mrf-panel">';
-	html += '<div class="mrf-panel-head"><h2>阶段分布</h2></div>';
-	// 1.33.7：每行加一条 NC 原生进度条外观的条，长度 = 金额 / 各阶段最大金额
-	var maxAmt = 0;
-	Object.keys(by).forEach(function (k?: any) {
-		maxAmt = Math.max(maxAmt, by[k].count ? (by[k].amount || 0) : 0);
-	});
-	html += '<div class="mrf-panel-body"><div class="mrf-dist has-bar">';
-	STAGES.forEach(function (s?: any) {
-		var item = by[s.key];
-		if (!item || !item.count) {
-			return;
-		}
-		var pct = maxAmt > 0 ? Math.round((item.amount || 0) / maxAmt * 1000) / 10 : 0;
-		html += '<div class="mrf-dist-row is-stage-' + s.key + '"><span>' + s.label + '</span>'
-			+ '<b>' + item.count + '</b>'
-			+ '<em>' + num(item.amount) + ' 万</em>'
-			+ '<span class="mrf-dist-bar" role="presentation"><i style="width:' + pct + '%"></i></span></div>';
-	});
-	html += '</div></div></section>';
-	return html;
 }
 export function projectList(projects?: any) {
 	// 表头：照原生 .files-list__thead —— sticky 固定在滚动区顶部，

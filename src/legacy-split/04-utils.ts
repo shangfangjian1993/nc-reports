@@ -11,6 +11,10 @@
 
 import { num } from '../utils/format';
 import { esc } from '../utils/helpers';
+import { url } from '../utils/url';
+import { kpiNum } from '../utils/ui';
+
+export { url, kpiNum };
 import { start } from './17-boot';
 export function setToolbar(title?: any, meta?: any, actionLabel?: any, metaText?: any, midHtml?: any) {
 	var start = document.getElementById('mrf-tb-start') as HTMLElement;
@@ -170,14 +174,4 @@ export function toast(message?: any, isError?: any) {
 			el.remove();
 		}, 220);
 	}, 2200);
-}
-export function url(path?: any) {
-	return OC.generateUrl('/apps/reports' + path);
-}
-export function kpiNum(value?: any, unit?: any) {
-	var v = Number(value || 0);
-	if (!v) {
-		return '<b class="is-empty">—</b>';
-	}
-	return '<b>' + num(v) + (unit ? '<small>' + unit + '</small>' : '') + '</b>';
 }
