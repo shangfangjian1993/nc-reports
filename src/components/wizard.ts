@@ -254,7 +254,7 @@ async function runManual(isSubmit: boolean, btn: HTMLButtonElement): Promise<voi
 
   const executeSubmit = async () => {
     const payload = buildPayload(isSubmit);
-    const res = await apiPost<SaveReportResponse>('/api/report', payload);
+    const res = await apiPost<SaveReportResponse>('/api/v1/report', payload);
 
     const time = stamp();
     toastSuccess(isSubmit ? '已提交' : '已保存');
@@ -410,7 +410,7 @@ async function runAuto(): Promise<void> {
 
   try {
     const payload = buildPayload(false);
-    const res = await apiPost<SaveReportResponse>('/api/report', payload);
+    const res = await apiPost<SaveReportResponse>('/api/v1/report', payload);
 
     actions.setAutoSaving(false);
 

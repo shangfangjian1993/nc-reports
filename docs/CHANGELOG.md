@@ -4,18 +4,36 @@
 
 ---
 
+## [1.36.0] - 2026-12-07
+
+### 变更
+- **API 路径统一为 `/api/v1/`，旧的 `/api/...` 路径已删除（返回 404）**
+  - 前端 `app.js`（35 处）、`src/components/*.ts`（6 处）、`scripts/permcheck.sh`（145 处）、
+    `scripts/staging-seed.sh`（11 处）、`preview/stub.js` 全部改用 v1
+  - `docs/*.md` 中的示例同步更新
+- `routes.php` 只保留 7 条页面路由 + 36 条 v1 接口路由
+
+### 修复
+- **`/api/v1/*` 之前实际不可达**：同一控制器方法注册了 v1 与旧路径两条路由且路由名相同，
+  Symfony `RouteCollection` 按名字覆盖，后注册的旧路径把 v1 顶掉。1.35.6 通过
+  `'postfix' => 'v1'` 修复；1.36.0 删除旧路径后不再需要 postfix
+- `scripts/sanity.sh` 新增「运行时路由名唯一」检查，防止路由再次互相覆盖
+
+### 删除
+- `reports/js/` 下 4 个未被引用的 Vite 构建产物（`app-*.js` / `.map`）
+
 ## [1.35.4] - 2026-12-07
 
 ### 新增
 - OpenAPI 3.0 规范生成器（`scripts/generate-openapi.php`），生成 `reports/openapi.yaml`
 - Swagger UI 交互式 API 文档（`GET /api/v1/docs`，`reports/templates/api-docs.php`）
-- TypeScript API 客户端自动生成器（`scripts/generate-api-client.php`，生成 `src/api/generated-client.ts`）
+- TypeScript API 客户端自动生成器（`scripts/generate-api-client.php`，生成 `src/api/v1/generated-client.ts`）
 - API 契约测试套件（`reports/tests/Unit/ApiContractTest.php`）
 - GitHub Pages API 文档部署工作流（`.github/workflows/docs.yml`）
 - CI 中 OpenAPI 规范一致性检查步骤（`.github/workflows/ci.yml`）
 
 ### 变更
-- 所有 API 路由增加 `/api/v1/` 前缀作为规范路径，保留 `/api/` 作为向后兼容别名
+- 所有 API 路由增加 `/api/v1/` 前缀作为规范路径，保留 `/api/v1/` 作为向后兼容别名
 - OpenAPI 规范仅文档化 `/api/v1/` 路径（34 路径、43 操作）
 - `composer.json` 增加 `zircote/swagger-php:^4.0` 依赖
 - `composer.json` autoload-dev 增加 `OCA\MsflReport\\` 映射

@@ -2461,3 +2461,61 @@ Nextcloud 日志全程只有 app store 连不上的 warning。
 - 版本号 `appinfo/info.xml` 1.35.3。
 
 **部署（未做）**：需 staging 环境跑完整 `scripts/sanity.sh`（含 1b 类检查）、配置 Redis（限流用）、配置 Sentry DSN（可选）、生产 `config.php: 'debug' => false`、反代加安全头（HSTS/CSP/X-Frame-Options/Referrer-Policy）。
+
+## 44. 1.35.6 + 1.36.0 API 路径统一为 /api/v1（2026-12-07）
+
+### 起因：v1 路径其实一直是死的（1.35.6 修复）
+
+1.35.4 加 `/api/v1/` 时，同一控制器方法注册了两条路由（v1 + 旧路径），**用的是同一个 `name`**。
+Nextcloud 的路由名是 `reports.<controller>.<action>[postfix]`，而 Symfony 的 `RouteCollection::add()`
+按名字覆盖同名路由 —— 后注册的旧路径把 v1 顶掉了，`/api/v1/*` 全部 404。
+（已在 staging 容器里用同版本 Symfony 实测：同名 add 两次，集合里只剩 1 条。）
+
+当时 OpenAPI 文档和生成的 TypeScript 客户端用的都是 v1，等于文档和 SDK 指向不存在的接口。
+
+修复（`fa47956`）：给 v1 路由加 `'postfix' => 'v1'`；`scripts/sanity.sh` 新增「运行时路由名唯一」检查防回归。
+
+### 1.36.0：彻底删除旧路径，只保留 /api/v1
+
+删掉 `routes.php` 里「API v0 / 向后兼容别名」整段（36 条），并去掉不再需要的 postfix。
+`routes.php` 现在只剩 7 条页面路由 + 36 条 v1 接口。
+
+同步切换的调用方：
+
+| 文件 | 处数 |
+|---|---|
+| `reports/js/app.js`（线上前端） | 35 |
+| `src/components/{history,wizard,reauth}.ts` | 6（`/api/client` 是模块路径，未动） |
+| `scripts/permcheck.sh` | 145 |
+| `scripts/staging-seed.sh` | 11 |
+| `preview/stub.js` | 改为在 `handle()` 里剥掉 v1 前缀 |
+| `docs/*.md`（API_EXAMPLES / STAGING / OPERATIONS / CONTRIBUTING / DEPLOY / CHANGELOG） | 35 |
+
+⚠️ **旧路径 `/api/...` 从此返回 404。** 如果仓库外还有脚本、书签或第三方调用旧路径，请改用 `/api/v1/...`（一一对应，只是前缀不同）。
+
+顺带清掉了 `reports/js/` 下 4 个没被引用的 Vite 构建产物（`app-*.js` / `.map`，已在 `.gitignore`，但一直跟着应用被部署）。
+
+### 顺带修掉：模板加载资源的方式是坏的（1.36.0）
+
+`templates/main.php` 在 Vite 迁移后被改成读 `manifest.json`，但有三处问题，部署后页面会
+**完全没有主 JS 和主 CSS**：
+
+1. 写死读 `$manifest['app.js']`，而 manifest 的 key 实际是入口名 `app.ts` → 永远取不到，
+   回退到 `css/app.css`（这个文件不存在）；
+2. `Util::addStyle()` / `addScript()` 会自己补 `.css` / `.js`，传 `app.css` 实际请求
+   `app.css.css`（生产一直传的是不带扩展名的 `style` / `app`）；
+3. 回退值 `css/app.css` 本身不存在，`style.css` 根本没被加载。
+
+修法：按 `isEntry` 找入口（不写死 key），并对 manifest 指向的文件做 `is_file()` 检查，
+不存在就回退到 `style` / `app`。已用桩渲染模板验证两种情形：
+有产物时加载 hashed 资源，产物缺失时回退 `reports/style` + `reports/app`。
+
+同时删掉了过期的 `manifest.json` 与未被引用的构建产物；如果以后要走 Vite 构建，
+应该在部署流程里构建，而不是把产物留在工作区里碰运气。
+
+### 验证
+
+- `scripts/test.sh`：217 tests / 828 assertions 全绿
+- `scripts/sanity.sh`：6 项全过（含路由名唯一）
+- 用 staging 容器里真实的 `OC\AppFramework\Routing\RouteParser` 解析新的 `routes.php`：
+  `/api/v1/dashboard` 能解析到 `report_api#dashboard`，`/api/dashboard` 无匹配

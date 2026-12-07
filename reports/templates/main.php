@@ -7,22 +7,45 @@ use OCP\Util;
 use OCP\IConfig;
 use OCP\Server;
 
-// 加载 Vite 构建的资源（生产环境用 manifest 解析哈希文件名）
-$manifestPath = __DIR__ . '/../manifest.json';
-$manifest = file_exists($manifestPath) ? json_decode(file_get_contents($manifestPath), true) : [];
+// 前端资源：有 Vite 构建产物就用它，否则回退到源码版（js/app.js + css/style.css）。
+//
+// 两个坑：
+// 1. Vite manifest 的 key 是入口文件名（app.js 或 app.ts 都可能），不要写死；
+// 2. Util::addStyle()/addScript() 会自己补 .css/.js，参数必须是「不带扩展名的文件名」，
+//    传 'app.css' 实际会去找 app.css.css。
+$appDir = dirname(__DIR__);
+$manifestPath = $appDir . '/manifest.json';
+$manifest = file_exists($manifestPath) ? json_decode((string)file_get_contents($manifestPath), true) : [];
 
-$appJs = $manifest['app.js']['file'] ?? 'js/app.js';
-$appCss = $manifest['app.js']['css'][0] ?? 'css/app.css';
+$entry = null;
+if (is_array($manifest)) {
+	foreach ($manifest as $item) {
+		if (is_array($item) && !empty($item['isEntry'])) {
+			$entry = $item;
+			break;
+		}
+	}
+}
+
+$appJs = 'app';
+$appCss = 'style';
+if (is_array($entry)) {
+	$jsFile = (string)($entry['file'] ?? '');
+	if ($jsFile !== '' && is_file($appDir . '/' . $jsFile)) {
+		$appJs = (string)preg_replace('/\.m?js$/', '', basename($jsFile));
+	}
+	$cssFile = (string)($entry['css'][0] ?? '');
+	if ($cssFile !== '' && is_file($appDir . '/' . $cssFile)) {
+		$appCss = (string)preg_replace('/\.css$/', '', basename($cssFile));
+	}
+}
 
 // 1.33.9 起：设计令牌最先加载，style.css / ui.css 只引用 --mrf-* 令牌（见 docs/DESIGN.md）
-// 现在由 Vite 构建统一输出，保留 tokens.css 兼容旧版
 Util::addStyle('reports', 'tokens');
-// 新的模块化 CSS 由 Vite 构建输出，直接加载
-Util::addStyle('reports', basename($appCss));
+Util::addStyle('reports', $appCss);
 // 1.33.5 起：Nextcloud 原生外观层（字体 / 颜色 / 导航 / 按钮 / 输入框 / 标签 / 表格 / 弹窗全部取 NC 35 主题变量）
 Util::addStyle('reports', 'ui');
-// Vite 构建的主入口 JS
-Util::addScript('reports', basename($appJs));
+Util::addScript('reports', $appJs);
 
 // 安全相关：CSP nonce、Sentry DSN 注入
 $config = Server::getContainer()->query(IConfig::class);

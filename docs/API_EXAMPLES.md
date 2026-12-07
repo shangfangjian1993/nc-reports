@@ -52,7 +52,7 @@ curl -X POST https://nextcloud.example.com/apps/reports/api/v1/report \
 **TypeScript（自动生成客户端）**
 
 ```ts
-import { reportApiSaveReport } from "@/api/generated-client";
+import { reportApiSaveReport } from "@/api/v1/generated-client";
 
 const result = await reportApiSaveReport({
   weekKey: "2026-W49",
@@ -80,7 +80,7 @@ curl "https://nextcloud.example.com/apps/reports/api/v1/reports?limit=12" \
 **TypeScript**
 
 ```ts
-import { reportApiMyReports } from "@/api/generated-client";
+import { reportApiMyReports } from "@/api/v1/generated-client";
 
 const result = await reportApiMyReports({ limit: 12 });
 // result: { reports: Report[] }
@@ -115,7 +115,7 @@ curl -X POST https://nextcloud.example.com/apps/reports/api/v1/project \
 **TypeScript**
 
 ```ts
-import { projectApiSaveProject } from "@/api/generated-client";
+import { projectApiSaveProject } from "@/api/v1/generated-client";
 
 const result = await projectApiSaveProject({
   name: "租赁项目A",
@@ -139,7 +139,7 @@ curl "https://nextcloud.example.com/apps/reports/api/v1/project/123" \
 **TypeScript**
 
 ```ts
-import { projectApiProjectDetail } from "@/api/generated-client";
+import { projectApiProjectDetail } from "@/api/v1/generated-client";
 
 const result = await projectApiProjectDetail({ id: 123 });
 // result: {
@@ -167,7 +167,7 @@ curl -X POST "https://nextcloud.example.com/apps/reports/api/v1/project/123/stag
 **TypeScript**
 
 ```ts
-import { projectApiMoveStage } from "@/api/generated-client";
+import { projectApiMoveStage } from "@/api/v1/generated-client";
 
 const result = await projectApiMoveStage({
   id: 123,
@@ -189,7 +189,7 @@ curl -X DELETE "https://nextcloud.example.com/apps/reports/api/v1/project/123" \
 **TypeScript**
 
 ```ts
-import { projectApiDeleteProject } from "@/api/generated-client";
+import { projectApiDeleteProject } from "@/api/v1/generated-client";
 
 await projectApiDeleteProject({ id: 123 });
 ```
@@ -221,7 +221,7 @@ curl -X POST https://nextcloud.example.com/apps/reports/api/v1/task \
 **TypeScript**
 
 ```ts
-import { taskApiSaveTask } from "@/api/generated-client";
+import { taskApiSaveTask } from "@/api/v1/generated-client";
 
 const result = await taskApiSaveTask({
   projectId: 123,
@@ -245,7 +245,7 @@ curl -X POST "https://nextcloud.example.com/apps/reports/api/v1/task/456/status?
 **TypeScript**
 
 ```ts
-import { taskApiMoveTask } from "@/api/generated-client";
+import { taskApiMoveTask } from "@/api/v1/generated-client";
 
 await taskApiMoveTask({ id: 456, status: "doing" });
 ```
@@ -267,7 +267,7 @@ curl "https://nextcloud.example.com/apps/reports/api/v1/org" \
 **TypeScript**
 
 ```ts
-import { orgApiOrgChart } from "@/api/generated-client";
+import { orgApiOrgChart } from "@/api/v1/generated-client";
 
 const result = await orgApiOrgChart();
 // result: { orgChart: object[] }
@@ -293,7 +293,7 @@ curl -X POST https://nextcloud.example.com/apps/reports/api/v1/settings \
 **TypeScript**
 
 ```ts
-import { settingsSave } from "@/api/generated-client";
+import { settingsSave } from "@/api/v1/generated-client";
 
 await settingsSave({
   body: {
@@ -347,25 +347,25 @@ curl -i https://nextcloud.example.com/apps/reports/api/v1/ready
 
 ## 8. TypeScript 类型导入
 
-所有自动生成的类型与方法均位于 `src/api/generated-client.ts`，基于 OpenAPI 规范自动生成，**禁止手动修改**：
+所有自动生成的类型与方法均位于 `src/api/v1/generated-client.ts`，基于 OpenAPI 规范自动生成，**禁止手动修改**：
 
 ```ts
 // 类型
-import type { Report, Project, Task, AuditEntry } from "@/api/generated-client";
+import type { Report, Project, Task, AuditEntry } from "@/api/v1/generated-client";
 
 // 方法
 import {
   reportApiSaveReport,
   projectApiProjectDetail,
   taskApiMoveTask,
-} from "@/api/generated-client";
+} from "@/api/v1/generated-client";
 ```
 
 如接口有变更，请重新运行：
 
 ```bash
 cd /path/to/nc-reports
-php scripts/generate-api-client.php reports/openapi.yaml src/api/generated-client.ts
+php scripts/generate-api-client.php reports/openapi.yaml src/api/v1/generated-client.ts
 ```
 
 ---
@@ -373,5 +373,5 @@ php scripts/generate-api-client.php reports/openapi.yaml src/api/generated-clien
 ## 9. 完整规范
 
 完整的 OpenAPI 3.0 规范文件：`reports/openapi.yaml`  
-在线交互式文档（部署后）：`https://<your-domain>/apps/reports/api/docs`  
+在线交互式文档（部署后）：`https://<your-domain>/apps/reports/api/v1/docs`  
 GitHub Pages 部署版本：`https://<user>.github.io/nc-reports/`

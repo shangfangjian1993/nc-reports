@@ -722,7 +722,7 @@
 				}
 				btn.disabled = true;
 				msg.textContent = '正在验证…';
-				fetch(OC.generateUrl('/apps/reports/api/reauth'), {
+				fetch(OC.generateUrl('/apps/reports/api/v1/reauth'), {
 					method: 'POST',
 					credentials: 'same-origin',
 					headers: { requesttoken: OC.requestToken, 'Content-Type': 'application/json' },
@@ -896,7 +896,7 @@
 
 	function renderDashboard() {
 		view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
-		api('/api/dashboard').then(function (data) {
+		api('/api/v1/dashboard').then(function (data) {
 			var report = data.myReport;
 			var team = data.team || { total: 0, submitted: 0, pending: [] };
 			var stats = data.weekStats || { invest: 0, lease: 0, approve: 0, visit: 0 };
@@ -1435,7 +1435,7 @@
 		if (!box) {
 			return;
 		}
-		api('/api/projects/deleted').then(function (data) {
+		api('/api/v1/projects/deleted').then(function (data) {
 			var list = data.projects || [];
 			if (!list.length) {
 				box.innerHTML = emptyState('回收站是空的', '删掉的项目会放到这里，随时可以恢复。');
@@ -1492,7 +1492,7 @@
 			box.querySelectorAll('[data-restore]').forEach(function (btn) {
 				btn.addEventListener('click', function () {
 					btn.disabled = true;
-					api('/api/project/' + btn.dataset.restore + '/restore', 'POST').then(function () {
+					api('/api/v1/project/' + btn.dataset.restore + '/restore', 'POST').then(function () {
 						toast('已恢复');
 						renderRecycle();
 						if (state.page === 'projects') {
@@ -1513,7 +1513,7 @@
 
 	function renderReports() {
 		view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
-		api('/api/dashboard').then(function (data) {
+		api('/api/v1/dashboard').then(function (data) {
 			if (!MUST_REPORT) {
 				renderTeamReports(data);
 				return;
@@ -1705,7 +1705,7 @@
 	/** 只读的历史周报（不需要写周报的人以前交过的，照常能看） */
 	function loadHistoryReadonly() {
 		var showDeleted = document.getElementById('mrf-show-deleted')?.checked;
-		var url = showDeleted ? '/api/report/deleted?limit=60' : '/api/reports?limit=60';
+		var url = showDeleted ? '/api/v1/report/deleted?limit=60' : '/api/v1/reports?limit=60';
 		api(url).then(function (data) {
 			var list = (data && data.reports) || [];
 			var panel = document.getElementById('mrf-history-panel');
@@ -1772,7 +1772,7 @@
 							+ '</div>';
 						out.innerHTML = body;
 						out.querySelector('[data-restore]').addEventListener('click', function () {
-							api('/api/report/restore', 'POST', { id: r.id }).then(function () {
+							api('/api/v1/report/restore', 'POST', { id: r.id }).then(function () {
 								toast('已恢复');
 								loadHistoryReadonly();
 							}).catch(function (err) {
@@ -2720,7 +2720,7 @@
 			if (other) {
 				other.disabled = true;
 			}
-			api('/api/report', 'POST', payloadFor(isSubmit)).then(function (res) {
+			api('/api/v1/report', 'POST', payloadFor(isSubmit)).then(function (res) {
 				var time = stamp();
 				toast(isSubmit ? '已提交' : '已保存');
 				if (btn) {
@@ -2840,7 +2840,7 @@
 			autoSaving = true;
 			autoDirty = false;
 			setAuto('正在自动保存…', 'is-saving');
-			api('/api/report', 'POST', payloadFor(false)).then(function (res) {
+			api('/api/v1/report', 'POST', payloadFor(false)).then(function (res) {
 				autoSaving = false;
 				// 更新乐观锁版本号
 				if (res && res.updatedAt) {
@@ -2998,7 +2998,7 @@
 		if (!box) {
 			return;
 		}
-		api('/api/reports?limit=60').then(function (data) {
+		api('/api/v1/reports?limit=60').then(function (data) {
 			if (!data.reports.length) {
 				box.innerHTML = '<span class="mrf-muted">还没有历史记录</span>';
 				return;
@@ -3045,7 +3045,7 @@
 		});
 	}
 
-	/* 团队周报切周（1.32.3）：URL 参数 ?week=2026-W48，复用 /api/team 的 weekKey；未来周后端 400，这里也不给选 */
+	/* 团队周报切周（1.32.3）：URL 参数 ?week=2026-W48，复用 /api/v1/team 的 weekKey；未来周后端 400，这里也不给选 */
 	state.teamWeek = (function () {
 		var w = new URLSearchParams(window.location.search).get('week') || '';
 		return /^\d{4}-W\d{2}$/.test(w) ? w : '';
@@ -3090,7 +3090,7 @@
 			state.teamWeek = weekKey;
 		}
 		var q = state.teamWeek ? '?weekKey=' + encodeURIComponent(state.teamWeek) : '';
-		api('/api/team' + q).then(function (data) {
+		api('/api/v1/team' + q).then(function (data) {
 			var box = document.getElementById('mrf-team');
 			if (!box) {
 				return;
@@ -3238,7 +3238,7 @@
 			box.querySelectorAll('[data-return]').forEach(function (btn) {
 				btn.addEventListener('click', function () {
 					btn.disabled = true;
-					api('/api/report/return', 'POST', {uid: btn.dataset.return, weekKey: data.week.key}).then(function () {
+					api('/api/v1/report/return', 'POST', {uid: btn.dataset.return, weekKey: data.week.key}).then(function () {
 						toast('已退回，等他重新提交');
 						loadTeam();
 					}).catch(function (err) {
@@ -3266,7 +3266,7 @@
 
 	function renderProjects() {
 		view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
-		api('/api/dashboard').then(function (data) {
+		api('/api/v1/dashboard').then(function (data) {
 			var projects = data.projects || [];
 			var port = data.portfolio || {};
 			var fromUrl = new URLSearchParams(window.location.search).get('dept');
@@ -3587,7 +3587,7 @@
 			if (project) {
 				payload.id = project.id;
 			}
-			api('/api/project', 'POST', payload).then(function () {
+			api('/api/v1/project', 'POST', payload).then(function () {
 				toast(project ? '已保存' : '项目已创建');
 				if (project) {
 					window.location.reload();
@@ -3689,11 +3689,11 @@
 
 	function renderProject(id) {
 		view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
-		api('/api/project/' + id).then(function (data) {
+		api('/api/v1/project/' + id).then(function (data) {
 			var p = data.project;
 			var tasks = data.tasks || [];
 			// 周报里对这个项目的提及（单独拉，失败不影响页面）
-			api('/api/project/' + id + '/mentions').then(function (m) {
+			api('/api/v1/project/' + id + '/mentions').then(function (m) {
 				data.mentions = m.mentions || [];
 				var box = document.getElementById('mrf-mentions');
 				if (box) {
@@ -3835,7 +3835,7 @@
 					if (!v) {
 						return;
 					}
-					api('/api/project/' + project.id + '/stage', 'POST', {
+					api('/api/v1/project/' + project.id + '/stage', 'POST', {
 						stage: stage,
 						note: v.note || ''
 					}).then(function () {
@@ -3912,7 +3912,7 @@
 		box.querySelectorAll('[data-task]').forEach(function (btn) {
 			btn.addEventListener('click', function () {
 				var next = btn.dataset.status === 'done' ? 'todo' : 'done';
-				api('/api/task/' + btn.dataset.task + '/status', 'POST', { status: next }).then(function () {
+				api('/api/v1/task/' + btn.dataset.task + '/status', 'POST', { status: next }).then(function () {
 					reloadProject();
 				}).catch(function (err) {
 					toast('操作失败：' + err.message, true);
@@ -3930,7 +3930,7 @@
 					if (!ok) {
 						return;
 					}
-					api('/api/task/' + btn.dataset.delTask, 'DELETE').then(function () {
+					api('/api/v1/task/' + btn.dataset.delTask, 'DELETE').then(function () {
 						toast('已删除');
 						reloadProject();
 					}).catch(function (err) {
@@ -3964,7 +3964,7 @@
 					if (!ok) {
 						return;
 					}
-					api('/api/project/' + project.id, 'DELETE').then(function () {
+					api('/api/v1/project/' + project.id, 'DELETE').then(function () {
 						window.location.href = url('/projects');
 						// 上一页加载完再挂撤销，避免跳转期间 toast 被刷掉
 						window.setTimeout(function () {
@@ -3972,7 +3972,7 @@
 								actionText: '撤销',
 								ms: 8000,
 								onAction: function () {
-									api('/api/project/' + project.id + '/restore', 'POST').then(function () {
+									api('/api/v1/project/' + project.id + '/restore', 'POST').then(function () {
 										toast('已恢复');
 										renderProjects();
 									}).catch(function (err) {
@@ -4039,7 +4039,7 @@
 		form.querySelector('input[name="title"]').focus();
 		form.addEventListener('submit', function (e) {
 			e.preventDefault();
-			api('/api/task', 'POST', {
+			api('/api/v1/task', 'POST', {
 				projectId: projectId,
 				title: form.title.value,
 				assigneeId: form.assigneeId.value,
@@ -4105,7 +4105,7 @@
 
 	function renderTeam() {
 		view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
-		api('/api/org').then(function (data) {
+		api('/api/v1/org').then(function (data) {
 			var html = '<div class="mrf-cols is-org">';
 
 			html += '<section class="mrf-panel">';
@@ -4295,17 +4295,17 @@
 	var CAN_CONFIGURE = root.dataset.canConfigure === '1';
 	/** 岗位（岗位表，可兼岗）只有系统管理员能增删；后端同样 403 把关 */
 	var CAN_EDIT_ROLES = root.dataset.canEditRoles === '1';
-	/** 体检结果（/api/settings/health） */
+	/** 体检结果（/api/v1/settings/health） */
 	var HEALTH = null;
 
 	function renderSettings() {
 		view.innerHTML = '<div class="mrf-loading">正在读取配置…</div>';
 		Promise.all([
-			api('/api/settings'),
-			api('/api/roster').catch(function () {
+			api('/api/v1/settings'),
+			api('/api/v1/roster').catch(function () {
 				return null;
 			}),
-			api('/api/settings/health').catch(function () {
+			api('/api/v1/settings/health').catch(function () {
 				return null;
 			})
 		]).then(function (res) {
@@ -4871,7 +4871,7 @@
 		if (dept !== null) {
 			body.dept = dept;
 		}
-		return api('/api/member/assign', 'POST', body).then(function (res) {
+		return api('/api/v1/member/assign', 'POST', body).then(function (res) {
 			if (res && res.roster) {
 				ROSTER = {
 					members: res.roster,
@@ -5025,7 +5025,7 @@
 					var nr = tr.querySelector('[data-newrole]');
 					var ns = tr.querySelector('[data-newscope]');
 					e.target.disabled = true;
-					api('/api/member/role', 'POST', {uid: uid, roleId: nr ? nr.value : '', dept: ns ? ns.value : ''}).then(function (res) {
+					api('/api/v1/member/role', 'POST', {uid: uid, roleId: nr ? nr.value : '', dept: ns ? ns.value : ''}).then(function (res) {
 						applyRoster(res);
 						refreshMem();
 						memMsg(uid + ' + ' + ((res.result || {}).label || ''));
@@ -5051,7 +5051,7 @@
 							return;
 						}
 						delBtn.disabled = true;
-						api('/api/member/role/' + encodeURIComponent(rid), 'DELETE').then(function (res) {
+						api('/api/v1/member/role/' + encodeURIComponent(rid), 'DELETE').then(function (res) {
 							applyRoster(res);
 							refreshMem();
 							memMsg(uid + ' − ' + ((res.result || {}).label || ''));
@@ -5478,12 +5478,12 @@
 		if (save) {
 			save.addEventListener('click', function () {
 				var cfg = collectSettings();
-				// 乐观锁：带上本页 GET /api/settings 时的 updatedAt。他人先保存过，
+				// 乐观锁：带上本页 GET /api/v1/settings 时的 updatedAt。他人先保存过，
 				// 后端会拒绝这次整份覆盖，避免静默丢掉对方的改动（1.33.8）。
 				cfg.expectedAt = (SET && SET.updatedAt) || 0;
 				save.disabled = true;
 				setMsg('正在保存…');
-				api('/api/settings', 'POST', cfg).then(function () {
+				api('/api/v1/settings', 'POST', cfg).then(function () {
 					setMsg('已保存，正在刷新…');
 					window.setTimeout(function () {
 						window.location.reload();
@@ -5529,7 +5529,7 @@
 					if (!ok) {
 						return;
 					}
-					api('/api/settings/reset', 'POST', {}).then(function () {
+					api('/api/v1/settings/reset', 'POST', {}).then(function () {
 						setMsg('已恢复出厂配置，正在刷新…');
 						window.setTimeout(function () {
 							window.location.reload();

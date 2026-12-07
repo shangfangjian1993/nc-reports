@@ -9,7 +9,7 @@
 # - 群组与人员用 occ：部门仍靠 Nextcloud 部门组；账号上**保留 1.31 的旧岗位组**（模拟生产升级前的样子，
 #   给体检「残留旧岗位组」列表用），1.32 运行时不再看它们。`occ reports:roles:import` 命令已随 1.32.5 移除。
 #   种子账号的组会被校正为下方清单：清单外的「应用相关组」会被移除，其他组不动。admin 不动。
-# - 岗位表（oc_msfl_roles）= 下方 ROLES，走应用接口（admin 登录 POST/DELETE /api/member/role，顺带验证接口与审计）：
+# - 岗位表（oc_msfl_roles）= 下方 ROLES，走应用接口（admin 登录 POST/DELETE /api/v1/member/role，顺带验证接口与审计）：
 #   种子账号的岗位被校正为清单（多的删、少的加，不变不调接口）。与旧岗位组按导入规则算出的结果一致，
 #   只有 imp_sup 故意留空（留给导入命令实跑时写入）；兼岗账号：sup_dual / dual_sa / dual_dc。
 # - 项目 / 阶段 / 任务 / 周报走应用自己的 HTTP API（各账号登录，带 OCS-APIRequest + requesttoken），
@@ -146,7 +146,7 @@ ROLES = {
     "am": [("am", "hb1")], "am_hb2": [("am", "hb2")], "am_hn1": [("am", "he1")], "am_hun1": [("am", "hu1")],
     "am_cross": [("am", "he2")], "pc_am": [("am", "hb1")],
 }
-print("==> 岗位表（admin 走 /api/member/role）")
+print("==> 岗位表（admin 走 /api/v1/member/role）")
 adm = None
 for uid, _name, _groups, _note in USERS:
     want = ROLES.get(uid, [])
@@ -158,9 +158,9 @@ for uid, _name, _groups, _note in USERS:
         continue
     adm = adm or Client("admin")
     for rid, r, d in cur:
-        adm.must("DELETE", f"/api/member/role/{rid}")
+        adm.must("DELETE", f"/api/v1/member/role/{rid}")
     for r, d in want:
-        adm.must("POST", "/api/member/role", {"uid": uid, "roleId": r, "dept": d})
+        adm.must("POST", "/api/v1/member/role", {"uid": uid, "roleId": r, "dept": d})
     print(f"   {uid:10s} 校正为 {want}")
 
 # ---------------------------------------------------------------- 业务数据
@@ -224,11 +224,11 @@ for owner, name, client, biz, amt, term, rate, stage, dept, nxt, nxtd in PROJECT
             pid[name] = old
             print(f"   #{old:<3} {owner:10s} {dept or '-':4s} {stage:8s} 不变 {name}")
             continue
-    p = c.must("POST", "/api/project", body)["project"]
+    p = c.must("POST", "/api/v1/project", body)["project"]
     pid[name] = p["id"]
     if not old:
         for st in STAGES[1:STAGES.index(stage) + 1]:
-            c.must("POST", f"/api/project/{p['id']}/stage", {"stage": st, "note": "种子推进"})
+            c.must("POST", f"/api/v1/project/{p['id']}/stage", {"stage": st, "note": "种子推进"})
     if p["deptId"] != dept:
         die(f"{name} 部门落成了 {p['deptId']!r}，期望 {dept!r}")
     print(f"   #{p['id']:<3} {owner:10s} {dept or '-':4s} {stage:8s} {'新建' if not old else '更新'} {name}")
@@ -254,7 +254,7 @@ for pname, who, title, assignee, st, prio, due in TASKS:
     r = sql(f"SELECT id FROM oc_msflreport_tasks WHERE project_id={pid[pname]} AND title='{esc(title)}' LIMIT 1")
     body = dict(id=int(r[0][0]) if r else 0, projectId=pid[pname], title=title, description="",
                 assigneeId=assignee, status=st, priority=prio, dueDate=due)
-    t = cli(who).must("POST", "/api/task", body)["task"]
+    t = cli(who).must("POST", "/api/v1/task", body)["task"]
     print(f"   #{t['id']:<3} {assignee:9s} {st:5s} {'更新' if r else '新建'} {title}")
 
 TAB = "\t"
@@ -310,7 +310,7 @@ for uid, items in REPORTS.items():
                 "UNIX_TIMESTAMP(),UNIX_TIMESTAMP(),UNIX_TIMESTAMP(),0)")
             print(f"   {uid:10s} {wkey} 历史周报直接入库（该岗位不需要写周报）")
             continue
-        cli(uid).must("POST", "/api/report", dict(
+        cli(uid).must("POST", "/api/v1/report", dict(
             weekKey=wkey, doneText=done, planText=plan, riskText="", needText="", mood=mood,
             investAmount=inv, leaseCount=lc, approveCount=ac, visitCount=vc,
             visitText=rows(visit), leaseText=rows(lease),
@@ -321,7 +321,7 @@ for uid, items in REPORTS.items():
 for target, action, state in (("am_hn1", "lock", 1), ("am_hun1", "return", 2)):
     r = sql(f"SELECT lock_state FROM oc_msflreport_reports WHERE user_id='{target}' AND week_key='{LAST}'")
     if r and int(r[0][0]) != state:
-        cli("gm").must("POST", f"/api/report/{action}", {"uid": target, "weekKey": LAST})
+        cli("gm").must("POST", f"/api/v1/report/{action}", {"uid": target, "weekKey": LAST})
     print(f"   {target:10s} {LAST} lock_state={state}（{'封存' if state == 1 else '退回'}）")
 
 # 1.32.2 草稿样本（从没正式提交，只是口径上忽略，记录保留）：
@@ -331,7 +331,7 @@ for uid, wkey, inv, lock in (("am_hb2", THIS, 300, False), ("am_cross", LAST, 50
     r = sql(f"SELECT submitted_at, lock_state FROM oc_msflreport_reports WHERE user_id='{uid}' AND week_key='{wkey}'")
     if not r:
         if wkey == THIS:
-            cli(uid).must("POST", "/api/report", dict(
+            cli(uid).must("POST", "/api/v1/report", dict(
                 weekKey=wkey, doneText="草稿样本（未提交）", planText="", riskText="", needText="", mood="正常",
                 investAmount=inv, leaseCount=1, approveCount=0, visitCount=0, visitText="", leaseText="",
                 nextLeaseCount=0, nextLeaseAmount=0, nextLeaseText="", submit=False))
@@ -347,7 +347,7 @@ for uid, wkey, inv, lock in (("am_hb2", THIS, 300, False), ("am_cross", LAST, 50
         print(f"   {uid:10s} {wkey} 已正式提交，不作草稿样本")
         continue
     if lock and int(r[0][1]) != 1:
-        cli("gm").must("POST", "/api/report/lock", {"uid": uid, "weekKey": wkey})
+        cli("gm").must("POST", "/api/v1/report/lock", {"uid": uid, "weekKey": wkey})
     print(f"   {uid:10s} {wkey} 草稿样本（投放 {inv}{'，已封存' if lock else ''}）")
 
 cnt = sql("SELECT (SELECT COUNT(*) FROM oc_msflreport_projects WHERE deleted_at=0),"

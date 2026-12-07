@@ -61,7 +61,7 @@ flock $L -c "bash $WT/scripts/staging-shots-ui.sh"                              
 （同 `reports/tests/Unit/BaseTestCase`；1.33.2 起代码出厂默认也是 `信审经理`，与生产当前值一致）+ 周目标 hb1 3000 / hb2 2000 / he1 2500。
 `org_config` 从 1.32.5 起不再包含岗位组名（`roleGroups`）；旧组名规则见交接文档 §4，仅供回看。种子里故意保留的旧岗位组只是 NC 群组，不参与岗位判定。
 
-**1.32 起岗位来自岗位表 `oc_msfl_roles`**（交接文档 §14），下表「岗位表」列就是种子写进去的内容（admin 走 `/api/member/role`）；
+**1.32 起岗位来自岗位表 `oc_msfl_roles`**（交接文档 §14），下表「岗位表」列就是种子写进去的内容（admin 走 `/api/v1/member/role`）；
 「群组」列里的旧岗位组**故意保留**（原先给导入命令与体检「残留旧岗位组」用；1.32.5 起两者都已删除，现在只用来验证「组名不再授予岗位」），1.32 运行时不看它们。
 岗位表内容 = 按旧导入规则从旧岗位组算出的结果，只有 `imp_sup` 故意留空（1.32.5 起没有导入命令，它就保持「无岗位 → 按客户经理」）。
 
@@ -113,22 +113,22 @@ flock $L -c "bash $WT/scripts/staging-shots-ui.sh"                              
   can_save_dept / can_see_member` 都是「任一岗位允许」，删除要求同一岗位既能删又能改），按控制器判定顺序（isStaff → 参数校验 → Policy）组合。
   **改 Role.php / Policy.php 或种子的 ROLES 时同步改脚本里的镜像 / ACCOUNTS。**
 - 除状态码外还核对数据范围：`me` 身份解析（主岗 + 兼岗全集）、dashboard 项目可见范围、team 成员可见范围（成员按各岗位范围 + 部门组算部门）、新建项目落到的部门。
-- 岗位增删：`POST /api/member/role`、`DELETE /api/member/role/{id}` 只有 admin 200、其余（含总经理）403；只动 pc_am 的「客户经理·河南一部」一条，SQL 预置 / 清理（连同审计）。
-  `POST /api/member/assign` 带 roleId → configure 岗位 400 `role-moved`；`GET /api/settings/health` 看 configure。
+- 岗位增删：`POST /api/v1/member/role`、`DELETE /api/v1/member/role/{id}` 只有 admin 200、其余（含总经理）403；只动 pc_am 的「客户经理·河南一部」一条，SQL 预置 / 清理（连同审计）。
+  `POST /api/v1/member/assign` 带 roleId → configure 岗位 400 `role-moved`；`GET /api/v1/settings/health` 看 configure。
 - 写接口只做可回滚的事（自建 `permcheck-*` 项目 / 任务、`2020-W10` 周报，结束硬删；软删 / 推进阶段 / 改任务每次后用 SQL 复原；
-  `/api/settings` 保存与 reset 前后快照并写回 `org_config`）。
+  `/api/v1/settings` 保存与 reset 前后快照并写回 `org_config`）。
 - `KNOWN` 里的已知问题按「应该怎样」写期望，main 上显示为「已知不符」，不影响退出码；新发现的不符退出码 1。
 - 「期望 403、实际 400 dept-required」（总监 / 主管编辑辖外项目先撞上部门校验）记为符合，单独列出。
 - 1.32.1 应交口径：写周报四个用例按 `mustReport`（只有客户经理 / 业务主管，含兼岗与无记录成员）期望，其余岗位 403 `no-report-duty`；
-  另核对 `me.mustReport`、dashboard `team.total/pending` 只算应交、`/api/team` 的 `rows`（应交 + 本周交过的）与 `due` / `total` / `submitted`。
-- 1.32.2 已交口径：`/api/team` 的 `submitted` 只认 `submitted_at>0`，草稿行显示核对（作废 →「未提交」且不给内容）、另跑上周一轮；
+  另核对 `me.mustReport`、dashboard `team.total/pending` 只算应交、`/api/v1/team` 的 `rows`（应交 + 本周交过的）与 `due` / `total` / `submitted`。
+- 1.32.2 已交口径：`/api/v1/team` 的 `submitted` 只认 `submitted_at>0`，草稿行显示核对（作废 →「未提交」且不给内容）、另跑上周一轮；
   `dashboard.submitGaps.gap = team.total − team.submitted`；全辖视角 `weekStats.invest` = 本周已提交周报投放之和。
 - 1.32.3 兼岗显示层与切周：每个账号核对 `me.scopeAll / me.area`（各岗位范围并集）与 `dashboard.target.depts`（目标达成率覆盖的三级部门，
   并集、每部一次，镜像 `TARGETS` = 种子 `org_config.targets`）；侧栏 `/overview` 里 `mrf-nav-role is-multi` 行数 = 兼岗岗位数（单岗位 0）；
-  `/api/team` 的 `nav`（prev / next / current / isCurrent，本周 next 为空）；同一份周报各视角标签一致（以 gm 为准，本周 / 上周 / 2019-W01 各一轮），
-  截止后已提交 =「已提交」+ `closed`；`/api/team?weekKey=<下周>` → 400 `future-week`、非法周次 → 400 `bad-week`（无团队权仍 403）。
+  `/api/v1/team` 的 `nav`（prev / next / current / isCurrent，本周 next 为空）；同一份周报各视角标签一致（以 gm 为准，本周 / 上周 / 2019-W01 各一轮），
+  截止后已提交 =「已提交」+ `closed`；`/api/v1/team?weekKey=<下周>` → 400 `future-week`、非法周次 → 400 `bad-week`（无团队权仍 403）。
 - 1.32.4 口径：dashboard `portfolio`（在管 = 起租 + 租后、推进中 = 立项…签约、已结束不计；`byStage` 合计 = 三项合计）；
-  `/api/team` 的 `weekStats.invest` = 已交行投放之和，且本周与 dashboard `weekStats.invest` 相等（同一函数、同一成员口径）。
+  `/api/v1/team` 的 `weekStats.invest` = 已交行投放之和，且本周与 dashboard `weekStats.invest` 相等（同一函数、同一成员口径）。
 - 明细 JSON：`~/ncr-staging/permcheck-last.json`。
 
 ## 全新安装验证（1.32.3 做过一次，临时实例已删）

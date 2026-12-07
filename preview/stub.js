@@ -480,6 +480,8 @@
 		ROLES: ROLES,
 		GROUP_PLAN: GROUP_PLAN,
 		handle: function (path, role) {
+			// 前端统一走 /api/v1，这里剥掉前缀，下面的匹配逻辑保持简洁
+			path = String(path || '').replace(/^\/api\/v1(?=\/)/, '/api');
 			if (path.indexOf('/api/dashboard') === 0) {
 				return dashboard(role);
 			}

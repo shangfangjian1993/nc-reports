@@ -94,7 +94,7 @@ async function verifyPassword(password: string): Promise<void> {
   }
 
   try {
-    const res = await fetch('/apps/reports/api/reauth', {
+    const res = await fetch('/apps/reports/api/v1/reauth', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

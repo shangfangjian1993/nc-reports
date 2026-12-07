@@ -149,7 +149,7 @@ sudo -u www-data php occ maintenance:mode --off
 
 ```bash
 # 1. 公开健康检查（无需登录）
-curl -I https://nextcloud.example.com/apps/reports/api/health
+curl -I https://nextcloud.example.com/apps/reports/api/v1/health
 # 预期：HTTP 200
 
 # 2. 登录后访问应用

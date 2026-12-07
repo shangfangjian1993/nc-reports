@@ -31,7 +31,7 @@ export function initHistory(): void {
 async function loadHistory(): Promise<void> {
   const state = getState();
   const showDeleted = state.showDeletedHistory;
-  const url = showDeleted ? '/api/report/deleted?limit=60' : '/api/reports?limit=60';
+  const url = showDeleted ? '/api/v1/report/deleted?limit=60' : '/api/v1/reports?limit=60';
 
   try {
     const data = await apiGet<{ reports: HistoryReport[] }>(url);
@@ -124,7 +124,7 @@ function renderDeletedDetail(r: HistoryReport): void {
 
   viewBoxEl.querySelector('[data-restore]')?.addEventListener('click', async () => {
     try {
-      await apiPost('/api/report/restore', { id: r.id });
+      await apiPost('/api/v1/report/restore', { id: r.id });
       toastSuccess('已恢复');
       loadHistory();
     } catch (err) {

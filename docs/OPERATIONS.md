@@ -6,7 +6,7 @@
 
 ## 1. 应用架构简述
 
-汇报应用运行在 Nextcloud 容器中，由 PHP-FPM 处理请求，MySQL/MariaDB 存储业务数据，Redis 用于缓存与接口限流。所有 API 挂载在 `/apps/reports/api/` 下。
+汇报应用运行在 Nextcloud 容器中，由 PHP-FPM 处理请求，MySQL/MariaDB 存储业务数据，Redis 用于缓存与接口限流。所有 API 挂载在 `/apps/reports/api/v1/` 下。
 
 ---
 
@@ -75,11 +75,11 @@ SELECT * FROM msflreport_audit WHERE entity = 'project' AND entity_id = 123 ORDE
 
 ```bash
 # 健康检查
-curl -i https://nextcloud.example.com/apps/reports/api/health
+curl -i https://nextcloud.example.com/apps/reports/api/v1/health
 # 预期：HTTP 200, body: {"ok":true,...}
 
 # 就绪检查
-curl -i https://nextcloud.example.com/apps/reports/api/ready
+curl -i https://nextcloud.example.com/apps/reports/api/v1/ready
 # 预期：HTTP 200, body: {"ok":true,...}
 ```
 

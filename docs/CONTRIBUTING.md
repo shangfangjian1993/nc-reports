@@ -126,8 +126,8 @@ npm run build   # tsc --noEmit + vite build
 ### 5.2 TypeScript / 前端
 
 - 使用 `declare(strict_types=1)` 等价约束（TS `strict` 模式）。
-- 组件放在 `src/components/`，状态在 `src/state/`，API 客户端在 `src/api/`。
-- 自动生成的客户端 `src/api/generated-client.ts` **禁止手动修改**，如需变更请重新运行 `php scripts/generate-api-client.php`。
+- 组件放在 `src/components/`，状态在 `src/state/`，API 客户端在 `src/api/v1/`。
+- 自动生成的客户端 `src/api/v1/generated-client.ts` **禁止手动修改**，如需变更请重新运行 `php scripts/generate-api-client.php`。
 - 样式优先使用设计令牌（`--mrf-*`），见 `docs/DESIGN.md`。
 
 ### 5.3 提交信息
@@ -184,7 +184,7 @@ feat(api): 补全项目控制器 OA 注解
 
 | 变更类型 | 需更新的文档 |
 |----------|-------------|
-| 新增/修改 API 接口 | `docs/API.md`、`reports/openapi.yaml`、`src/api/generated-client.ts` |
+| 新增/修改 API 接口 | `docs/API.md`、`reports/openapi.yaml`、`src/api/v1/generated-client.ts` |
 | 新增/修改数据库表 | `docs/DB_SCHEMA.md` |
 | 修改后端架构/分层 | `docs/ARCH.md` |
 | 修改部署流程 | `docs/DEPLOY.md` |

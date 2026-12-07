@@ -19,9 +19,9 @@
 # 只读接口直接打；写接口只做可回滚的事：
 # - 只动 permcheck-* 前缀的自建项目 / 任务、2020-W10 的周报；跑完硬删除（连同留痕）。
 # - 软删除 / 推进阶段 / 改任务 都在每次请求后用 SQL 复原。
-# - /api/settings 保存与 /api/settings/reset 真的会打：开始前快照 org_config(+_at)，每次后、结束时原样写回。
-# - /api/member/assign 只对 pc_am 做「原样归属（湖北一部）」的无操作调整。
-# - /api/member/role 增删只动 pc_am 的「客户经理·河南一部」这一条（SQL 预置 / 清理，连同审计）。
+# - /api/v1/settings 保存与 /api/v1/settings/reset 真的会打：开始前快照 org_config(+_at)，每次后、结束时原样写回。
+# - /api/v1/member/assign 只对 pc_am 做「原样归属（湖北一部）」的无操作调整。
+# - /api/v1/member/role 增删只动 pc_am 的「客户经理·河南一部」这一条（SQL 预置 / 清理，连同审计）。
 # 所有请求带 OCS-APIRequest: true + requesttoken（cookie 会话），见 scripts/staging_lib.py。
 set -euo pipefail
 
@@ -301,7 +301,7 @@ cleanup()   # 上次异常退出的残留
 FIX = {}   # 名称 → dict(id, owner, dept, stage)
 def fixture(key, owner_col, dept):
     c = C[owner_col]
-    p = c.must("POST", "/api/project", {"name": f"{TAG}{key}", "clientName": "巡检客户", "bizType": "direct",
+    p = c.must("POST", "/api/v1/project", {"name": f"{TAG}{key}", "clientName": "巡检客户", "bizType": "direct",
                                         "stage": "reserve", "status": "active", "deptId": dept})["project"]
     if p["deptId"] != dept:
         die(f"夹具 {key} 部门落成 {p['deptId']!r}，期望 {dept!r}")
@@ -358,9 +358,9 @@ try:
     # 5. 读接口
     # ==================================================================
     vis_ok = {}
-    DASH_INV = {}   # 1.32.4：概览本周业绩，与 /api/team 的 weekStats 对照（同一函数、同一成员口径）
+    DASH_INV = {}   # 1.32.4：概览本周业绩，与 /api/v1/team 的 weekStats 对照（同一函数、同一成员口径）
     def dash(me, c):
-        code, js = c.api("GET", "/api/dashboard")
+        code, js = c.api("GET", "/api/v1/dashboard")
         if code == 200:
             DASH_INV[me["col"]] = (js.get("weekStats") or {}).get("invest")
             # 1.32.4 项目组合口径：在管 = 起租 + 租后，推进中 = 立项…签约，已结束不计；阶段分布与三项合计相等
@@ -371,7 +371,7 @@ try:
                       sum(1 for p in live if p.get("stage") in ("reserve", "")))
             got_pf = (pf.get("activeCount"), pf.get("pipelineCount"), pf.get("reserveCount"))
             by_n = sum(int(v.get("count", 0)) for v in (pf.get("byStage") or {}).values())
-            record("项目组合 在管=起租+租后、阶段分布=三项合计", ("GET", "/api/dashboard"), me["col"],
+            record("项目组合 在管=起租+租后、阶段分布=三项合计", ("GET", "/api/v1/dashboard"), me["col"],
                    "ok" if got_pf == exp_pf and by_n == sum(exp_pf) else "实际 %s/%d 期望 %s" % (got_pf, by_n, exp_pf), "ok")
             got_ids = {p["id"] for p in js.get("projects", [])}
             want_ids = {FIX[k]["id"] for k in FIX_VIEW if can_view(me, FIX[k])}
@@ -381,24 +381,24 @@ try:
             m = js.get("me", {})
             idt = (m.get("id"), m.get("dept3", ""), m.get("dept2", ""))
             exp = (me["id"], me["dept3"], me["dept2"])
-            record("身份解析 me=(主岗,dept3,dept2)", ("GET", "/api/dashboard"), me["col"],
+            record("身份解析 me=(主岗,dept3,dept2)", ("GET", "/api/v1/dashboard"), me["col"],
                    "ok" if idt == exp else "%s/%s/%s" % idt, "ok", note="期望 %s/%s/%s" % exp)
             got_roles = sorted((r.get("id"), r.get("dept3", ""), r.get("dept2", "")) for r in m.get("roles", []))
             exp_roles = sorted((r["id"], r["dept3"], r["dept2"]) for r in me["roles"])
-            record("身份解析 me.roles（兼岗全集）", ("GET", "/api/dashboard"), me["col"],
+            record("身份解析 me.roles（兼岗全集）", ("GET", "/api/v1/dashboard"), me["col"],
                    "ok" if got_roles == exp_roles else "差", "ok", note="实际 %s 期望 %s" % (got_roles, exp_roles))
             got_must = (bool(m.get("mustReport")), bool(js.get("mustReport")))
-            record("应交口径 me.mustReport（仅客户经理/业务主管）", ("GET", "/api/dashboard"), me["col"],
+            record("应交口径 me.mustReport（仅客户经理/业务主管）", ("GET", "/api/v1/dashboard"), me["col"],
                    "ok" if got_must == (me["must"], me["must"]) else "%s/%s" % got_must, "ok", note="期望 %s" % me["must"])
             # 1.32.3：显示层并集字段与目标达成率口径（兼岗按各岗位范围并集，不只看主岗）
             a = area(me)
             ga = m.get("area") or {}
             got_area = (m.get("scopeAll"), bool(ga.get("all")), sorted(ga.get("dept2") or []), sorted(ga.get("dept3") or []), bool(ga.get("self")))
             exp_area = (a["widest"], a["all"], a["dept2"], a["dept3"], a["self"])
-            record("显示层 me.scopeAll/area（各岗位并集）", ("GET", "/api/dashboard"), me["col"],
+            record("显示层 me.scopeAll/area（各岗位并集）", ("GET", "/api/v1/dashboard"), me["col"],
                    "ok" if got_area == exp_area else "差", "ok", note="实际 %s 期望 %s" % (got_area, exp_area))
             got_t = sorted((js.get("target") or {}).get("depts") or [])
-            record("目标达成率 target.depts（并集、各部一次）", ("GET", "/api/dashboard"), me["col"],
+            record("目标达成率 target.depts（并集、各部一次）", ("GET", "/api/v1/dashboard"), me["col"],
                    "ok" if got_t == target_depts(me) else "差", "ok", note="实际 %s 期望 %s" % (got_t, target_depts(me)))
             # 提交进度：应交 = 可见成员里要写周报的人；名单里不出现不需要汇报的人
             t = js.get("team", {})
@@ -406,12 +406,12 @@ try:
             pend = {p.get("uid") for p in t.get("pending", [])}
             bad_pend = sorted(pend & (set(MEMBERS) - DUE))
             ok_total = (t.get("total", 0) >= len(vis_due)) and not bad_pend
-            record("提交进度 team.total/pending 只算应交", ("GET", "/api/dashboard"), me["col"],
+            record("提交进度 team.total/pending 只算应交", ("GET", "/api/v1/dashboard"), me["col"],
                    "ok" if ok_total else "total=%s 应≥%d 名单含%s" % (t.get("total"), len(vis_due), ",".join(bad_pend)), "ok")
             # 1.32.2：「按部门看」总差额 = 应交 - 已交（省、部两级不相加）
             g = (js.get("submitGaps") or {}).get("gap")
             want_gap = int(t.get("total", 0)) - int(t.get("submitted", 0))
-            record("按部门看 submitGaps.gap = 应交-已交", ("GET", "/api/dashboard"), me["col"],
+            record("按部门看 submitGaps.gap = 应交-已交", ("GET", "/api/v1/dashboard"), me["col"],
                    "ok" if g == want_gap else "gap=%s 应=%d" % (g, want_gap), "ok")
             # 1.32.2：全辖视角的本周业绩只加正式提交过的周报（草稿投放不计入）
             if any(r["scope"] == "root" for r in me["roles"]):
@@ -420,22 +420,22 @@ try:
                 due_in = ",".join("'%s'" % u for u in sorted(DUE)) or "''"
                 exp_inv = int(sql(f"SELECT COALESCE(SUM(invest_amount),0) FROM oc_msflreport_reports WHERE week_key='{wk}' AND submitted_at>0 AND user_id IN ({due_in})")[0][0])
                 got_inv = int((js.get("weekStats") or {}).get("invest", -1))
-                record("本周业绩 weekStats.invest 不含草稿、只算要写周报的人", ("GET", "/api/dashboard"), me["col"],
+                record("本周业绩 weekStats.invest 不含草稿、只算要写周报的人", ("GET", "/api/v1/dashboard"), me["col"],
                        "ok" if got_inv == exp_inv else "invest=%d 应=%d" % (got_inv, exp_inv), "ok")
         return code, js
-    run("GET /api/dashboard", ("GET", "/api/dashboard"), lambda me: gate(me, True), dash)
+    run("GET /api/v1/dashboard", ("GET", "/api/v1/dashboard"), lambda me: gate(me, True), dash)
     for col, (ok, diff) in vis_ok.items():
-        record("dashboard.projects 可见范围（夹具）", ("GET", "/api/dashboard"), col,
+        record("dashboard.projects 可见范围（夹具）", ("GET", "/api/v1/dashboard"), col,
                "ok" if ok else "差:" + ",".join(diff), "ok")
 
-    run("GET /api/reports", ("GET", "/api/reports"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/reports"))
+    run("GET /api/v1/reports", ("GET", "/api/v1/reports"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/v1/reports"))
 
     team_scope = {}
     TEAM_INV = {}
     LABELS = {}   # 周 → 账号 → uid → (label, status, closed)
     THIS_WEEK = week_key(today())
     def team(me, c, q=""):
-        code, js = c.api("GET", "/api/team" + q)
+        code, js = c.api("GET", "/api/v1/team" + q)
         if code == 200:
             wk = q.split("=", 1)[1] if "=" in q else THIS_WEEK
             # 1.32.2：只认正式提交过的（submitted_at>0）；草稿（含封存 / 过截止）不算有周报
@@ -497,67 +497,67 @@ try:
                 TEAM_INV[me["col"]] = ws
             team_scope[me["col"]] = msg
         return code, js
-    run("GET /api/team", ("GET", "/api/team"), lambda me: gate(me, me["team"]), team)
+    run("GET /api/v1/team", ("GET", "/api/v1/team"), lambda me: gate(me, me["team"]), team)
     for col, v in team_scope.items():
-        record("team.rows 成员可见范围", ("GET", "/api/team"), col, v, "ok")
+        record("team.rows 成员可见范围", ("GET", "/api/v1/team"), col, v, "ok")
     for col, v in TEAM_INV.items():
-        record("本周投放：团队周报 = 概览（同一函数）", ("GET", "/api/team"), col,
+        record("本周投放：团队周报 = 概览（同一函数）", ("GET", "/api/v1/team"), col,
                "ok" if v == DASH_INV.get(col) else "team %s ≠ dashboard %s" % (v, DASH_INV.get(col)), "ok")
-    # 本周有周报时 /api/team 可能出错，另取一个没有任何周报的周单独核对权限与成员范围
+    # 本周有周报时 /api/v1/team 可能出错，另取一个没有任何周报的周单独核对权限与成员范围
     team_scope.clear()
-    run("GET /api/team?weekKey=2019-W01（无周报的周）", ("GET", "/api/team"), lambda me: gate(me, me["team"]),
+    run("GET /api/v1/team?weekKey=2019-W01（无周报的周）", ("GET", "/api/v1/team"), lambda me: gate(me, me["team"]),
         lambda me, c: team(me, c, "?weekKey=2019-W01"))
     for col, v in team_scope.items():
-        record("team.rows 成员可见范围（2019-W01）", ("GET", "/api/team"), col, v, "ok")
+        record("team.rows 成员可见范围（2019-W01）", ("GET", "/api/v1/team"), col, v, "ok")
     # 1.32.2：上周（有被封存的作废草稿样本 am_cross）单独核对已交口径与「未提交」显示
     team_scope.clear()
     LAST_WEEK = week_key(today() - datetime.timedelta(days=7))
-    run("GET /api/team?weekKey=上周（作废草稿）", ("GET", "/api/team"), lambda me: gate(me, me["team"]),
+    run("GET /api/v1/team?weekKey=上周（作废草稿）", ("GET", "/api/v1/team"), lambda me: gate(me, me["team"]),
         lambda me, c: team(me, c, "?weekKey=" + LAST_WEEK))
     for col, v in team_scope.items():
-        record("team.rows 已交口径（上周，含封存草稿）", ("GET", "/api/team"), col, v, "ok")
+        record("team.rows 已交口径（上周，含封存草稿）", ("GET", "/api/v1/team"), col, v, "ok")
     # 1.32.3：同一份周报，不同视角（总经理 / 主管 / 兼岗账号…）看到的标签一致（以 gm 为基准）
     for wk, by in LABELS.items():
         base = by.get("gm", {})
         for col, rows_ in by.items():
             diff = sorted(u for u, v in rows_.items() if u in base and base[u] != v)
-            record(f"周报标签各视角一致（{'本周' if wk == THIS_WEEK else wk}，以 gm 为准）", ("GET", "/api/team"), col,
+            record(f"周报标签各视角一致（{'本周' if wk == THIS_WEEK else wk}，以 gm 为准）", ("GET", "/api/v1/team"), col,
                    "ok" if not diff else "差:" + ",".join(diff), "ok")
     # 1.32.3 切周：未来周 / 非法周次 400
     NEXT_WEEK = week_key(today() + datetime.timedelta(days=7))
     def team_err(q, err):
         def call(me, c):
-            code, js = c.api("GET", "/api/team?weekKey=" + q)
+            code, js = c.api("GET", "/api/v1/team?weekKey=" + q)
             if code == 400 and not (isinstance(js, dict) and js.get("error") == err):
                 return 499, js
             return code, js
         return call
-    run(f"GET /api/team?weekKey={NEXT_WEEK}（未来周 → 400 future-week）", ("GET", "/api/team"),
+    run(f"GET /api/v1/team?weekKey={NEXT_WEEK}（未来周 → 400 future-week）", ("GET", "/api/v1/team"),
         lambda me: gate(me, me["team"], yes=400), team_err(NEXT_WEEK, "future-week"))
-    run("GET /api/team?weekKey=2026W1（非法 → 400 bad-week）", ("GET", "/api/team"),
+    run("GET /api/v1/team?weekKey=2026W1（非法 → 400 bad-week）", ("GET", "/api/v1/team"),
         lambda me: gate(me, me["team"], yes=400), team_err("2026W1", "bad-week"))
 
-    run("GET /api/org", ("GET", "/api/org"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/org"))
-    run("GET /api/members", ("GET", "/api/members"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/members"))
-    run("GET /api/projects/deleted", ("GET", "/api/projects/deleted"), lambda me: gate(me, me["manage"]),
-        lambda me, c: c.api("GET", "/api/projects/deleted"))
+    run("GET /api/v1/org", ("GET", "/api/v1/org"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/v1/org"))
+    run("GET /api/v1/members", ("GET", "/api/v1/members"), lambda me: gate(me, True), lambda me, c: c.api("GET", "/api/v1/members"))
+    run("GET /api/v1/projects/deleted", ("GET", "/api/v1/projects/deleted"), lambda me: gate(me, me["manage"]),
+        lambda me, c: c.api("GET", "/api/v1/projects/deleted"))
 
     for k in FIX_VIEW:
         f = FIX[k]
-        run(f"GET /api/project/{{id}} [{k}]", ("GET", "/api/project/{id}"), lambda me, f=f: gate(me, can_view(me, f)),
-            lambda me, c, f=f: c.api("GET", f"/api/project/{f['id']}"))
-        run(f"GET /api/project/{{id}}/audit [{k}]", ("GET", "/api/project/{id}/audit"),
+        run(f"GET /api/v1/project/{{id}} [{k}]", ("GET", "/api/v1/project/{id}"), lambda me, f=f: gate(me, can_view(me, f)),
+            lambda me, c, f=f: c.api("GET", f"/api/v1/project/{f['id']}"))
+        run(f"GET /api/v1/project/{{id}}/audit [{k}]", ("GET", "/api/v1/project/{id}/audit"),
             lambda me, f=f: gate(me, can_view(me, f) or me["manage"]),
-            lambda me, c, f=f: c.api("GET", f"/api/project/{f['id']}/audit"))
-        run(f"GET /api/project/{{id}}/mentions [{k}]", ("GET", "/api/project/{id}/mentions"),
+            lambda me, c, f=f: c.api("GET", f"/api/v1/project/{f['id']}/audit"))
+        run(f"GET /api/v1/project/{{id}}/mentions [{k}]", ("GET", "/api/v1/project/{id}/mentions"),
             lambda me, f=f: gate(me, can_view(me, f) or me["manage"]),
-            lambda me, c, f=f: c.api("GET", f"/api/project/{f['id']}/mentions"))
+            lambda me, c, f=f: c.api("GET", f"/api/v1/project/{f['id']}/mentions"))
 
     # 配置接口不看成员池（SettingsController::canConfigure 只看岗位）
-    run("GET /api/settings", ("GET", "/api/settings"), lambda me: 200 if me["configure"] else 403,
-        lambda me, c: c.api("GET", "/api/settings"))
-    run("GET /api/roster", ("GET", "/api/roster"), lambda me: 200 if me["configure"] else 403,
-        lambda me, c: c.api("GET", "/api/roster"))
+    run("GET /api/v1/settings", ("GET", "/api/v1/settings"), lambda me: 200 if me["configure"] else 403,
+        lambda me, c: c.api("GET", "/api/v1/settings"))
+    run("GET /api/v1/roster", ("GET", "/api/v1/roster"), lambda me: 200 if me["configure"] else 403,
+        lambda me, c: c.api("GET", "/api/v1/roster"))
 
     # ==================================================================
     # 6. 周报
@@ -565,32 +565,32 @@ try:
     # 1.32.1：只有客户经理、业务主管能写自己的周报，其余岗位（含系统管理员）403 no-report-duty
     must = lambda me: me["must"]
     rep = {"weekKey": OLD_WEEK, "doneText": "permcheck", "mood": "正常"}
-    run(f"POST /api/report 新建历史周 {OLD_WEEK}", ("POST", "/api/report"), lambda me: gate(me, must(me)),
-        lambda me, c: c.api("POST", "/api/report", rep))
-    run(f"POST /api/report 改已截止的 {OLD_WEEK}（仅 manage 可改）", ("POST", "/api/report"),
+    run(f"POST /api/v1/report 新建历史周 {OLD_WEEK}", ("POST", "/api/v1/report"), lambda me: gate(me, must(me)),
+        lambda me, c: c.api("POST", "/api/v1/report", rep))
+    run(f"POST /api/v1/report 改已截止的 {OLD_WEEK}（仅 manage 可改）", ("POST", "/api/v1/report"),
         lambda me: gate(me, must(me) and me["manage"]),
-        lambda me, c: c.api("POST", "/api/report", dict(rep, doneText="permcheck-2")))
-    run(f"POST /api/report 未来周 {FUTURE_WEEK}", ("POST", "/api/report"),
+        lambda me, c: c.api("POST", "/api/v1/report", dict(rep, doneText="permcheck-2")))
+    run(f"POST /api/v1/report 未来周 {FUTURE_WEEK}", ("POST", "/api/v1/report"),
         lambda me: 400 if me["staff"] and must(me) else 403,
-        lambda me, c: c.api("POST", "/api/report", dict(rep, weekKey=FUTURE_WEEK)))
-    run("POST /api/report weekKey 非法", ("POST", "/api/report"),
+        lambda me, c: c.api("POST", "/api/v1/report", dict(rep, weekKey=FUTURE_WEEK)))
+    run("POST /api/v1/report weekKey 非法", ("POST", "/api/v1/report"),
         lambda me: 400 if me["staff"] and must(me) else 403,
-        lambda me, c: c.api("POST", "/api/report", dict(rep, weekKey="2026W1")))
+        lambda me, c: c.api("POST", "/api/v1/report", dict(rep, weekKey="2026W1")))
     def no_duty_code(me, c):
-        code, js = c.api("POST", "/api/report", dict(rep, weekKey=FUTURE_WEEK))
+        code, js = c.api("POST", "/api/v1/report", dict(rep, weekKey=FUTURE_WEEK))
         if code == 403 and me["staff"] and not must(me):
             return (403 if isinstance(js, dict) and js.get("error") == "no-report-duty" else 499), js
         return code, js
-    run("POST /api/report 不需要汇报的岗位 → error=no-report-duty", ("POST", "/api/report"),
+    run("POST /api/v1/report 不需要汇报的岗位 → error=no-report-duty", ("POST", "/api/v1/report"),
         lambda me: (403 if not must(me) else 400) if me["staff"] else 403, no_duty_code)
     # pc_am 的历史周报作为退回 / 封存的对象
     C_pc = Client("pc_am")
-    C_pc.must("POST", "/api/report", dict(rep, weekKey=OLD_WEEK))
+    C_pc.must("POST", "/api/v1/report", dict(rep, weekKey=OLD_WEEK))
     reset_lock = lambda me, code, js: sql(f"UPDATE oc_msflreport_reports SET lock_state=0 WHERE user_id='pc_am' AND week_key='{OLD_WEEK}'")
     for action in ("return", "lock"):
-        run(f"POST /api/report/{action}（pc_am 的 {OLD_WEEK}）", ("POST", f"/api/report/{action}"),
+        run(f"POST /api/v1/report/{action}（pc_am 的 {OLD_WEEK}）", ("POST", f"/api/v1/report/{action}"),
             lambda me: gate(me, me["manage"]),
-            lambda me, c, a=action: c.api("POST", f"/api/report/{a}", {"uid": "pc_am", "weekKey": OLD_WEEK}), after=reset_lock)
+            lambda me, c, a=action: c.api("POST", f"/api/v1/report/{a}", {"uid": "pc_am", "weekKey": OLD_WEEK}), after=reset_lock)
 
     # ==================================================================
     # 7. 项目
@@ -604,12 +604,12 @@ try:
                 return 400          # dept-required：总监 / 主管只能建在自己管辖的部门（有客户经理岗的会被收回本人部门）
             return 200 if me["create"] else 403
         def call(me, c):
-            code, js = c.api("POST", "/api/project", {"name": f"{TAG}new-{me['col']}-{dept or 'none'}", "deptId": dept,
+            code, js = c.api("POST", "/api/v1/project", {"name": f"{TAG}new-{me['col']}-{dept or 'none'}", "deptId": dept,
                                                       "stage": "reserve", "clientName": "巡检"})
             if code == 200:
                 created[(me["col"], dept)] = js["project"]["deptId"]
             return code, js
-        run(f"POST /api/project 新建 deptId={dept or '（空）'}", ("POST", "/api/project"), want, call)
+        run(f"POST /api/v1/project 新建 deptId={dept or '（空）'}", ("POST", "/api/v1/project"), want, call)
     create_case("hb1")
     create_case("")
     # 新建落到的部门：能放就按传入；放不了且有客户经理岗 → 本人岗位的三级部门；没传 → 主岗部门，再退到本人岗位部门
@@ -620,43 +620,43 @@ try:
             want_dept = self_dept(me)
         if want_dept == "":
             want_dept = me["dept3"] or self_dept(me)
-        record(f"新建项目落到的部门 deptId={dept or '（空）'}", ("POST", "/api/project"), col, got or "（空）", want_dept or "（空）")
+        record(f"新建项目落到的部门 deptId={dept or '（空）'}", ("POST", "/api/v1/project"), col, got or "（空）", want_dept or "（空）")
 
     for k in FIX_VIEW:
         f = FIX[k]
         def edit(me, c, f=f, k=k):
-            r = c.api("POST", "/api/project", {"id": f["id"], "name": f["name"], "deptId": f["dept"], "stage": "reserve",
+            r = c.api("POST", "/api/v1/project", {"id": f["id"], "name": f["name"], "deptId": f["dept"], "stage": "reserve",
                                                "clientName": "巡检客户", "status": "active"})
             restore_project(k)
             return r
-        run(f"POST /api/project 编辑 [{k}]", ("POST", "/api/project"), lambda me, f=f: gate(me, can_edit(me, f)), edit, soft=True)
+        run(f"POST /api/v1/project 编辑 [{k}]", ("POST", "/api/v1/project"), lambda me, f=f: gate(me, can_edit(me, f)), edit, soft=True)
         def stage(me, c, f=f, k=k):
-            r = c.api("POST", f"/api/project/{f['id']}/stage", {"stage": "initiate"})
+            r = c.api("POST", f"/api/v1/project/{f['id']}/stage", {"stage": "initiate"})
             restore_project(k)
             return r
-        run(f"POST /api/project/{{id}}/stage [{k}]", ("POST", "/api/project/{id}/stage"),
+        run(f"POST /api/v1/project/{{id}}/stage [{k}]", ("POST", "/api/v1/project/{id}/stage"),
             lambda me, f=f: gate(me, can_edit(me, f)), stage)
         def delete(me, c, f=f, k=k):
-            r = c.api("DELETE", f"/api/project/{f['id']}")
+            r = c.api("DELETE", f"/api/v1/project/{f['id']}")
             restore_project(k)
             return r
-        run(f"DELETE /api/project/{{id}} [{k}]", ("DELETE", "/api/project/{id}"),
+        run(f"DELETE /api/v1/project/{{id}} [{k}]", ("DELETE", "/api/v1/project/{id}"),
             lambda me, f=f: gate(me, can_delete(me, f)), delete)
 
     fd = FIX["deleted"]
     def restore(me, c):
-        r = c.api("POST", f"/api/project/{fd['id']}/restore")
+        r = c.api("POST", f"/api/v1/project/{fd['id']}/restore")
         sql(f"UPDATE oc_msflreport_projects SET deleted_at=UNIX_TIMESTAMP(), deleted_by='gm' WHERE id={fd['id']}")
         return r
-    run("POST /api/project/{id}/restore [deleted]", ("POST", "/api/project/{id}/restore"), lambda me: gate(me, me["manage"]), restore)
+    run("POST /api/v1/project/{id}/restore [deleted]", ("POST", "/api/v1/project/{id}/restore"), lambda me: gate(me, me["manage"]), restore)
 
     # ==================================================================
     # 8. 任务
     # ==================================================================
     for k in FIX_VIEW:
         f = FIX[k]
-        run(f"POST /api/task 新建 [{k}]", ("POST", "/api/task"), lambda me, f=f: gate(me, can_edit(me, f)),
-            lambda me, c, f=f: c.api("POST", "/api/task", {"projectId": f["id"], "title": f"{TAG}t-{me['col']}"}))
+        run(f"POST /api/v1/task 新建 [{k}]", ("POST", "/api/v1/task"), lambda me, f=f: gate(me, can_edit(me, f)),
+            lambda me, c, f=f: c.api("POST", "/api/v1/task", {"projectId": f["id"], "title": f"{TAG}t-{me['col']}"}))
 
     # 1.31.7 起的任务规则：被指派人须在成员池且能看到项目；没有编辑权的被指派人只能用 /status 改状态，
     # saveTask 一律 403。夹具：总经理建在湖北一部的项目，指派给渠道经理 chn（全辖可见、只改自己的 → 看得到改不了）
@@ -668,48 +668,48 @@ try:
             f"priority=1, due_date=NULL WHERE id={tid}")
     base = {"id": tid, "title": T_TITLE, "description": "", "assigneeId": "chn", "priority": 1, "dueDate": "", "status": "todo"}
     is_assignee = lambda me: me["uid"] == "chn"
-    run("POST /api/task/{id}/status（指派给 chn，被指派人可以）", ("POST", "/api/task/{id}/status"),
+    run("POST /api/v1/task/{id}/status（指派给 chn，被指派人可以）", ("POST", "/api/v1/task/{id}/status"),
         lambda me: gate(me, can_edit(me, fg) or is_assignee(me)),
-        lambda me, c: c.api("POST", f"/api/task/{tid}/status", {"status": "doing"}), after=reset_task)
-    run("POST /api/task 编辑：只改状态（被指派人应走 /status，saveTask 403）", ("POST", "/api/task"),
+        lambda me, c: c.api("POST", f"/api/v1/task/{tid}/status", {"status": "doing"}), after=reset_task)
+    run("POST /api/v1/task 编辑：只改状态（被指派人应走 /status，saveTask 403）", ("POST", "/api/v1/task"),
         lambda me: gate(me, can_edit(me, fg)),
-        lambda me, c: c.api("POST", "/api/task", dict(base, status="doing")), after=reset_task)
-    run("POST /api/task 编辑：改标题（被指派人应 403）", ("POST", "/api/task"),
+        lambda me, c: c.api("POST", "/api/v1/task", dict(base, status="doing")), after=reset_task)
+    run("POST /api/v1/task 编辑：改标题（被指派人应 403）", ("POST", "/api/v1/task"),
         lambda me: gate(me, can_edit(me, fg)),
-        lambda me, c: c.api("POST", "/api/task", dict(base, title=T_TITLE + "-x")), after=reset_task)
-    run("POST /api/task 编辑：转派给 sup_hb1（被指派人应 403）", ("POST", "/api/task"),
+        lambda me, c: c.api("POST", "/api/v1/task", dict(base, title=T_TITLE + "-x")), after=reset_task)
+    run("POST /api/v1/task 编辑：转派给 sup_hb1（被指派人应 403）", ("POST", "/api/v1/task"),
         lambda me: gate(me, can_edit(me, fg)),
-        lambda me, c: c.api("POST", "/api/task", dict(base, assigneeId="sup_hb1")), after=reset_task)
-    run("POST /api/task 编辑：转派给看不到项目的 pc_am（应 400 bad-assignee）", ("POST", "/api/task"),
+        lambda me, c: c.api("POST", "/api/v1/task", dict(base, assigneeId="sup_hb1")), after=reset_task)
+    run("POST /api/v1/task 编辑：转派给看不到项目的 pc_am（应 400 bad-assignee）", ("POST", "/api/v1/task"),
         lambda me: gate(me, can_edit(me, fg), yes=400),
-        lambda me, c: c.api("POST", "/api/task", dict(base, assigneeId="pc_am")), after=reset_task)
+        lambda me, c: c.api("POST", "/api/v1/task", dict(base, assigneeId="pc_am")), after=reset_task)
     def del_task(me, c):
         t = new_task_sql(fg["id"], f"{TAG}del-{me['col']}", "am")
-        r = c.api("DELETE", f"/api/task/{t}")
+        r = c.api("DELETE", f"/api/v1/task/{t}")
         sql(f"DELETE FROM oc_msflreport_tasks WHERE id={t}")
         return r
-    run("DELETE /api/task/{id}（指派给 am）", ("DELETE", "/api/task/{id}"), lambda me: gate(me, can_edit(me, fg)), del_task)
+    run("DELETE /api/v1/task/{id}（指派给 am）", ("DELETE", "/api/v1/task/{id}"), lambda me: gate(me, can_edit(me, fg)), del_task)
 
     # ==================================================================
     # 9. 配置与人员归属
     # ==================================================================
-    cfg = gm.must("GET", "/api/settings")["config"]
-    run("POST /api/settings（原样保存）", ("POST", "/api/settings"), lambda me: 200 if me["configure"] else 403,
-        lambda me, c: c.api("POST", "/api/settings", cfg), after=lambda *a: restore_cfg())
-    run("POST /api/settings/reset（随即写回）", ("POST", "/api/settings/reset"), lambda me: 200 if me["configure"] else 403,
-        lambda me, c: c.api("POST", "/api/settings/reset"), after=lambda *a: restore_cfg())
+    cfg = gm.must("GET", "/api/v1/settings")["config"]
+    run("POST /api/v1/settings（原样保存）", ("POST", "/api/v1/settings"), lambda me: 200 if me["configure"] else 403,
+        lambda me, c: c.api("POST", "/api/v1/settings", cfg), after=lambda *a: restore_cfg())
+    run("POST /api/v1/settings/reset（随即写回）", ("POST", "/api/v1/settings/reset"), lambda me: 200 if me["configure"] else 403,
+        lambda me, c: c.api("POST", "/api/v1/settings/reset"), after=lambda *a: restore_cfg())
     def assign(me, c):
-        code, js = c.api("POST", "/api/member/assign", {"uids": ["pc_am"], "dept": "hb1"})
+        code, js = c.api("POST", "/api/v1/member/assign", {"uids": ["pc_am"], "dept": "hb1"})
         if code == 200 and not js.get("ok"):
             return 299, {"error": "ok=false " + str((js.get("results") or [{}])[0].get("error", ""))}
         return code, js
-    run("POST /api/member/assign pc_am→湖北一部（原样，只调部门）", ("POST", "/api/member/assign"),
+    run("POST /api/v1/member/assign pc_am→湖北一部（原样，只调部门）", ("POST", "/api/v1/member/assign"),
         lambda me: 200 if me["configure"] else 403, assign)
-    run("POST /api/member/assign 带 roleId（1.32 起 400 role-moved）", ("POST", "/api/member/assign"),
+    run("POST /api/v1/member/assign 带 roleId（1.32 起 400 role-moved）", ("POST", "/api/v1/member/assign"),
         lambda me: 400 if me["configure"] else 403,
-        lambda me, c: c.api("POST", "/api/member/assign", {"uids": ["pc_am"], "roleId": "supervisor", "dept": "hb1"}))
-    run("GET /api/settings/health（体检）", ("GET", "/api/settings/health"), lambda me: 200 if me["configure"] else 403,
-        lambda me, c: c.api("GET", "/api/settings/health"))
+        lambda me, c: c.api("POST", "/api/v1/member/assign", {"uids": ["pc_am"], "roleId": "supervisor", "dept": "hb1"}))
+    run("GET /api/v1/settings/health（体检）", ("GET", "/api/v1/settings/health"), lambda me: 200 if me["configure"] else 403,
+        lambda me, c: c.api("GET", "/api/v1/settings/health"))
 
     # 岗位增删：只有系统管理员（NC admin）；总经理等 configure 岗位也 403
     def role_rows_sql():
@@ -720,18 +720,18 @@ try:
                 f"DELETE FROM oc_msfl_roles WHERE id={int(rid)};")
     def add_role(me, c):
         drop_probe()
-        return c.api("POST", "/api/member/role", {"uid": "pc_am", "roleId": "am", "dept": ROLE_PROBE})
-    run(f"POST /api/member/role pc_am+客户经理·{ROLE_PROBE}（仅系统管理员）", ("POST", "/api/member/role"),
+        return c.api("POST", "/api/v1/member/role", {"uid": "pc_am", "roleId": "am", "dept": ROLE_PROBE})
+    run(f"POST /api/v1/member/role pc_am+客户经理·{ROLE_PROBE}（仅系统管理员）", ("POST", "/api/v1/member/role"),
         lambda me: 200 if is_sys(me) else 403, add_role, after=drop_probe)
-    run("POST /api/member/role 范围不合规（主管·省）", ("POST", "/api/member/role"),
+    run("POST /api/v1/member/role 范围不合规（主管·省）", ("POST", "/api/v1/member/role"),
         lambda me: 400 if is_sys(me) else 403,
-        lambda me, c: c.api("POST", "/api/member/role", {"uid": "pc_am", "roleId": "supervisor", "dept": "hb"}), after=drop_probe)
+        lambda me, c: c.api("POST", "/api/v1/member/role", {"uid": "pc_am", "roleId": "supervisor", "dept": "hb"}), after=drop_probe)
     def del_role(me, c):
         drop_probe()
         sql(f"INSERT INTO oc_msfl_roles (uid, role_id, dept, created_by, created_at) VALUES ('pc_am','am','{ROLE_PROBE}','permcheck',UNIX_TIMESTAMP())")
         rid = int(role_rows_sql()[0][0])
-        return c.api("DELETE", f"/api/member/role/{rid}")
-    run(f"DELETE /api/member/role/{{id}}（pc_am 的 客户经理·{ROLE_PROBE}，仅系统管理员）", ("DELETE", "/api/member/role/{id}"),
+        return c.api("DELETE", f"/api/v1/member/role/{rid}")
+    run(f"DELETE /api/v1/member/role/{{id}}（pc_am 的 客户经理·{ROLE_PROBE}，仅系统管理员）", ("DELETE", "/api/v1/member/role/{id}"),
         lambda me: 200 if is_sys(me) else 403, del_role, after=drop_probe)
 finally:
     cleanup()
