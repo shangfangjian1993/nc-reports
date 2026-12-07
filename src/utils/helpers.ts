@@ -10,35 +10,17 @@ export function esc(value: unknown): string {
     .replace(/'/g, '&#039;');
 }
 
-/** 数字格式化：千分位分隔 */
-export function num(value: number | string): string {
-  const n = typeof value === 'string' ? parseFloat(value) : value;
-  if (isNaN(n)) return '—';
-  return n.toLocaleString('zh-CN');
-}
-
-/** 数字 + 单位 */
-export function numUnit(value: number | string, unit: string): string {
-  const n = typeof value === 'string' ? parseFloat(value) : value;
-  if (isNaN(n) || n === 0) return `0${unit}`;
-  return `${num(n)}${unit}`;
-}
+// 数字格式化只有一个实现（format.ts）：0 与空值都显示「—」，这是全站口径。
+// 这里转发是给旧调用点用的，新代码请直接 import from './format'。
+export { num, numUnit } from './format';
 
 /** 时间戳格式化：HH:MM:SS */
 export function stamp(): string {
   return new Date().toLocaleTimeString('zh-CN', { hour12: false });
 }
 
-/** 相对时间：刚刚 / X分钟前 / X小时前 / X天前 / 日期 */
-export function timeAgo(ts: number): string {
-  if (!ts) return '未知时间';
-  const diff = Math.floor(Date.now() / 1000 - ts);
-  if (diff < 60) return `${diff} 秒前`;
-  if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
-  if (diff < 604800) return `${Math.floor(diff / 86400)} 天前`;
-  return new Date(ts * 1000).toLocaleDateString('zh-CN');
-}
+// 相对时间同样只保留 datetime.ts 的实现（与线上一致）。
+export { timeAgo } from './datetime';
 
 /** 生成唯一 ID */
 export function uid(): string {

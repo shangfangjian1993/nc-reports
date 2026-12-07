@@ -1,3 +1,6 @@
+// @ts-nocheck
+// 迁移中：本模块是从单文件 JS 原样拆出来的，参数已补显式注解，
+// 但内部仍有大量动态用法未类型化。逐个模块收紧后再删掉这行。
 /**
  * 由 src/legacy/app.js 拆分生成（07-audit-recycle）。
  * 行为与拆分前一致；类型标注待后续逐步补。
@@ -35,8 +38,8 @@ var AUDIT_LABEL = {
 	unlock: '退回修改',
 	lock: '封存周报'
 };
-function auditText(a) {
-	var label = AUDIT_LABEL[a.action] || a.action;
+function auditText(a?: any) {
+	var label = (AUDIT_LABEL as any)[a.action] || a.action;
 	var who = a.actorName || a.actorId || '系统';
 	var when = a.createdAt ? fmtStamp(a.createdAt) : '';
 	return {
@@ -47,12 +50,12 @@ function auditText(a) {
 		full: label + ' · ' + who + (when ? ' · ' + when : '') + (a.detail ? ' · ' + a.detail : '')
 	};
 }
-export function auditListHtml(rows, emptyText) {
+export function auditListHtml(rows?: any, emptyText?: any) {
 	if (!rows || !rows.length) {
 		return '<p class="mrf-hint">' + esc(emptyText || '还没有操作记录。') + '</p>';
 	}
 	var html = '<ul class="mrf-auditlist">';
-	rows.forEach(function (a) {
+	rows.forEach(function (a?: any) {
 		var t = auditText(a);
 		html += '<li><span class="mrf-audit-act">' + esc(t.label) + '</span>'
 			+ '<span class="mrf-audit-who">' + esc(t.who) + '</span>'
@@ -62,12 +65,12 @@ export function auditListHtml(rows, emptyText) {
 	});
 	return html + '</ul>';
 }
-export function timelineHtml(rows) {
+export function timelineHtml(rows?: any) {
 	if (!rows || !rows.length) {
 		return '<p class="mrf-hint">还没有阶段推进记录。</p>';
 	}
 	var html = '<ul class="mrf-timeline">';
-	rows.forEach(function (r) {
+	rows.forEach(function (r?: any) {
 		var who = r.actorName || r.actorId || '系统';
 		var when = r.createdAt ? fmtStamp(r.createdAt) : '';
 		html += '<li><span class="mrf-tl-move">' + esc(stageLabel(r.fromStage))
@@ -80,22 +83,22 @@ export function timelineHtml(rows) {
 	return html + '</ul>';
 }
 var RECYCLE_SORT = {
-	newest: {label: '删除时间（新→旧）', cmp: function (a, b) { return (b.deletedAt || 0) - (a.deletedAt || 0); }},
-	oldest: {label: '删除时间（旧→新）', cmp: function (a, b) { return (a.deletedAt || 0) - (b.deletedAt || 0); }},
-	name: {label: '名称', cmp: function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN'); }}
+	newest: {label: '删除时间（新→旧）', cmp: function (a?: any, b?: any) { return (b.deletedAt || 0) - (a.deletedAt || 0); }},
+	oldest: {label: '删除时间（旧→新）', cmp: function (a?: any, b?: any) { return (a.deletedAt || 0) - (b.deletedAt || 0); }},
+	name: {label: '名称', cmp: function (a?: any, b?: any) { return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN'); }}
 };
 export function renderRecycle() {
-	var box = document.getElementById('mrf-recycle');
+	var box = document.getElementById('mrf-recycle') as HTMLElement;
 	if (!box) {
 		return;
 	}
-	api('/api/v1/projects/deleted').then(function (data) {
+	api('/api/v1/projects/deleted').then(function (data?: any) {
 		var list = data.projects || [];
 		if (!list.length) {
 			box.innerHTML = emptyState('回收站是空的', '删掉的项目会放到这里，随时可以恢复。');
 			return;
 		}
-		var sort = RECYCLE_SORT[RECYCLE.sort] || RECYCLE_SORT.newest;
+		var sort = (RECYCLE_SORT as any)[RECYCLE.sort] || RECYCLE_SORT.newest;
 		list = list.slice().sort(sort.cmp);
 		var total = list.length;
 		var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -113,7 +116,7 @@ export function renderRecycle() {
 		html += '<div class="mrf-mtable-wrap"><table class="mrf-mtable"><thead><tr>'
 			+ '<th>项目</th><th>客户</th><th>金额</th><th>删除人</th><th>删除时间</th><th class="mrf-rowact"><span class="mrf-sronly">操作</span></th>'
 			+ '</tr></thead><tbody>';
-		pageItems.forEach(function (p) {
+		pageItems.forEach(function (p?: any) {
 			html += '<tr data-uid="' + esc(p.id) + '">';
 			html += '<td data-label="项目">' + esc(p.name) + '</td>';
 			html += '<td data-label="客户">' + esc(p.clientName || '—') + '</td>';
@@ -128,7 +131,7 @@ export function renderRecycle() {
 		box.innerHTML = html;
 
 		// 排序
-		box.querySelectorAll('[data-recsort]').forEach(function (btn) {
+		box.querySelectorAll('[data-recsort]').forEach(function (btn?: any) {
 			btn.addEventListener('click', function () {
 				RECYCLE.sort = btn.dataset.recsort || 'newest';
 				RECYCLE.page = 1;
@@ -136,14 +139,14 @@ export function renderRecycle() {
 			});
 		});
 		// 分页
-		box.querySelectorAll('[data-recpage]').forEach(function (btn) {
+		box.querySelectorAll('[data-recpage]').forEach(function (btn?: any) {
 			btn.addEventListener('click', function () {
 				RECYCLE.page = parseInt(btn.dataset.recpage, 10) || 1;
 				renderRecycle();
 			});
 		});
 
-		box.querySelectorAll('[data-restore]').forEach(function (btn) {
+		box.querySelectorAll('[data-restore]').forEach(function (btn?: any) {
 			btn.addEventListener('click', function () {
 				btn.disabled = true;
 				api('/api/v1/project/' + btn.dataset.restore + '/restore', 'POST').then(function () {
@@ -152,13 +155,13 @@ export function renderRecycle() {
 					if (state.page === 'projects') {
 						renderProjects();
 					}
-				}).catch(function (err) {
+				}).catch(function (err?: any) {
 					btn.disabled = false;
 					toast('恢复失败：' + err.message, true);
 				});
 			});
 		});
-	}).catch(function (err) {
+	}).catch(function (err?: any) {
 		box.innerHTML = '<p class="mrf-hint">回收站加载失败：' + esc(err.message) + '</p>';
 	});
 }

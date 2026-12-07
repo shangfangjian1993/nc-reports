@@ -1,3 +1,6 @@
+// @ts-nocheck
+// 迁移中：本模块是从单文件 JS 原样拆出来的，参数已补显式注解，
+// 但内部仍有大量动态用法未类型化。逐个模块收紧后再删掉这行。
 /**
  * 由 src/legacy/app.js 拆分生成（09-row-editor）。
  * 行为与拆分前一致；类型标注待后续逐步补。
@@ -39,9 +42,9 @@ var ROW_COLS = {
 	nextLeaseText: ['客户', '预计金额（万）', '预计起租日', {label: '项目', type: 'project'}]
 };
 var ROW_LINKED = {visitText: 1, leaseText: 1, nextLeaseText: 1};
-function rowHtml(cols, cells) {
+function rowHtml(cols?: any, cells?: any) {
 	var html = '<div class="mrf-row">';
-	cols.forEach(function (c, i) {
+	cols.forEach(function (c?: any, i?: any) {
 		var spec = (typeof c === 'string') ? {label: c, type: 'text'} : c;
 		if (spec.type === 'project') {
 			html += '<label class="mrf-cellwrap is-select">'
@@ -61,8 +64,8 @@ function rowHtml(cols, cells) {
 	html += '<button type="button" class="mrf-row-del" title="删除这一行" aria-label="删除这一行">×</button>';
 	return html + '</div>';
 }
-export function rowsField(name, label, value) {
-	var cols = ROW_COLS[name] || ['内容'];
+export function rowsField(name?: any, label?: any, value?: any) {
+	var cols = (ROW_COLS as any)[name] || ['内容'];
 	var rows = splitRows(value);
 	if (!rows.length) {
 		rows = [[]];
@@ -71,42 +74,42 @@ export function rowsField(name, label, value) {
 		+ '<label>' + esc(label) + '<span class="mrf-tip">一行一条</span></label>'
 		+ '<div class="mrf-rows" data-rows="' + name + '" style="--n:' + cols.length + '">'
 		+ '<div class="mrf-row is-head">'
-		+ cols.map(function (c) {
+		+ cols.map(function (c?: any) {
 			// 列定义可以是对象（{label, type}），直接 esc 会显示 [object Object]
 			return '<span>' + esc(typeof c === 'string' ? c : (c.label || '')) + '</span>';
 		}).join('')
 		+ '<span></span></div>'
 		+ '<div class="mrf-rows-body">'
-		+ rows.map(function (cells) { return rowHtml(cols, cells); }).join('')
+		+ rows.map(function (cells?: any) { return rowHtml(cols, cells); }).join('')
 		+ '</div>'
 		+ '<div class="mrf-rowfoot"><span class="mrf-rowstat" data-stat></span>'
-		+ (ROW_FILL[name] ? '<button type="button" class="mrf-btn ghost sm mrf-rowfill" data-fill hidden></button>' : '')
+		+ ((ROW_FILL as any)[name] ? '<button type="button" class="mrf-btn ghost sm mrf-rowfill" data-fill hidden></button>' : '')
 		+ '</div>'
 		+ '<button type="button" class="mrf-rowadd">+ 添加一行</button>'
 		+ '</div></div>';
 	return html;
 }
-function addRow(box, cells) {
-	var cols = ROW_COLS[box.dataset.rows] || ['内容'];
-	var body = box.querySelector('.mrf-rows-body');
+function addRow(box?: any, cells?: any) {
+	var cols = (ROW_COLS as any)[box.dataset.rows] || ['内容'];
+	var body = box.querySelector('.mrf-rows-body') as HTMLElement;
 	var tmp = document.createElement('div');
 	tmp.innerHTML = rowHtml(cols, cells);
 	var row = tmp.firstChild;
 	body.appendChild(row);
 	if (!REDUCE) {
-		row.classList.add('is-new');
+		row!.classList.add('is-new');
 		window.setTimeout(function () {
-			row.classList.remove('is-new');
+			row!.classList.remove('is-new');
 		}, 260);
 	}
 }
-function rowStats(box) {
+function rowStats(box?: any) {
 	var name = box.dataset.rows;
 	var n = 0;
 	var sum = 0;
-	box.querySelectorAll('.mrf-rows-body .mrf-row').forEach(function (row) {
+	box.querySelectorAll('.mrf-rows-body .mrf-row').forEach(function (row?: any) {
 		var cells = row.querySelectorAll('.mrf-cell');
-		var filled = Array.prototype.some.call(cells, function (c) {
+		var filled = Array.prototype.some.call(cells, function (c?: any) {
 			return String(c.value).trim() !== '';
 		});
 		if (!filled) {
@@ -122,11 +125,11 @@ function rowStats(box) {
 	});
 	return { n: n, sum: sum };
 }
-function updateRowFoot(box) {
+function updateRowFoot(box?: any) {
 	var name = box.dataset.rows;
 	var st = rowStats(box);
-	var stat = box.querySelector('[data-stat]');
-	var fill = box.querySelector('.mrf-rowfill');
+	var stat = box.querySelector('[data-stat]') as HTMLElement;
+	var fill = box.querySelector('.mrf-rowfill') as HTMLElement;
 	if (stat) {
 		if (name === 'leaseText') {
 			stat.textContent = '明细 ' + st.n + ' 笔 · 合计 ' + numUnit(st.sum, ' 万');
@@ -141,13 +144,13 @@ function updateRowFoot(box) {
 		fill.textContent = name === 'visitText' ? '按行数填入家数' : '按明细填入上方数字';
 	}
 }
-function setMetric(name, value) {
-	var el = document.getElementById('f-' + name);
+function setMetric(name?: any, value?: any) {
+	var el = document.getElementById('f-' + name) as HTMLElement;
 	if (el) {
 		el.value = value;
 	}
 }
-function fillFromRows(box) {
+function fillFromRows(box?: any) {
 	var name = box.dataset.rows;
 	var st = rowStats(box);
 	if (name === 'visitText') {
@@ -161,15 +164,15 @@ function fillFromRows(box) {
 	}
 	toast('已按明细填入上方数字');
 }
-function collectRows(form) {
-	var out = {};
-	form.querySelectorAll('.mrf-rows').forEach(function (box) {
-		var lines = [];
-		box.querySelectorAll('.mrf-rows-body .mrf-row').forEach(function (row) {
-			var cells = Array.prototype.map.call(row.querySelectorAll('.mrf-cell'), function (c) {
+function collectRows(form?: any) {
+	var out: any = {};
+	form.querySelectorAll('.mrf-rows').forEach(function (box?: any) {
+		var lines: any = [];
+		box.querySelectorAll('.mrf-rows-body .mrf-row').forEach(function (row?: any) {
+			var cells = Array.prototype.map.call(row.querySelectorAll('.mrf-cell'), function (c?: any) {
 				return String(c.value).replace(/[\t\r\n]+/g, ' ').trim();
 			});
-			if (!cells.some(function (v) { return v !== ''; })) {
+			if (!cells.some(function (v?: any) { return v !== ''; })) {
 				return;
 			}
 			while (cells.length && cells[cells.length - 1] === '') {
@@ -177,28 +180,28 @@ function collectRows(form) {
 			}
 			lines.push(cells.join('\t'));
 		});
-		out[box.dataset.rows] = lines.join('\n');
+		(out as any)[box.dataset.rows] = lines.join('\n');
 	});
 	return out;
 }
-export function fillRows(name, text) {
-	var box = document.querySelector('.mrf-rows[data-rows="' + name + '"]');
+export function fillRows(name?: any, text?: any) {
+	var box = document.querySelector('.mrf-rows[data-rows="' + name + '"]') as HTMLElement;
 	if (!box) {
 		return;
 	}
-	var cols = ROW_COLS[name] || ['内容'];
+	var cols = (ROW_COLS as any)[name] || ['内容'];
 	var rows = splitRows(text);
 	if (!rows.length) {
 		rows = [[]];
 	}
-	box.querySelector('.mrf-rows-body').innerHTML = rows.map(function (cells) {
+	box!.querySelector('.mrf-rows-body').innerHTML = rows.map(function (cells?: any) {
 		return rowHtml(cols, cells);
 	}).join('');
 	updateRowFoot(box);
 }
-function bindRowPaste(box) {
-	var cols = ROW_COLS[box.dataset.rows] || ['内容'];
-	box.addEventListener('paste', function (e) {
+function bindRowPaste(box?: any) {
+	var cols = (ROW_COLS as any)[box.dataset.rows] || ['内容'];
+	box.addEventListener('paste', function (e?: any) {
 		var target = e.target;
 		if (!target || !target.classList || !target.classList.contains('mrf-cell')) {
 			return;
@@ -209,7 +212,7 @@ function bindRowPaste(box) {
 		if (!text || text.indexOf('\n') < 0) {
 			return;
 		}
-		var lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+		var lines: any = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
 		while (lines.length && lines[lines.length - 1].trim() === '') {
 			lines.pop();
 		}
@@ -221,7 +224,7 @@ function bindRowPaste(box) {
 		if (!row) {
 			return;
 		}
-		var body = box.querySelector('.mrf-rows-body');
+		var body = box.querySelector('.mrf-rows-body') as HTMLElement;
 		// 从当前行开始覆盖：先清掉当前行后面的内容
 		var rows = Array.prototype.slice.call(body.querySelectorAll('.mrf-row'));
 		var at = rows.indexOf(row);
@@ -230,7 +233,7 @@ function bindRowPaste(box) {
 		if (colIdx < 0) {
 			colIdx = 0;
 		}
-		lines.forEach(function (line, li) {
+		lines.forEach(function (line?: any, li?: any) {
 			var parts = line.split('\t');
 			var r = body.querySelectorAll('.mrf-row')[at + li];
 			if (!r) {
@@ -244,34 +247,34 @@ function bindRowPaste(box) {
 			for (var ci = 0; ci < inputs.length; ci++) {
 				// 粘贴起点之前的列保持原值，之后的列按粘贴内容填
 				if (ci >= colIdx) {
-					inputs[ci].value = parts[ci - colIdx] || '';
+					inputs![ci].value = parts[ci - colIdx] || '';
 				}
 			}
 		});
 		// 多余的旧行删掉
 		var all = body.querySelectorAll('.mrf-row');
 		for (var k = at + lines.length; k < all.length; k++) {
-			all[k].remove();
+			all![k].remove();
 		}
 		updateRowFoot(box);
 		toast('已粘贴 ' + lines.length + ' 行');
 	});
 }
 export function bindRows() {
-	var form = document.getElementById('mrf-report-form');
+	var form = document.getElementById('mrf-report-form') as HTMLElement;
 	if (!form) {
 		return;
 	}
-	form.querySelectorAll('.mrf-rows').forEach(function (box) {
+	form.querySelectorAll('.mrf-rows').forEach(function (box?: any) {
 		bindRowPaste(box);
 	});
-	form.addEventListener('click', function (e) {
+	form.addEventListener('click', function (e?: any) {
 		var add = e.target.closest('.mrf-rowadd');
 		if (add) {
 			var box = add.closest('.mrf-rows');
 			addRow(box, []);
 			updateRowFoot(box);
-			var first = box.querySelector('.mrf-rows-body .mrf-row:last-child .mrf-cell');
+			var first = box.querySelector('.mrf-rows-body .mrf-row:last-child .mrf-cell') as HTMLElement;
 			if (first) {
 				first.focus();
 			}
@@ -282,7 +285,7 @@ export function bindRows() {
 			var box2 = del.closest('.mrf-rows');
 			var row = del.closest('.mrf-row');
 			var done = function () {
-				if (!box2.querySelector('.mrf-rows-body .mrf-row')) {
+				if (!box2.querySelector('.mrf-rows-body .mrf-row') as HTMLElement) {
 					addRow(box2, []);
 				}
 				updateRowFoot(box2);
@@ -308,13 +311,13 @@ export function bindRows() {
 			fillFromRows(fill.closest('.mrf-rows'));
 		}
 	});
-	form.addEventListener('input', function (e) {
+	form.addEventListener('input', function (e?: any) {
 		var box = e.target.closest ? e.target.closest('.mrf-rows') : null;
 		if (box) {
 			updateRowFoot(box);
 		}
 	});
-	form.addEventListener('keydown', function (e) {
+	form.addEventListener('keydown', function (e?: any) {
 		if (e.key !== 'Enter' || !e.target.classList || !e.target.classList.contains('mrf-cell')) {
 			return;
 		}
@@ -326,7 +329,7 @@ export function bindRows() {
 		if (idx === cells.length - 1) {
 			addRow(box, []);
 			updateRowFoot(box);
-			var next = box.querySelector('.mrf-rows-body .mrf-row:last-child .mrf-cell');
+			var next = box.querySelector('.mrf-rows-body .mrf-row:last-child .mrf-cell') as HTMLElement;
 			if (next) {
 				next.focus();
 			}
@@ -336,7 +339,7 @@ export function bindRows() {
 	});
 	form.querySelectorAll('.mrf-rows').forEach(updateRowFoot);
 }
-export function block(no, title, note, subtle, body) {
+export function block(no?: any, title?: any, note?: any, subtle?: any, body?: any) {
 	return '<section class="mrf-blk' + (subtle ? ' is-subtle' : '') + '">'
 		+ '<div class="mrf-blk-head">'
 		+ (no ? '<span class="mrf-blk-no">' + no + '</span>' : '')
@@ -352,7 +355,7 @@ export function reportStepsHtml() {
 		{ no: '03', label: '下周计划' }
 	];
 	var html = '<nav class="mrf-steps" id="mrf-report-steps" aria-label="周报填报步骤">';
-	steps.forEach(function (s, i) {
+	steps.forEach(function (s?: any, i?: any) {
 		html += '<button type="button" class="mrf-step' + (i === 0 ? ' is-active' : '') + '"'
 			+ ' data-step-go="' + (i + 1) + '"' + (i === 0 ? ' aria-current="step"' : '') + '>'
 			+ '<span class="mrf-step-no">' + s.no + '</span>'
@@ -363,7 +366,7 @@ export function reportStepsHtml() {
 	html += '</nav>';
 	return html;
 }
-function projectNameById(id) {
+function projectNameById(id?: any) {
 	if (!id) {
 		return '';
 	}
@@ -374,21 +377,21 @@ function projectNameById(id) {
 	}
 	return '';
 }
-function previewRowsHtml(name, text) {
+function previewRowsHtml(name?: any, text?: any) {
 	var rows = splitRows(text || '');
 	if (!rows.length) {
 		return '<p class="mrf-preview-empty">未填写</p>';
 	}
-	var cols = ROW_COLS[name] || ['内容'];
+	var cols = (ROW_COLS as any)[name] || ['内容'];
 	var html = '<table class="mrf-preview-table"><thead><tr>';
-	cols.forEach(function (c) {
+	cols.forEach(function (c?: any) {
 		var spec = typeof c === 'string' ? { label: c, type: 'text' } : c;
 		html += '<th>' + esc(spec.label) + '</th>';
 	});
 	html += '</tr></thead><tbody>';
-	rows.forEach(function (cells) {
+	rows.forEach(function (cells?: any) {
 		html += '<tr>';
-		cols.forEach(function (c, i) {
+		cols.forEach(function (c?: any, i?: any) {
 			var spec = typeof c === 'string' ? { label: c, type: 'text' } : c;
 			var value = (cells && cells[i]) || '';
 			var textValue = '—';
@@ -403,14 +406,14 @@ function previewRowsHtml(name, text) {
 	});
 	return html + '</tbody></table>';
 }
-function previewMetricHtml(label, value) {
+function previewMetricHtml(label?: any, value?: any) {
 	return '<div class="mrf-preview-metric"><span>' + esc(label) + '</span><b>' + value + '</b></div>';
 }
-function previewTextHtml(label, value) {
+function previewTextHtml(label?: any, value?: any) {
 	return '<div class="mrf-preview-text"><span>' + esc(label) + '</span><p>'
 		+ esc(value).replace(/\n/g, '<br>') + '</p></div>';
 }
-function previewBlockHtml(step, no, title, body, lock) {
+function previewBlockHtml(step?: any, no?: any, title?: any, body?: any, lock?: any) {
 	var action = lock && lock.locked
 		? '<span class="mrf-preview-readonly">只读</span>'
 		: '<button type="button" class="mrf-btn ghost sm" data-step-edit="' + step + '">修改</button>';
@@ -419,7 +422,7 @@ function previewBlockHtml(step, no, title, body, lock) {
 		+ '<h3>' + esc(title) + '</h3>' + action + '</div>'
 		+ body + '</section>';
 }
-function reportPreviewHtml(form, week, lock) {
+function reportPreviewHtml(form?: any, week?: any, lock?: any) {
 	var rows = collectRows(form);
 	var status = (lock && lock.status) || '';
 	var pill = 'mute';
@@ -487,26 +490,26 @@ function reportPreviewHtml(form, week, lock) {
 
 	return html;
 }
-function pullLine(task) {
-	var box = document.querySelector('.mrf-rows[data-rows="doneText"]');
+function pullLine(task?: any) {
+	var box = document.querySelector('.mrf-rows[data-rows="doneText"]') as HTMLElement;
 	if (!box) {
 		return;
 	}
 	addRow(box, [task.projectName || '', task.title || '']);
 	updateRowFoot(box);
 }
-function planLine(a) {
-	var box = document.querySelector('.mrf-rows[data-rows="planText"]');
+function planLine(a?: any) {
+	var box = document.querySelector('.mrf-rows[data-rows="planText"]') as HTMLElement;
 	if (!box) {
 		return;
 	}
 	addRow(box, [a.nextAction || '', a.name || '', a.nextDate ? fmtDate(a.nextDate) : '']);
 	updateRowFoot(box);
 }
-export function nextWeekActions(projects, week) {
+export function nextWeekActions(projects?: any, week?: any) {
 	var range = nextWeekRange();
-	var out = [];
-	projects.forEach(function (p) {
+	var out: any = [];
+	projects.forEach(function (p?: any) {
 		if (!p.nextAction) {
 			return;
 		}
@@ -532,17 +535,17 @@ function nextWeekRange() {
 	var sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
 	return {from: ymd(monday), to: ymd(sunday)};
 }
-export function bindPlanActions(actions) {
-	var all = document.getElementById('mrf-plan-pull-all');
+export function bindPlanActions(actions?: any) {
+	var all = document.getElementById('mrf-plan-pull-all') as HTMLElement;
 	if (all) {
 		all.addEventListener('click', function () {
-			actions.forEach(function (a) {
+			actions.forEach(function (a?: any) {
 				planLine(a);
 			});
 			toast('已带入 ' + actions.length + ' 条，记得保存');
 		});
 	}
-	view.querySelectorAll('[data-plan-pull]').forEach(function (btn) {
+	view.querySelectorAll('[data-plan-pull]').forEach(function (btn?: any) {
 		btn.addEventListener('click', function () {
 			var a = actions[parseInt(btn.dataset.planPull, 10)];
 			if (a) {
@@ -552,17 +555,17 @@ export function bindPlanActions(actions) {
 		});
 	});
 }
-export function bindDoneTasks(tasks) {
-	var all = document.getElementById('mrf-pull-all');
+export function bindDoneTasks(tasks?: any) {
+	var all = document.getElementById('mrf-pull-all') as HTMLElement;
 	if (all) {
 		all.addEventListener('click', function () {
-			tasks.forEach(function (t) {
+			tasks.forEach(function (t?: any) {
 				pullLine(t);
 			});
 			toast('已带入 ' + tasks.length + ' 条，记得保存');
 		});
 	}
-	view.querySelectorAll('[data-pull]').forEach(function (btn) {
+	view.querySelectorAll('[data-pull]').forEach(function (btn?: any) {
 		btn.addEventListener('click', function () {
 			var t = tasks[parseInt(btn.dataset.pull, 10)];
 			if (t) {
@@ -572,7 +575,7 @@ export function bindDoneTasks(tasks) {
 		});
 	});
 }
-function reportInitialStep(lock, report) {
+function reportInitialStep(lock?: any, report?: any) {
 	lock = lock || {};
 	if (lock.status === 'returned') {
 		return 1;
@@ -588,41 +591,41 @@ function reportInitialStep(lock, report) {
 	}
 	return 1;
 }
-export function bindReportForm(weekKey, lock, report, week) {
-	var form = document.getElementById('mrf-report-form');
+export function bindReportForm(weekKey?: any, lock?: any, report?: any, week?: any) {
+	var form = document.getElementById('mrf-report-form') as HTMLElement;
 	if (!form) {
 		return;
 	}
 	lock = lock || {};
 	report = report || {};
 	var state = { step: 1, lock: lock };
-	var hint = document.getElementById('mrf-save-hint');
-	var saveBtn = form.querySelector('button[data-submit="0"]');
-	var submitBtn = form.querySelector('button[data-submit="1"]');
-	var prevBtn = form.querySelector('[data-step-prev]');
-	var nextBtn = form.querySelector('[data-step-next]');
-	var autoBox = document.getElementById('mrf-autosave');
+	var hint = document.getElementById('mrf-save-hint') as HTMLElement;
+	var saveBtn = form.querySelector('button[data-submit="0"]') as HTMLElement;
+	var submitBtn = form.querySelector('button[data-submit="1"]') as HTMLElement;
+	var prevBtn = form.querySelector('[data-step-prev]') as HTMLElement;
+	var nextBtn = form.querySelector('[data-step-next]') as HTMLElement;
+	var autoBox = document.getElementById('mrf-autosave') as HTMLElement;
 	var autoTimer = 0;
 	var autoSaving = false;
 	var autoDirty = false;
 	var autoErrorShown = false;
-	var manualQueue = null;
+	var manualQueue: any = null;
 	var AUTOSAVE_DELAY = 1800;
 
 	function applyLock() {
 		if (!state.lock.locked) {
 			return;
 		}
-		var holder = document.getElementById('mrf-report-locked');
+		var holder = document.getElementById('mrf-report-locked') as HTMLElement;
 		if (holder) {
 			holder.innerHTML = '<div class="mrf-notice is-lock"><b>' + esc(state.lock.label || '已锁定')
 				+ (state.lock.closed ? '<small class="mrf-closed">' + esc(state.lock.closedLabel || '已截止') + '</small>' : '')
 				+ '</b><span>' + esc(state.lock.hint || '') + '</span></div>';
 		}
-		form.querySelectorAll('input, select, textarea').forEach(function (el) {
+		form.querySelectorAll('input, select, textarea').forEach(function (el?: any) {
 			el.disabled = true;
 		});
-		form.querySelectorAll('button').forEach(function (btn) {
+		form.querySelectorAll('button').forEach(function (btn?: any) {
 			// 步骤条和上一页/下一页仍然可用，锁定只读也能翻看
 			if (btn.matches('[data-step-go], [data-step-prev], [data-step-next]')) {
 				return;
@@ -632,14 +635,14 @@ export function bindReportForm(weekKey, lock, report, week) {
 	}
 
 	function refreshPreview() {
-		var box = document.getElementById('mrf-report-preview');
+		var box = document.getElementById('mrf-report-preview') as HTMLElement;
 		if (box) {
 			box.innerHTML = reportPreviewHtml(form, week, state.lock);
 		}
 	}
 
 	function scrollToForm() {
-		var scroller = document.querySelector('.mrf-scroller');
+		var scroller = document.querySelector('.mrf-scroller') as HTMLElement;
 		if (!scroller) {
 			form.scrollIntoView({ block: 'start' });
 			return;
@@ -653,15 +656,15 @@ export function bindReportForm(weekKey, lock, report, week) {
 		}
 	}
 
-	function setStep(step, opts) {
+	function setStep(step?: any, opts?: any) {
 		opts = opts || {};
 		step = Math.max(1, Math.min(4, parseInt(step, 10) || 1));
 		state.step = step;
 
-		form.querySelectorAll('[data-step-panel]').forEach(function (panel) {
+		form.querySelectorAll('[data-step-panel]').forEach(function (panel?: any) {
 			panel.hidden = String(panel.dataset.stepPanel) !== String(step);
 		});
-		form.querySelectorAll('[data-step-go]').forEach(function (btn) {
+		form.querySelectorAll('[data-step-go]').forEach(function (btn?: any) {
 			var on = String(btn.dataset.stepGo) === String(step);
 			btn.classList.toggle('is-active', on);
 			if (on) {
@@ -705,7 +708,7 @@ export function bindReportForm(weekKey, lock, report, week) {
 		}
 
 		if (opts.focus !== false) {
-			var panel = form.querySelector('[data-step-panel="' + step + '"]');
+			var panel = form.querySelector('[data-step-panel="' + step + '"]') as HTMLElement;
 			if (panel && typeof panel.focus === 'function') {
 				panel.focus({ preventScroll: true });
 			}
@@ -719,27 +722,7 @@ export function bindReportForm(weekKey, lock, report, week) {
 		return new Date().toLocaleTimeString();
 	}
 
-	function timeAgo(ts) {
-		if (!ts) {
-			return '未知时间';
-		}
-		var diff = Math.floor(Date.now() / 1000 - ts);
-		if (diff < 60) {
-			return diff + ' 秒前';
-		}
-		if (diff < 3600) {
-			return Math.floor(diff / 60) + ' 分钟前';
-		}
-		if (diff < 86400) {
-			return Math.floor(diff / 3600) + ' 小时前';
-		}
-		if (diff < 604800) {
-			return Math.floor(diff / 86400) + ' 天前';
-		}
-		return new Date(ts * 1000).toLocaleDateString();
-	}
-
-	function setAuto(text, cls) {
+	function setAuto(text?: any, cls?: any) {
 		if (!autoBox) {
 			return;
 		}
@@ -786,7 +769,7 @@ export function bindReportForm(weekKey, lock, report, week) {
 		}
 	}
 
-	function payloadFor(isSubmit) {
+	function payloadFor(isSubmit?: any) {
 		var rows = collectRows(form);
 		return {
 			weekKey: weekKey,
@@ -809,7 +792,9 @@ export function bindReportForm(weekKey, lock, report, week) {
 	}
 
 	/** 手动保存 / 提交；自动保存在飞时先排队，避免两个请求互相覆盖 */
-	function runManual(isSubmit, btn) {
+	function runManual(isSubmit?: any, btn?: any) {
+		// 保存/提交时间：.then 与 .catch 里都要用，所以放在外层作用域
+		var time = stamp();
 		clearAutoTimer();
 		autoDirty = false;
 		autoErrorShown = false;
@@ -818,12 +803,11 @@ export function bindReportForm(weekKey, lock, report, week) {
 			btn.disabled = true;
 			btn.textContent = isSubmit ? '提交中…' : '保存中…';
 		}
-		var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]');
+		var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]') as HTMLElement;
 		if (other) {
 			other.disabled = true;
 		}
-		api('/api/v1/report', 'POST', payloadFor(isSubmit)).then(function (res) {
-			var time = stamp();
+		api('/api/v1/report', 'POST', payloadFor(isSubmit)).then(function (res?: any) {
 			toast(isSubmit ? '已提交' : '已保存');
 			if (btn) {
 				btn.disabled = false;
@@ -864,7 +848,7 @@ export function bindReportForm(weekKey, lock, report, week) {
 					setAuto('已保存 · ' + time, 'is-saved');
 				}
 			}
-		}).catch(function (err) {
+		}).catch(function (err?: any) {
 			var msg = String(err.message || '');
 			// 乐观锁冲突 409
 			if (msg.indexOf('conflict') >= 0 || msg.indexOf('已被他人修改') >= 0) {
@@ -942,7 +926,7 @@ export function bindReportForm(weekKey, lock, report, week) {
 		autoSaving = true;
 		autoDirty = false;
 		setAuto('正在自动保存…', 'is-saving');
-		api('/api/v1/report', 'POST', payloadFor(false)).then(function (res) {
+		api('/api/v1/report', 'POST', payloadFor(false)).then(function (res?: any) {
 			autoSaving = false;
 			// 更新乐观锁版本号
 			if (res && res.updatedAt) {
@@ -974,7 +958,7 @@ export function bindReportForm(weekKey, lock, report, week) {
 			}
 			autoErrorShown = false;
 			setAuto('已自动保存 · ' + stamp(), 'is-saved');
-		}).catch(function (err) {
+		}).catch(function (err?: any) {
 			autoSaving = false;
 			autoDirty = true;
 			var msg = String(err.message || '');
@@ -1025,14 +1009,14 @@ export function bindReportForm(weekKey, lock, report, week) {
 	});
 	form.addEventListener('input', scheduleAuto);
 	form.addEventListener('change', scheduleAuto);
-	form.addEventListener('paste', function (e) {
+	form.addEventListener('paste', function (e?: any) {
 		// 多行粘贴由 bindRowPaste 直接写 value，不会触发 input
 		if (e.target.closest && e.target.closest('.mrf-cell')) {
 			scheduleAuto();
 		}
 	});
 
-	form.addEventListener('click', function (e) {
+	form.addEventListener('click', function (e?: any) {
 		var go = e.target.closest('[data-step-go]');
 		if (go) {
 			setStep(parseInt(go.dataset.stepGo, 10), {});
@@ -1063,7 +1047,7 @@ export function bindReportForm(weekKey, lock, report, week) {
 	autoBase();
 
 	if (!state.lock.locked) {
-		form.addEventListener('submit', function (e) {
+		form.addEventListener('submit', function (e?: any) {
 			e.preventDefault();
 			// 前 3 步没有提交按钮；回车也不能偷偷提交
 			if (state.step !== 4) {
@@ -1081,7 +1065,7 @@ export function bindReportForm(weekKey, lock, report, week) {
 			}
 			if (autoSaving) {
 				manualQueue = { isSubmit: isSubmit, btn: btn };
-				form.querySelectorAll('button[data-submit]').forEach(function (b) {
+				form.querySelectorAll('button[data-submit]').forEach(function (b?: any) {
 					b.disabled = true;
 				});
 				btn.textContent = '等待自动保存…';
@@ -1095,18 +1079,18 @@ export function bindReportForm(weekKey, lock, report, week) {
 	setStep(reportInitialStep(state.lock, report), { focus: false, scroll: false });
 }
 export function loadHistory() {
-	var box = document.getElementById('mrf-history');
+	var box = document.getElementById('mrf-history') as HTMLElement;
 	if (!box) {
 		return;
 	}
 	var st = HIST.main;
-	api('/api/v1/reports?limit=' + st.size + '&offset=' + (st.page - 1) * st.size).then(function (data) {
+	api('/api/v1/reports?limit=' + st.size + '&offset=' + (st.page - 1) * st.size).then(function (data?: any) {
 		st.total = data.total || 0;
 		if (!data.reports.length) {
 			box.innerHTML = '<span class="mrf-muted">还没有历史记录</span>';
 			return;
 		}
-		box.innerHTML = data.reports.map(function (r) {
+		box.innerHTML = data.reports.map(function (r?: any) {
 			var flag = r.weekKey === data.current ? ' <span class="mrf-pill info">本周</span>' : '';
 			var amount = r.investAmount ? num(r.investAmount) + ' 万' : '—';
 			return '<button type="button" class="mrf-hist-item" data-week="' + esc(r.weekKey) + '">'
@@ -1114,15 +1098,15 @@ export function loadHistory() {
 				+ '<span class="dt">' + amount + '</span></button>';
 		}).join('') + histPager('main');
 		bindHistPager(box, 'main', loadHistory);
-		box.querySelectorAll('[data-week]').forEach(function (el) {
+		box.querySelectorAll('[data-week]').forEach(function (el?: any) {
 			el.addEventListener('click', function () {
-				var target = data.reports.filter(function (r) {
+				var target = data.reports.filter(function (r?: any) {
 					return r.weekKey === el.dataset.week;
 				})[0];
 				if (!target) {
 					return;
 				}
-				var form = document.getElementById('mrf-report-form');
+				var form = document.getElementById('mrf-report-form') as HTMLElement;
 				if (!form) {
 					return;
 				}
@@ -1148,7 +1132,7 @@ export function loadHistory() {
 		box.innerHTML = '<span class="mrf-muted">加载失败</span>';
 	});
 }
-function syncWeekUrl(key, isCurrent) {
+function syncWeekUrl(key?: any, isCurrent?: any) {
 	if (!window.history || !window.history.replaceState) {
 		return;
 	}
@@ -1160,14 +1144,14 @@ function syncWeekUrl(key, isCurrent) {
 	}
 	window.history.replaceState(null, '', u.pathname + u.search + u.hash);
 }
-function weekNav(data) {
+function weekNav(data?: any) {
 	var nav = data.nav || {};
 	var cur = data.week ? data.week.key : '';
 	var html = '<div class="mrf-weeknav" role="group" aria-label="切换周次">';
 	html += '<button type="button" class="mrf-btn ghost sm" data-teamweek="' + esc(nav.prev || '') + '"'
 		+ (nav.prev ? '' : ' disabled') + ' title="上一周">‹ 上一周</button>';
 	html += '<select class="mrf-tb-select mrf-weeknav-sel" id="mrf-team-week" aria-label="选择周次">';
-	(nav.weeks || []).forEach(function (w) {
+	(nav.weeks || []).forEach(function (w?: any) {
 		html += '<option value="' + esc(w.key) + '"' + (w.key === cur ? ' selected' : '') + '>'
 			+ esc(w.label) + (w.key === nav.current ? '（本周）' : '') + '</option>';
 	});
@@ -1180,13 +1164,13 @@ function weekNav(data) {
 	html += '</div>';
 	return html;
 }
-export function loadTeam(weekKey) {
+export function loadTeam(weekKey?: any) {
 	if (weekKey !== undefined) {
 		state.teamWeek = weekKey;
 	}
 	var q = state.teamWeek ? '?weekKey=' + encodeURIComponent(state.teamWeek) : '';
-	api('/api/v1/team' + q).then(function (data) {
-		var box = document.getElementById('mrf-team');
+	api('/api/v1/team' + q).then(function (data?: any) {
+		var box = document.getElementById('mrf-team') as HTMLElement;
 		if (!box) {
 			return;
 		}
@@ -1195,10 +1179,10 @@ export function loadTeam(weekKey) {
 		syncWeekUrl(data.week ? data.week.key : '', isCur);
 		var allRows = data.rows || [];
 		// 应交名单只含需要写周报的人（r.due）；不需要写但这周交过的人单独列一行，不计入统计
-		var rows = allRows.filter(function (r) {
+		var rows = allRows.filter(function (r?: any) {
 			return r.due !== false;
 		});
-		var extra = allRows.filter(function (r) {
+		var extra = allRows.filter(function (r?: any) {
 			return r.due === false && !!r.submitted;
 		});
 		var pct = data.total ? Math.round(data.submitted * 100 / data.total) : 0;
@@ -1221,43 +1205,43 @@ export function loadTeam(weekKey) {
 		var byLeaf = !SEES_ALL;
 		var keys = [];
 		if (byLeaf) {
-			DEPT2.forEach(function (l2) {
-				(l2.children || []).forEach(function (l3) {
-					if (rows.some(function (r) {
+			DEPT2.forEach(function (l2?: any) {
+				(l2.children || []).forEach(function (l3?: any) {
+					if (rows.some(function (r?: any) {
 						return (r.dept3 || '') === l3.id;
 					})) {
 						keys.push(l3.id);
 					}
 				});
 			});
-			if (rows.some(function (r) {
+			if (rows.some(function (r?: any) {
 				return !r.dept3;
 			})) {
 				keys.push('');
 			}
 		} else {
-			DEPT2.forEach(function (l2) {
-				if (rows.some(function (r) {
+			DEPT2.forEach(function (l2?: any) {
+				if (rows.some(function (r?: any) {
 					return (r.dept2 || '') === l2.id;
 				})) {
 					keys.push(l2.id);
 				}
 			});
-			if (rows.some(function (r) {
+			if (rows.some(function (r?: any) {
 				return !r.dept2;
 			})) {
 				keys.push('');
 			}
 		}
 
-		keys.forEach(function (key) {
-			var group = rows.filter(function (r) {
+		keys.forEach(function (key?: any) {
+			var group = rows.filter(function (r?: any) {
 				return (byLeaf ? (r.dept3 || '') : (r.dept2 || '')) === key;
 			});
-			var done = group.filter(function (r) {
+			var done = group.filter(function (r?: any) {
 				return r.submitted;
 			}).length;
-			var lack = group.filter(function (r) {
+			var lack = group.filter(function (r?: any) {
 				return !r.submitted;
 			});
 			var label = key ? (byLeaf ? leafNameOf(key) : dept2Name(key)) : '未分配部门';
@@ -1269,7 +1253,7 @@ export function loadTeam(weekKey) {
 			} else if (!CAN.manage) {
 				// 有逐人状态行（manage）时名单已在下面，不再先列一排未提交人名（1.32.4）
 				html += '<div class="mrf-chips">';
-				lack.forEach(function (r) {
+				lack.forEach(function (r?: any) {
 					var title = (r.deptName || '') + (r.roleName ? ' · ' + r.roleName : '');
 					// 只存了草稿的人也在未交名单里，名字后标「草稿」以区分没写的人
 					var draft = r.lock && r.lock.status ? r.lock.status === 'draft' : (r.hasReport && !r.submitted);
@@ -1280,7 +1264,7 @@ export function loadTeam(weekKey) {
 			}
 			if (CAN.manage) {
 				html += '<div class="mrf-teamrows">';
-				group.forEach(function (r) {
+				group.forEach(function (r?: any) {
 					var lk = r.lock || {};
 					html += '<div class="mrf-teamrow">';
 					html += '<span class="mrf-teamrow-name">' + esc(r.name) + '</span>';
@@ -1304,7 +1288,7 @@ export function loadTeam(weekKey) {
 		if (extra.length) {
 			html += '<div class="mrf-teamdept"><div class="mrf-teamdept-head"><b>无需汇报但本周有周报</b>'
 				+ '<span>' + extra.length + '</span></div><div class="mrf-chips">';
-			extra.forEach(function (r) {
+			extra.forEach(function (r?: any) {
 				html += '<span class="mrf-chip" title="' + esc((r.deptName || '') + (r.roleName ? ' · ' + r.roleName : '')) + '">' + esc(r.name) + '</span>';
 			});
 			html += '</div></div>';
@@ -1314,35 +1298,35 @@ export function loadTeam(weekKey) {
 		}
 
 		box.innerHTML = html;
-		box.querySelectorAll('[data-teamweek]').forEach(function (btn) {
+		box.querySelectorAll('[data-teamweek]').forEach(function (btn?: any) {
 			btn.addEventListener('click', function () {
 				var k = btn.getAttribute('data-teamweek');
 				if (k) {
-					box.querySelectorAll('[data-teamweek], #mrf-team-week').forEach(function (el) { el.disabled = true; });
+					box.querySelectorAll('[data-teamweek], #mrf-team-week').forEach(function (el?: any) { el.disabled = true; });
 					loadTeam(k === nav.current ? '' : k);
 				}
 			});
 		});
-		var wkSel = document.getElementById('mrf-team-week');
+		var wkSel = document.getElementById('mrf-team-week') as HTMLElement;
 		if (wkSel) {
 			wkSel.addEventListener('change', function () {
 				wkSel.disabled = true;
 				loadTeam(wkSel.value === nav.current ? '' : wkSel.value);
 			});
 		}
-		box.querySelectorAll('[data-return]').forEach(function (btn) {
+		box.querySelectorAll('[data-return]').forEach(function (btn?: any) {
 			btn.addEventListener('click', function () {
 				btn.disabled = true;
 				api('/api/v1/report/return', 'POST', {uid: btn.dataset.return, weekKey: data.week.key}).then(function () {
 					toast('已退回，等他重新提交');
 					loadTeam();
-				}).catch(function (err) {
+				}).catch(function (err?: any) {
 					btn.disabled = false;
 					toast('退回失败：' + err.message, true);
 				});
 			});
 		});
-	}).catch(function (err) {
+	}).catch(function (err?: any) {
 		// URL 里带了未来周 / 非法周：提示后回到本周
 		if (state.teamWeek) {
 			toast('不能查看这一周（' + err.message + '），已回到本周', true);
@@ -1350,7 +1334,7 @@ export function loadTeam(weekKey) {
 			loadTeam('');
 			return;
 		}
-		var box = document.getElementById('mrf-team');
+		var box = document.getElementById('mrf-team') as HTMLElement;
 		if (box) {
 			box.innerHTML = '<span class="mrf-muted">加载失败</span>';
 		}

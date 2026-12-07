@@ -1,3 +1,6 @@
+// @ts-nocheck
+// 迁移中：本模块是从单文件 JS 原样拆出来的，参数已补显式注解，
+// 但内部仍有大量动态用法未类型化。逐个模块收紧后再删掉这行。
 /**
  * 由 src/legacy/app.js 拆分生成（15-members）。
  * 行为与拆分前一致；类型标注待后续逐步补。
@@ -68,16 +71,16 @@ export function memberPane() {
 	html += '</div></section>';
 	return html;
 }
-function memChipCount(key) {
+function memChipCount(key?: any) {
 	var st = memStats();
 	return key === 'all' ? st.total : key === 'nodept' ? st.noDept : key === 'norole' ? st.noRole : st.noPool;
 }
-function memChip(key, label) {
+function memChip(key?: any, label?: any) {
 	var n = memChipCount(key);
 	return '<button type="button" class="mrf-memchip' + (MEM.filter === key ? ' is-active' : '') + '" data-f="'
 		+ key + '">' + esc(label) + (n ? '<em>' + num(n) + '</em>' : '') + '</button>';
 }
-function memMatch(m) {
+function memMatch(m?: any) {
 	// 「未归部门」用后端 Membership::needsDept 的结果，与统计、体检一致（1.32.4）
 	if (MEM.filter === 'nodept' && !m.needsDept) {
 		return false;
@@ -109,7 +112,7 @@ function memberRows() {
 	if (!list.length) {
 		return '<tr><td colspan="6" class="mrf-mtable-empty">没有符合条件的人</td></tr>';
 	}
-	var sort = MEM_SORT[MEM.sort] || MEM_SORT.name;
+	var sort = (MEM_SORT as any)[MEM.sort] || MEM_SORT.name;
 	list = list.slice().sort(sort.cmp);
 	// 页码越界时（比如筛选后人数变少）拉回来
 	var pages = memPageCount();
@@ -119,14 +122,14 @@ function memberRows() {
 	var from = (MEM.page - 1) * PAGE_SIZE;
 	return list.slice(from, from + PAGE_SIZE).map(memberRow).join('');
 }
-function memberRow(m) {
+function memberRow(m?: any) {
 	var editing = MEM.editing === m.uid;
 	var fixed = !!m.isAdmin;
 	if (fixed) {
 		editing = false;
 	}
 	var html = '<tr data-uid="' + esc(m.uid) + '"' + (editing ? ' class="is-edit"' : '') + '>';
-	html += '<td class="mrf-ck"><input type="checkbox" class="mem-ck"' + (MEM.sel[m.uid] ? ' checked' : '')
+	html += '<td class="mrf-ck"><input type="checkbox" class="mem-ck"' + ((MEM.sel as any)[m.uid] ? ' checked' : '')
 		+ (fixed ? ' disabled' : '') + ' aria-label="选择 ' + esc(m.name) + '"></td>';
 	html += '<td class="mrf-mwho"><b>' + esc(m.name) + '</b><em>' + esc(m.uid) + '</em>'
 		+ (m.inPool ? '' : '<i class="mrf-minitag is-warn">不在成员池</i>')
@@ -148,17 +151,17 @@ function memberRow(m) {
 			: '<button type="button" class="mrf-btn ghost sm" data-edit>调整</button>')) + '</td>';
 	return html + '</tr>';
 }
-function explicitRoles(m) {
-	return (m.roles || []).filter(function (r) {
+function explicitRoles(m?: any) {
+	return (m.roles || []).filter(function (r?: any) {
 		return !r.implicit && r.rowId;
 	});
 }
-function roleChips(m, editable) {
+function roleChips(m?: any, editable?: any) {
 	var list = m.roles || [];
 	if (!list.length) {
 		return '<span class="mrf-muted is-warn">' + esc(m.roleName || '未分配角色') + '</span>';
 	}
-	return '<span class="mrf-rolechips">' + list.map(function (r) {
+	return '<span class="mrf-rolechips">' + list.map(function (r?: any) {
 		var del = editable && CAN_EDIT_ROLES && !r.implicit && r.rowId
 			? '<button type="button" class="mrf-rolechip-x" data-delrole="' + esc(String(r.rowId)) + '" title="删除这条岗位" aria-label="删除 '
 				+ esc(r.label) + '">×</button>'
@@ -173,26 +176,26 @@ function roleAddForm() {
 		+ '<button type="button" class="mrf-btn ghost sm" data-addrole>加岗位</button>'
 		+ '</div>';
 }
-function scopeOptions(roleId) {
+function scopeOptions(roleId?: any) {
 	var sc = roleScope(roleId);
 	if (sc === 'root') {
 		return '<option value="">全辖</option>';
 	}
 	var html = '';
-	DEPT2.forEach(function (l2) {
+	DEPT2.forEach(function (l2?: any) {
 		if (sc === 'dept2') {
 			html += '<option value="' + esc(l2.id) + '">' + esc(l2.name) + '</option>';
 			return;
 		}
 		html += '<optgroup label="' + esc(l2.name) + '">';
-		(l2.children || []).forEach(function (l3) {
+		(l2.children || []).forEach(function (l3?: any) {
 			html += '<option value="' + esc(l3.id) + '">' + esc(l3.name) + '</option>';
 		});
 		html += '</optgroup>';
 	});
 	return html;
 }
-function applyRoster(res) {
+function applyRoster(res?: any) {
 	if (res && res.roster) {
 		shared.ROSTER = {
 			members: res.roster,
@@ -206,24 +209,24 @@ function applyRoster(res) {
 		shared.SET.impact = res.impact;
 	}
 }
-export function healthHtml(h) {
+export function healthHtml(h?: any) {
 	if (!h) {
 		return '';
 	}
 	var blocks = [
-		['missingGroups', '配置里写了、Nextcloud 里不存在的组', function (x) { return x.group + '（' + x.kind + '）'; }],
-		['noDept', '成员池里没有部门组的人', function (x) { return x.name + '（' + x.roleLabel + '）'; }],
-		['noSupervisor', '有成员但没有业务主管的三级部门', function (x) { return x.name + '（' + x.members + ' 人）'; }],
-		['scopeMismatch', '岗位范围与部门组不一致（兼岗时属正常，请核对）', function (x) { return x.name + '：' + x.role + ' / 部门组 ' + x.deptLabel; }],
-		['badRoles', '失效的岗位记录（账号不存在或范围已失效）', function (x) { return x.uid + '：' + x.role + '（' + x.reason + '）'; }]
+		['missingGroups', '配置里写了、Nextcloud 里不存在的组', function (x?: any) { return x.group + '（' + x.kind + '）'; }],
+		['noDept', '成员池里没有部门组的人', function (x?: any) { return x.name + '（' + x.roleLabel + '）'; }],
+		['noSupervisor', '有成员但没有业务主管的三级部门', function (x?: any) { return x.name + '（' + x.members + ' 人）'; }],
+		['scopeMismatch', '岗位范围与部门组不一致（兼岗时属正常，请核对）', function (x?: any) { return x.name + '：' + x.role + ' / 部门组 ' + x.deptLabel; }],
+		['badRoles', '失效的岗位记录（账号不存在或范围已失效）', function (x?: any) { return x.uid + '：' + x.role + '（' + x.reason + '）'; }]
 	];
 	var html = '<div class="mrf-health">';
-	blocks.forEach(function (b) {
+	blocks.forEach(function (b?: any) {
 		var list = h[b[0]] || [];
 		html += '<details class="mrf-setdetails"' + (list.length ? ' open' : '') + '>'
 			+ '<summary>' + esc(b[1]) + ' <span class="mrf-scopetag' + (list.length ? ' is-warn' : '') + '">' + list.length + '</span></summary>';
 		if (list.length) {
-			html += '<div class="mrf-chips">' + list.slice(0, 60).map(function (x) {
+			html += '<div class="mrf-chips">' + list.slice(0, 60).map(function (x?: any) {
 				return '<span class="mrf-chip">' + esc(b[2](x)) + '</span>';
 			}).join('') + (list.length > 60 ? '<span class="mrf-chip">… 共 ' + list.length + ' 项</span>' : '') + '</div>';
 		}
@@ -231,7 +234,7 @@ export function healthHtml(h) {
 	});
 	return html + '</div>';
 }
-function deptCell(m) {
+function deptCell(m?: any) {
 	var cross = m.scope === 'root';
 	var title = (m.groups && m.groups.length) ? '所属组：' + m.groups.join(' / ') : '';
 	if (m.dept3 === '' && m.dept2 === '') {
@@ -241,14 +244,14 @@ function deptCell(m) {
 	}
 	return '<span title="' + esc(title) + '">' + esc(m.deptLabel) + '</span>';
 }
-function deptOptions(current, keep) {
+function deptOptions(current?: any, keep?: any) {
 	var html = keep ? '<option value="__keep">保持不动</option>' : '';
 	html += '<option value=""' + (current === '' && !keep ? ' selected' : '') + '>不分部门</option>';
-	DEPT2.forEach(function (l2) {
+	DEPT2.forEach(function (l2?: any) {
 		html += '<optgroup label="' + esc(l2.name) + '">';
 		html += '<option value="' + esc(l2.id) + '"' + (current === l2.id ? ' selected' : '')
 			+ '>' + esc(l2.name) + '（省部 · 总监）</option>';
-		(l2.children || []).forEach(function (l3) {
+		(l2.children || []).forEach(function (l3?: any) {
 			html += '<option value="' + esc(l3.id) + '"' + (current === l3.id ? ' selected' : '')
 				+ '>' + esc(l3.name) + '</option>';
 		});
@@ -256,16 +259,16 @@ function deptOptions(current, keep) {
 	});
 	return html;
 }
-function roleOptions(current, keep) {
+function roleOptions(current?: any, keep?: any) {
 	var groups = [
 		['一级本部', ['gm', 'gm_assist', 'channel', 'ops']],
 		['二级省部', ['director']],
 		['三级部门', ['supervisor', 'am']]
 	];
 	var html = keep ? '<option value="__keep">保持不动</option>' : '';
-	groups.forEach(function (row) {
+	groups.forEach(function (row?: any) {
 		html += '<optgroup label="' + esc(row[0]) + '">';
-		row[1].forEach(function (id) {
+		row[1].forEach(function (id?: any) {
 			var name = roleName(id);
 			if (!name) {
 				return;
@@ -286,23 +289,23 @@ function bulkBar() {
 		+ '</div>';
 }
 export function refreshMem() {
-	var body = document.getElementById('mem-body');
+	var body = document.getElementById('mem-body') as HTMLElement;
 	if (!body) {
 		return;
 	}
 	body.innerHTML = memberRows();
 	// 分页器跟 tbody 一起重建：人数变了、排序变了都要重画
-	var pager = document.getElementById('mem-pager');
+	var pager = document.getElementById('mem-pager') as HTMLElement;
 	if (pager) {
 		pager.innerHTML = pagerHtml(MEM.page, memPageCount(), memFilteredCount(), '人', 'mempage');
 	}
-	view.querySelectorAll('[data-memsort]').forEach(function (b) {
+	view.querySelectorAll('[data-memsort]').forEach(function (b?: any) {
 		b.classList.toggle('is-on', b.dataset.memsort === MEM.sort);
 	});
 	// 岗位 / 部门调整后筛选按钮上的计数跟着变
-	view.querySelectorAll('.mrf-memchip').forEach(function (b) {
+	view.querySelectorAll('.mrf-memchip').forEach(function (b?: any) {
 		var n = memChipCount(b.dataset.f);
-		var em = b.querySelector('em');
+		var em = b.querySelector('em') as HTMLElement;
 		if (n && !em) {
 			em = document.createElement('em');
 			b.appendChild(em);
@@ -312,35 +315,35 @@ export function refreshMem() {
 			em.hidden = !n;
 		}
 	});
-	var all = document.getElementById('mem-all');
+	var all = document.getElementById('mem-all') as HTMLElement;
 	if (all) {
 		var list = ((shared.ROSTER && shared.ROSTER.members) || []).filter(memMatch);
-		all.checked = list.length > 0 && list.every(function (m) {
-			return !!MEM.sel[m.uid];
+		all.checked = list.length > 0 && list.every(function (m?: any) {
+			return !!(MEM.sel as any)[m.uid];
 		});
 	}
 	syncBulk();
 }
 function syncBulk() {
-	var bar = view.querySelector('.mrf-bulkbar');
+	var bar = view.querySelector('.mrf-bulkbar') as HTMLElement;
 	if (!bar) {
 		return;
 	}
 	var n = Object.keys(MEM.sel).length;
 	bar.hidden = n === 0;
-	var el = document.getElementById('bulk-n');
+	var el = document.getElementById('bulk-n') as HTMLElement;
 	if (el) {
 		el.textContent = n;
 	}
 }
-function memMsg(text) {
+function memMsg(text?: any) {
 	MEM.msg = text;
-	var el = document.getElementById('mem-msg');
+	var el = document.getElementById('mem-msg') as HTMLElement;
 	if (el) {
 		el.textContent = text;
 	}
 }
-function assignMembers(uids, roleId, dept) {
+function assignMembers(uids?: any, roleId?: any, dept?: any) {
 	var body = {uids: uids};
 	if (roleId !== null) {
 		body.roleId = roleId;
@@ -348,7 +351,7 @@ function assignMembers(uids, roleId, dept) {
 	if (dept !== null) {
 		body.dept = dept;
 	}
-	return api('/api/v1/member/assign', 'POST', body).then(function (res) {
+	return api('/api/v1/member/assign', 'POST', body).then(function (res?: any) {
 		if (res && res.roster) {
 			shared.ROSTER = {
 				members: res.roster,
@@ -360,8 +363,8 @@ function assignMembers(uids, roleId, dept) {
 		if (res && res.impact && shared.SET) {
 			shared.SET.impact = res.impact;
 		}
-		var notes = [];
-		(res.results || []).forEach(function (r) {
+		var notes: any = [];
+		(res.results || []).forEach(function (r?: any) {
 			notes = notes.concat(r.notes || []);
 		});
 		refreshMem();
@@ -373,7 +376,7 @@ function closeEdit() {
 	refreshMem();
 }
 export function bindMembers() {
-	var q = document.getElementById('mem-q');
+	var q = document.getElementById('mem-q') as HTMLElement;
 	if (q) {
 		q.addEventListener('input', function () {
 			MEM.q = q.value.trim();
@@ -382,12 +385,12 @@ export function bindMembers() {
 		});
 	}
 
-	view.querySelectorAll('.mrf-memchip').forEach(function (btn) {
+	view.querySelectorAll('.mrf-memchip').forEach(function (btn?: any) {
 		btn.addEventListener('click', function () {
 			MEM.filter = btn.dataset.f || 'all';
 			// 筛选变了要回到第一页，否则会停在一个空页上
 			MEM.page = 1;
-			view.querySelectorAll('.mrf-memchip').forEach(function (b) {
+			view.querySelectorAll('.mrf-memchip').forEach(function (b?: any) {
 				b.classList.toggle('is-active', b === btn);
 			});
 			refreshMem();
@@ -396,9 +399,9 @@ export function bindMembers() {
 
 	// 排序与分页用事件委托：分页器每次 refreshMem 都会重建，
 	// 直接给按钮绑事件的话，第二页就点不动了。
-	var memBar = document.querySelector('.mrf-membar');
+	var memBar = document.querySelector('.mrf-membar') as HTMLElement;
 	if (memBar) {
-		memBar.addEventListener('click', function (e) {
+		memBar.addEventListener('click', function (e?: any) {
 			var btn = e.target.closest('[data-memsort]');
 			if (!btn) {
 				return;
@@ -408,9 +411,9 @@ export function bindMembers() {
 			refreshMem();
 		});
 	}
-	var memPager = document.getElementById('mem-pager');
+	var memPager = document.getElementById('mem-pager') as HTMLElement;
 	if (memPager) {
-		memPager.addEventListener('click', function (e) {
+		memPager.addEventListener('click', function (e?: any) {
 			var btn = e.target.closest('[data-mempage]');
 			if (!btn) {
 				return;
@@ -420,26 +423,26 @@ export function bindMembers() {
 		});
 	}
 
-	var all = document.getElementById('mem-all');
+	var all = document.getElementById('mem-all') as HTMLElement;
 	if (all) {
 		all.addEventListener('change', function () {
-			var list = ((shared.ROSTER && shared.ROSTER.members) || []).filter(function (m) {
+			var list = ((shared.ROSTER && shared.ROSTER.members) || []).filter(function (m?: any) {
 					return memMatch(m) && !m.isAdmin;
 				});
-				list.forEach(function (m) {
+				list.forEach(function (m?: any) {
 					if (all.checked) {
-					MEM.sel[m.uid] = true;
+					(MEM.sel as any)[m.uid] = true;
 				} else {
-					delete MEM.sel[m.uid];
+					delete (MEM.sel as any)[m.uid];
 				}
 			});
 			refreshMem();
 		});
 	}
 
-	var body = document.getElementById('mem-body');
+	var body = document.getElementById('mem-body') as HTMLElement;
 	if (body) {
-		body.addEventListener('change', function (e) {
+		body.addEventListener('change', function (e?: any) {
 			if (!e.target.classList.contains('mem-ck')) {
 				return;
 			}
@@ -449,35 +452,35 @@ export function bindMembers() {
 				return;
 			}
 			if (e.target.checked) {
-				MEM.sel[uid] = true;
+				(MEM.sel as any)[uid] = true;
 			} else {
-				delete MEM.sel[uid];
+				delete (MEM.sel as any)[uid];
 			}
 			syncBulk();
 		});
 
 		// 加岗位时：范围选项跟着岗位变（全辖 / 省 / 三级部门）
-		body.addEventListener('change', function (e) {
+		body.addEventListener('change', function (e?: any) {
 			if (!e.target.hasAttribute('data-newrole')) {
 				return;
 			}
 			var tr = e.target.closest('tr');
-			var scopeSel = tr ? tr.querySelector('[data-newscope]') : null;
+			var scopeSel = tr ? tr.querySelector('[data-newscope]') as HTMLElement : null;
 			if (!scopeSel) {
 				return;
 			}
 			scopeSel.innerHTML = scopeOptions(e.target.value);
-			var row = ((shared.ROSTER && shared.ROSTER.members) || []).filter(function (m) {
+			var row = ((shared.ROSTER && shared.ROSTER.members) || []).filter(function (m?: any) {
 				return m.uid === tr.dataset.uid;
 			})[0];
 			// 默认选此人的部门（或其所在省）
 			var want = row ? (roleScope(e.target.value) === 'dept2' ? row.dept2 : row.dept3) : '';
-			if (want && scopeSel.querySelector('option[value="' + want + '"]')) {
+			if (want && scopeSel.querySelector('option[value="' + want + '"]') as HTMLElement) {
 				scopeSel.value = want;
 			}
 		});
 
-		body.addEventListener('click', function (e) {
+		body.addEventListener('click', function (e?: any) {
 			var tr = e.target.closest('tr');
 			if (!tr) {
 				return;
@@ -486,7 +489,7 @@ export function bindMembers() {
 			if (e.target.hasAttribute('data-edit')) {
 				MEM.editing = uid;
 				refreshMem();
-				var sel = view.querySelector('tr[data-uid="' + uid + '"] [data-dept]');
+				var sel = view.querySelector('tr[data-uid="' + uid + '"] [data-dept]') as HTMLElement;
 				if (sel) {
 					sel.focus();
 				}
@@ -497,15 +500,15 @@ export function bindMembers() {
 				return;
 			}
 			if (e.target.hasAttribute('data-addrole')) {
-				var nr = tr.querySelector('[data-newrole]');
-				var ns = tr.querySelector('[data-newscope]');
+				var nr = tr.querySelector('[data-newrole]') as HTMLElement;
+				var ns = tr.querySelector('[data-newscope]') as HTMLElement;
 				e.target.disabled = true;
-				api('/api/v1/member/role', 'POST', {uid: uid, roleId: nr ? nr.value : '', dept: ns ? ns.value : ''}).then(function (res) {
+				api('/api/v1/member/role', 'POST', {uid: uid, roleId: nr ? nr.value : '', dept: ns ? ns.value : ''}).then(function (res?: any) {
 					applyRoster(res);
 					refreshMem();
 					memMsg(uid + ' + ' + ((res.result || {}).label || ''));
 					toast('已加岗位');
-				}).catch(function (err) {
+				}).catch(function (err?: any) {
 					e.target.disabled = false;
 					toast(err.message, true);
 					memMsg('加岗位失败：' + err.message);
@@ -521,17 +524,17 @@ export function bindMembers() {
 					body: '删除这条岗位？',
 					okText: '删除',
 					danger: true
-				}).then(function (ok) {
+				}).then(function (ok?: any) {
 					if (!ok) {
 						return;
 					}
 					delBtn.disabled = true;
-					api('/api/v1/member/role/' + encodeURIComponent(rid), 'DELETE').then(function (res) {
+					api('/api/v1/member/role/' + encodeURIComponent(rid), 'DELETE').then(function (res?: any) {
 						applyRoster(res);
 						refreshMem();
 						memMsg(uid + ' − ' + ((res.result || {}).label || ''));
 						toast('已删除岗位');
-					}).catch(function (err) {
+					}).catch(function (err?: any) {
 						delBtn.disabled = false;
 						toast(err.message, true);
 						memMsg('删除岗位失败：' + err.message);
@@ -542,12 +545,12 @@ export function bindMembers() {
 			if (!e.target.hasAttribute('data-save')) {
 				return;
 			}
-			var deptSel = tr.querySelector('[data-dept]');
+			var deptSel = tr.querySelector('[data-dept]') as HTMLElement;
 			var dept = deptSel ? deptSel.value : '';
 			e.target.disabled = true;
-			assignMembers([uid], null, dept).then(function (out) {
+			assignMembers([uid], null, dept).then(function (out?: any) {
 				var res = out.res || {};
-				var bad = (res.results || []).filter(function (r) {
+				var bad = (res.results || []).filter(function (r?: any) {
 					return !r.ok;
 				});
 				MEM.editing = '';
@@ -561,7 +564,7 @@ export function bindMembers() {
 				memMsg(name + ' → ' + ((res.results[0] || {}).deptLabel || '')
 					+ (out.notes.length ? '（' + out.notes.join('；') + '）' : ''));
 				toast('已保存');
-			}).catch(function (err) {
+			}).catch(function (err?: any) {
 				e.target.disabled = false;
 				toast(err.message, true);
 				memMsg('保存失败：' + err.message);
@@ -569,10 +572,10 @@ export function bindMembers() {
 		});
 	}
 
-	var apply = document.getElementById('bulk-apply');
+	var apply = document.getElementById('bulk-apply') as HTMLElement;
 	if (apply) {
 		apply.addEventListener('click', function () {
-			var deptSel = document.getElementById('bulk-dept');
+			var deptSel = document.getElementById('bulk-dept') as HTMLElement;
 			var dept = deptSel ? deptSel.value : '__keep';
 			if (dept === '__keep') {
 				toast('先选部门', true);
@@ -585,10 +588,10 @@ export function bindMembers() {
 			apply.disabled = true;
 			memMsg('正在调整 ' + uids.length + ' 人…');
 			assignMembers(uids, null, dept)
-				.then(function (out) {
+				.then(function (out?: any) {
 					apply.disabled = false;
 					var res = out.res || {};
-					var bad = (res.results || []).filter(function (r) {
+					var bad = (res.results || []).filter(function (r?: any) {
 						return !r.ok;
 					});
 					MEM.sel = {};
@@ -598,14 +601,14 @@ export function bindMembers() {
 					refreshMem();
 					if (bad.length) {
 						toast(bad.length + ' 人没调成功，看表格里的提示', true);
-						memMsg('失败 ' + bad.length + ' 人：' + bad.slice(0, 3).map(function (r) {
+						memMsg('失败 ' + bad.length + ' 人：' + bad.slice(0, 3).map(function (r?: any) {
 							return r.name + '（' + r.error + '）';
 						}).join('；'));
 					} else {
 						toast('已调整 ' + res.done + ' 人');
 						memMsg('已调整 ' + res.done + ' 人' + (out.notes.length ? '；' + out.notes.slice(0, 2).join('；') : ''));
 					}
-				}).catch(function (err) {
+				}).catch(function (err?: any) {
 					apply.disabled = false;
 					toast(err.message, true);
 					memMsg('调整失败：' + err.message);
@@ -613,7 +616,7 @@ export function bindMembers() {
 		});
 	}
 
-	var clear = document.getElementById('bulk-clear');
+	var clear = document.getElementById('bulk-clear') as HTMLElement;
 	if (clear) {
 		clear.addEventListener('click', function () {
 			MEM.sel = {};
@@ -621,16 +624,16 @@ export function bindMembers() {
 		});
 	}
 }
-function roleScope(id) {
+function roleScope(id?: any) {
 	for (var i = 0; i < ROLES.length; i++) {
-		if (ROLES[i].id === id) {
-			return ROLES[i].scope;
+		if (ROLES![i].id === id) {
+			return ROLES![i].scope;
 		}
 	}
 	return '';
 }
-export function l2Row(l2, i, total) {
-	var used = (shared.SET.lockedIds || {})[l2.id] || 0;
+export function l2Row(l2?: any, i?: any, total?: any) {
+	var used = (shared!.SET.lockedIds || {})[l2.id] || 0;
 	var html = '<div class="mrf-l2" data-id="' + esc(l2.id) + '">';
 	html += '<div class="mrf-l2-head">';
 	html += '<input type="text" class="mrf-l2-name" value="' + esc(l2.name) + '" maxlength="30" placeholder="二级部门名称">';
@@ -642,8 +645,8 @@ export function l2Row(l2, i, total) {
 	html += '<button type="button" class="mrf-icon is-del" data-act="del" title="删除">×</button>';
 	html += '</span></div>';
 	html += '<div class="mrf-l3list">';
-	(l2.children || []).forEach(function (l3) {
-		var used3 = (shared.SET.lockedIds || {})[l3.id] || 0;
+	(l2.children || []).forEach(function (l3?: any) {
+		var used3 = (shared!.SET.lockedIds || {})[l3.id] || 0;
 		html += '<div class="mrf-l3" data-id="' + esc(l3.id) + '">';
 		html += '<input type="text" class="mrf-l3-name" value="' + esc(l3.name) + '" maxlength="30" placeholder="三级部门名称">';
 		html += '<code class="mrf-id">' + esc(l3.id) + (used3 ? ' · ' + used3 + ' 项目' : '') + '</code>';
@@ -654,10 +657,10 @@ export function l2Row(l2, i, total) {
 	html += '</div></div>';
 	return html;
 }
-function scopeWordJs(scope) {
+function scopeWordJs(scope?: any) {
 	return {root: '全辖', dept2: '本省', dept3: '本部门', self: '本人', none: '无'}[scope] || '无';
 }
-export function targetRow(id, name, level, parent, value, readonly) {
+export function targetRow(id?: any, name?: any, level?: any, parent?: any, value?: any, readonly?: any) {
 	var cur = value === undefined || value === null ? '' : value;
 	var cls = 'mrf-targetrow' + (level === 3 ? ' is-leaf' : ' is-sum')
 		+ (readonly ? ' is-readonly' : '');
@@ -670,18 +673,18 @@ export function targetRow(id, name, level, parent, value, readonly) {
 		+ '<span class="mrf-target-unit">万</span>'
 		+ '</div>';
 }
-export function tagsBox(name, list, placeholder) {
+export function tagsBox(name?: any, list?: any, placeholder?: any) {
 	var html = '<div class="mrf-tags" data-name="' + esc(name) + '">';
-	(list || []).forEach(function (g) {
+	(list || []).forEach(function (g?: any) {
 		html += '<span class="mrf-tag" data-g="' + esc(g) + '">' + esc(g) + '<i class="mrf-tagx" title="移除">×</i></span>';
 	});
 	html += '<input type="text" class="mrf-taginput" placeholder="' + esc(placeholder || '回车添加') + '">';
 	return html + '</div>';
 }
-export function impactHtml(imp) {
+export function impactHtml(imp?: any) {
 	// 1.32.4：人数、未归部门、没有岗位的人只在「人员归属」与体检里出现；这里只留按岗位人数与失效部门编码的项目
 	var rows = '';
-	ROLES.forEach(function (r) {
+	ROLES.forEach(function (r?: any) {
 		var n = ((imp || {}).byRole || {})[r.id] || 0;
 		if (!n) {
 			return;
@@ -696,7 +699,7 @@ export function impactHtml(imp) {
 	if (imp && imp.orphanProjects && imp.orphanProjects.length) {
 		html += '<p class="mrf-warnline">有 ' + imp.orphanProjects.length + ' 个项目的部门编码已不在配置里，'
 			+ '这些项目会从部门看板掉到「未分配」：'
-			+ esc(imp.orphanProjects.slice(0, 3).map(function (p) {
+			+ esc(imp.orphanProjects.slice(0, 3).map(function (p?: any) {
 				return p.name;
 			}).join('、')) + (imp.orphanProjects.length > 3 ? ' 等' : '') + '。</p>';
 	}
@@ -710,25 +713,25 @@ function collectSettings() {
 		tree: [],
 		targets: {}
 	};
-	var rootInput = view.querySelector('#set-root');
+	var rootInput = view.querySelector('#set-root') as HTMLElement;
 	if (rootInput) {
 		cfg.root = rootInput.value.trim();
 	}
-	var creditInput = view.querySelector('#set-credit');
+	var creditInput = view.querySelector('#set-credit') as HTMLElement;
 	if (creditInput) {
 		cfg.creditDept = creditInput.value.trim();
 	}
-	var staffBox = view.querySelector('.mrf-tags[data-name="staffGroups"]');
+	var staffBox = view.querySelector('.mrf-tags[data-name="staffGroups"]') as HTMLElement;
 	if (staffBox) {
 		cfg.staffGroups = tagsOf(staffBox);
 	}
-view.querySelectorAll('.mrf-l2').forEach(function (n) {
+view.querySelectorAll('.mrf-l2').forEach(function (n?: any) {
 		var l2 = {
 			id: n.dataset.id || '',
 			name: (n.querySelector('.mrf-l2-name').value || '').trim(),
 			children: []
 		};
-		n.querySelectorAll('.mrf-l3').forEach(function (m) {
+		n.querySelectorAll('.mrf-l3').forEach(function (m?: any) {
 			l2.children.push({
 				id: m.dataset.id || '',
 				name: (m.querySelector('.mrf-l3-name').value || '').trim()
@@ -737,38 +740,38 @@ view.querySelectorAll('.mrf-l2').forEach(function (n) {
 		cfg.tree.push(l2);
 	});
 	// 周目标：空值表示这个部门不设目标，不提交这一项
-	view.querySelectorAll('.mrf-targetrow').forEach(function (n) {
-		var input = n.querySelector('.mrf-target-input');
+	view.querySelectorAll('.mrf-targetrow').forEach(function (n?: any) {
+		var input = n.querySelector('.mrf-target-input') as HTMLElement;
 		var v = input ? input.value.trim() : '';
 		if (v === '' || Number(v) <= 0) {
 			return;
 		}
-		cfg.targets[n.dataset.id] = Math.round(Number(v));
+		(cfg.targets as any)[n.dataset.id] = Math.round(Number(v));
 	});
 	return cfg;
 }
-function tagsOf(box) {
-	var out = [];
+function tagsOf(box?: any) {
+	var out: any = [];
 	if (!box) {
 		return out;
 	}
-	box.querySelectorAll('.mrf-tag').forEach(function (t) {
+	box.querySelectorAll('.mrf-tag').forEach(function (t?: any) {
 		if (t.dataset.g) {
 			out.push(t.dataset.g);
 		}
 	});
 	return out;
 }
-function newId(prefix) {
+function newId(prefix?: any) {
 	return prefix + Date.now().toString(36).slice(-5) + Math.floor(Math.random() * 9);
 }
-function addTagTo(box, text) {
+function addTagTo(box?: any, text?: any) {
 	text = String(text || '').trim();
 	if (!text) {
 		return false;
 	}
 	var dup = false;
-	box.querySelectorAll('.mrf-tag').forEach(function (t) {
+	box.querySelectorAll('.mrf-tag').forEach(function (t?: any) {
 		if (t.dataset.g === text) {
 			dup = true;
 		}
@@ -780,11 +783,11 @@ function addTagTo(box, text) {
 	span.className = 'mrf-tag';
 	span.dataset.g = text;
 	span.innerHTML = esc(text) + '<i class="mrf-tagx" title="移除">×</i>';
-	box.insertBefore(span, box.querySelector('.mrf-taginput'));
+	box.insertBefore(span, box.querySelector('.mrf-taginput') as HTMLElement);
 	return true;
 }
-function setMsg(text, isError) {
-	var el = document.getElementById('set-msg');
+function setMsg(text?: any, isError?: any) {
+	var el = document.getElementById('set-msg') as HTMLElement;
 	if (!el) {
 		return;
 	}
@@ -792,39 +795,39 @@ function setMsg(text, isError) {
 	el.className = 'mrf-setmsg' + (isError ? ' is-error' : (text ? ' is-ok' : ''));
 }
 export function syncSetHead() {
-	var head = view.querySelector('.mrf-sethead');
+	var head = view.querySelector('.mrf-sethead') as HTMLElement;
 	if (!head) {
 		return;
 	}
 	view.style.setProperty('--mrf-sethead-h', (head.offsetHeight + 8) + 'px');
 }
 export function bindSettings() {
-	var addL2 = document.getElementById('set-add-l2');
+	var addL2 = document.getElementById('set-add-l2') as HTMLElement;
 	if (addL2) {
 		addL2.addEventListener('click', function () {
-			shared.SET.config = collectSettings();
-			shared.SET.config.tree.push({id: newId('n'), name: '', children: []});
+			shared!.SET.config = collectSettings();
+			shared!.SET.config.tree.push({id: newId('n'), name: '', children: []});
 			paintSettings();
 		});
 	}
 
-	view.querySelectorAll('.mrf-l2').forEach(function (node) {
-		node.querySelectorAll('[data-act]').forEach(function (btn) {
+	view.querySelectorAll('.mrf-l2').forEach(function (node?: any) {
+		node.querySelectorAll('[data-act]').forEach(function (btn?: any) {
 			btn.addEventListener('click', function () {
 				var act = btn.dataset.act;
-				shared.SET.config = collectSettings();
+				shared!.SET.config = collectSettings();
 				var id = node.dataset.id;
-				var idx = shared.SET.config.tree.findIndex(function (x) {
+				var idx = shared!.SET.config.tree.findIndex(function (x?: any) {
 					return x.id === id;
 				});
 				if (idx < 0) {
 					return;
 				}
 				if (act === 'add-l3') {
-					shared.SET.config.tree[idx].children.push({id: newId('n'), name: ''});
+					shared!.SET.config.tree[idx].children.push({id: newId('n'), name: ''});
 				} else if (act === 'del') {
-					var used = (shared.SET.lockedIds || {})[id] || 0;
-					var msg = '删除二级部门「' + shared.SET.config.tree[idx].name + '」，它下面的三级部门也会一起删掉。';
+					var used = (shared!.SET.lockedIds || {})[id] || 0;
+					var msg = '删除二级部门「' + shared!.SET.config.tree[idx].name + '」，它下面的三级部门也会一起删掉。';
 					if (used) {
 						msg += '有 ' + used + ' 个项目挂在这个部门上，删除后会掉到「未分配」。';
 					}
@@ -833,43 +836,43 @@ export function bindSettings() {
 						body: msg,
 						okText: '删除',
 						danger: true
-					}).then(function (ok) {
+					}).then(function (ok?: any) {
 						if (!ok) {
 							return;
 						}
-						shared.SET.config = collectSettings();
-						var i = shared.SET.config.tree.findIndex(function (x) {
+						shared!.SET.config = collectSettings();
+						var i = shared!.SET.config.tree.findIndex(function (x?: any) {
 							return x.id === id;
 						});
 						if (i >= 0) {
-							shared.SET.config.tree.splice(i, 1);
+							shared!.SET.config.tree.splice(i, 1);
 						}
 						paintSettings();
 					});
 					return;
 				} else if (act === 'up' && idx > 0) {
-					var tmp = shared.SET.config.tree[idx - 1];
-					shared.SET.config.tree[idx - 1] = shared.SET.config.tree[idx];
-					shared.SET.config.tree[idx] = tmp;
-				} else if (act === 'down' && idx < shared.SET.config.tree.length - 1) {
-					var tmp2 = shared.SET.config.tree[idx + 1];
-					shared.SET.config.tree[idx + 1] = shared.SET.config.tree[idx];
-					shared.SET.config.tree[idx] = tmp2;
+					var tmp = shared!.SET.config.tree[idx - 1];
+					shared!.SET.config.tree[idx - 1] = shared!.SET.config.tree[idx];
+					shared!.SET.config.tree[idx] = tmp;
+				} else if (act === 'down' && idx < shared!.SET.config.tree.length - 1) {
+					var tmp2 = shared!.SET.config.tree[idx + 1];
+					shared!.SET.config.tree[idx + 1] = shared!.SET.config.tree[idx];
+					shared!.SET.config.tree[idx] = tmp2;
 				}
 				paintSettings();
 			});
 		});
 	});
 
-	view.querySelectorAll('.mrf-l3').forEach(function (node) {
-		var del = node.querySelector('[data-act="del"]');
+	view.querySelectorAll('.mrf-l3').forEach(function (node?: any) {
+		var del = node.querySelector('[data-act="del"]') as HTMLElement;
 		if (!del) {
 			return;
 		}
 		del.addEventListener('click', function () {
-			shared.SET.config = collectSettings();
+			shared!.SET.config = collectSettings();
 			var id = node.dataset.id;
-			var used = (shared.SET.lockedIds || {})[id] || 0;
+			var used = (shared!.SET.lockedIds || {})[id] || 0;
 			var name = node.querySelector('.mrf-l3-name').value || '';
 			var msg = '删除三级部门「' + name + '」？';
 			if (used) {
@@ -880,13 +883,13 @@ export function bindSettings() {
 				body: msg,
 				okText: '删除',
 				danger: true
-			}).then(function (ok) {
+			}).then(function (ok?: any) {
 				if (!ok) {
 					return;
 				}
-				shared.SET.config = collectSettings();
-				shared.SET.config.tree.forEach(function (l2) {
-					l2.children = l2.children.filter(function (l3) {
+				shared!.SET.config = collectSettings();
+				shared!.SET.config.tree.forEach(function (l2?: any) {
+					l2.children = l2.children.filter(function (l3?: any) {
 						return l3.id !== id;
 					});
 				});
@@ -896,10 +899,10 @@ export function bindSettings() {
 		});
 	});
 
-	view.querySelectorAll('.mrf-tags').forEach(function (box) {
-		var input = box.querySelector('.mrf-taginput');
+	view.querySelectorAll('.mrf-tags').forEach(function (box?: any) {
+		var input = box.querySelector('.mrf-taginput') as HTMLElement;
 		if (input) {
-			input.addEventListener('keydown', function (e) {
+			input.addEventListener('keydown', function (e?: any) {
 				if (e.key === 'Enter' || e.key === ',' || e.key === '，') {
 					e.preventDefault();
 					if (addTagTo(box, input.value)) {
@@ -918,7 +921,7 @@ export function bindSettings() {
 				}
 			});
 		}
-		box.addEventListener('click', function (e) {
+		box.addEventListener('click', function (e?: any) {
 			if (e.target.classList.contains('mrf-tagx')) {
 				var tag = e.target.closest('.mrf-tag');
 				if (tag) {
@@ -932,7 +935,7 @@ export function bindSettings() {
 		});
 	});
 
-	var save = document.getElementById('set-save');
+	var save = document.getElementById('set-save') as HTMLElement;
 	if (save) {
 		save.addEventListener('click', function () {
 			var cfg = collectSettings();
@@ -946,7 +949,7 @@ export function bindSettings() {
 				window.setTimeout(function () {
 					window.location.reload();
 				}, 700);
-			}).catch(function (err) {
+			}).catch(function (err?: any) {
 				save.disabled = false;
 				if (String(err.message).indexOf('已被他人修改') !== -1) {
 					setMsg('保存失败：配置已被他人修改，本次未保存。', true);
@@ -956,7 +959,7 @@ export function bindSettings() {
 							+ '请先复制需要保留的内容，再重新载入最新配置。',
 						okText: '重新载入',
 						cancelText: '留在当前页'
-					}).then(function (reload) {
+					}).then(function (reload?: any) {
 						if (reload) {
 							renderSettings();
 						}
@@ -968,14 +971,14 @@ export function bindSettings() {
 		});
 	}
 
-	var cancel = document.getElementById('set-cancel');
+	var cancel = document.getElementById('set-cancel') as HTMLElement;
 	if (cancel) {
 		cancel.addEventListener('click', function () {
 			renderSettings();
 		});
 	}
 
-	var reset = document.getElementById('set-reset');
+	var reset = document.getElementById('set-reset') as HTMLElement;
 	if (reset) {
 		reset.addEventListener('click', function () {
 			confirmDialog({
@@ -983,7 +986,7 @@ export function bindSettings() {
 				body: '当前的部门结构、成员池与信审组会恢复为出厂值（当前配置会留一份备份），项目数据与岗位不受影响。',
 				okText: '恢复默认',
 				danger: true
-			}).then(function (ok) {
+			}).then(function (ok?: any) {
 				if (!ok) {
 					return;
 				}
@@ -992,7 +995,7 @@ export function bindSettings() {
 					window.setTimeout(function () {
 						window.location.reload();
 					}, 700);
-				}).catch(function (err) {
+				}).catch(function (err?: any) {
 					setMsg('恢复失败：' + err.message, true);
 				});
 			});

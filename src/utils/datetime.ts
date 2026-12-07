@@ -48,3 +48,23 @@ export function ymd(d: Date): string {
 	}
 	return d.getFullYear() + '-' + m + '-' + day;
 }
+
+export function timeAgo(ts?: number | null): string {
+	if (!ts) {
+		return '未知时间';
+	}
+	var diff = Math.floor(Date.now() / 1000 - ts);
+	if (diff < 60) {
+		return diff + ' 秒前';
+	}
+	if (diff < 3600) {
+		return Math.floor(diff / 60) + ' 分钟前';
+	}
+	if (diff < 86400) {
+		return Math.floor(diff / 3600) + ' 小时前';
+	}
+	if (diff < 604800) {
+		return Math.floor(diff / 86400) + ' 天前';
+	}
+	return new Date(ts * 1000).toLocaleDateString();
+}

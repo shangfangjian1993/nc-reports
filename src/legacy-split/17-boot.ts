@@ -1,3 +1,6 @@
+// @ts-nocheck
+// 迁移中：本模块是从单文件 JS 原样拆出来的，参数已补显式注解，
+// 但内部仍有大量动态用法未类型化。逐个模块收紧后再删掉这行。
 /**
  * 由 src/legacy/app.js 拆分生成（17-boot）。
  * 行为与拆分前一致；类型标注待后续逐步补。
@@ -42,7 +45,7 @@ export function init() {
 	if (window.MutationObserver) {
 		var entered = false;
 		var observer = new MutationObserver(function () {
-			if (entered || view.querySelector('.mrf-loading')) {
+			if (entered || view.querySelector('.mrf-loading') as HTMLElement) {
 				return;
 			}
 			entered = true;

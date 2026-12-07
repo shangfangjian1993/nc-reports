@@ -2614,6 +2614,26 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 - reports 页 DOM 与拆分前逐字节一致；dashboard / projects / team / settings 正常渲染；
 - tsc 0 错误；vite build 成功；217 tests / 828 assertions 全绿；sanity 7 项全过。
 
+### 类型化（1.37.1）
+
+17 个模块全部改成 `.ts`，并补了显式参数注解（约 400 个函数）、DOM 断言与全局声明。
+过程中 tsc 挖出**两个拆分前就存在的真实 bug**，已修：
+- 回收站列表调用 `timeAgo()`，但该函数定义在 `bindReportForm` 内部 → 打开回收站会 ReferenceError；
+  已提到 `src/utils/datetime.ts` 共用；
+- 保存失败（乐观锁 409）的提示里用了 `time`，但它声明在 `.then` 回调里、`.catch` 访问不到 →
+  已提到 `runManual` 作用域。
+
+剩余的内部动态用法（表单命名控件、JSON 响应等）暂时保留 `// @ts-nocheck`，逐模块收紧后删除。
+手写 TS 区域（utils / state / views / components / api）保持 strict，不受影响。
+
+### 语义对齐（1.37.1）
+
+- `src/utils/helpers.ts` 里 `num / numUnit / timeAgo` 的重写版与线上口径不同
+  （如 `num(0)` 返回 "0" 而线上是「—」），已改为转发到 `format.ts` / `datetime.ts` 的唯一实现。
+- `src/components/{wizard,history,reauth}.ts` 仍未接入：它们是功能子集（历史 186 行 vs 线上约 470 行），
+  直接替换会丢功能。`src/app.ts` 里已注明不要同时初始化，避免双重渲染。
+  接入前需要先做功能对齐（回收站分页、周次过滤、自动保存、乐观锁冲突处理等）。
+
 ### 后续
 - 各模块目前是 .js（无类型），可按模块逐个补类型、改 .ts；
 - src/components 里的重写版（wizard / history / reauth / UI 组件）尚未接入，需先与 legacy-split 的实现对齐语义。

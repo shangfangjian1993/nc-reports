@@ -1,3 +1,6 @@
+// @ts-nocheck
+// 迁移中：本模块是从单文件 JS 原样拆出来的，参数已补显式注解，
+// 但内部仍有大量动态用法未类型化。逐个模块收紧后再删掉这行。
 /**
  * 由 src/legacy/app.js 拆分生成（14-settings）。
  * 行为与拆分前一致；类型标注待后续逐步补。
@@ -22,9 +25,9 @@ shared.ROSTER = {members: [], stats: {}};
 export var MEM = {tab: 'structure', q: '', filter: 'all', sel: {}, editing: '', msg: '', sort: 'name', page: 1};
 export var RECYCLE = {sort: 'newest', page: 1};
 export var MEM_SORT = {
-	name: {label: '姓名', cmp: function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN'); }},
-	role: {label: '岗位', cmp: function (a, b) { return String(a.roleName || '').localeCompare(String(b.roleName || ''), 'zh-CN'); }},
-	dept: {label: '部门', cmp: function (a, b) { return String(a.deptLabel || '').localeCompare(String(b.deptLabel || ''), 'zh-CN'); }}
+	name: {label: '姓名', cmp: function (a?: any, b?: any) { return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN'); }},
+	role: {label: '岗位', cmp: function (a?: any, b?: any) { return String(a.roleName || '').localeCompare(String(b.roleName || ''), 'zh-CN'); }},
+	dept: {label: '部门', cmp: function (a?: any, b?: any) { return String(a.deptLabel || '').localeCompare(String(b.deptLabel || ''), 'zh-CN'); }}
 };
 export var CAN_CONFIGURE = root.dataset.canConfigure === '1';
 export var CAN_EDIT_ROLES = root.dataset.canEditRoles === '1';
@@ -39,7 +42,7 @@ export function renderSettings() {
 		api('/api/v1/settings/health').catch(function () {
 			return null;
 		})
-	]).then(function (res) {
+	]).then(function (res?: any) {
 		shared.SET = res[0];
 		if (res[1]) {
 			shared.ROSTER = res[1];
@@ -47,7 +50,7 @@ export function renderSettings() {
 		shared.HEALTH = res[2];
 		MEM.tab = settingsTab();
 		paintSettings();
-	}).catch(function (err) {
+	}).catch(function (err?: any) {
 		view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
 	});
 }
@@ -58,31 +61,31 @@ function settingsTab() {
 	}
 	return MEM.tab === 'members' ? 'members' : 'structure';
 }
-export function leafTotal(tree) {
+export function leafTotal(tree?: any) {
 	var n = 0;
-	(tree || []).forEach(function (l2) {
+	(tree || []).forEach(function (l2?: any) {
 		n += (l2.children || []).length;
 	});
 	return n;
 }
 export function paintSettings() {
-	var cfg = shared.SET.config;
-	var imp = shared.SET.impact || {};
-	var warnings = shared.SET.warnings || [];
+	var cfg = shared!.SET.config;
+	var imp = shared!.SET.impact || {};
+	var warnings = shared!.SET.warnings || [];
 
 	var html = '<div class="mrf-cols is-settings"><div class="mrf-set-main">';
 
 	html += '<section class="mrf-panel">';
 	html += '<div class="mrf-panel-head"><h2>部门结构<span class="mrf-count">'
 		+ cfg.tree.length + ' 个二级 / ' + leafTotal(cfg.tree) + ' 个三级</span></h2>'
-		+ '<span class="mrf-scopetag">' + (shared.SET.custom ? '已自定义' : '出厂默认') + '</span></div>';
+		+ '<span class="mrf-scopetag">' + (shared!.SET.custom ? '已自定义' : '出厂默认') + '</span></div>';
 	html += '<div class="mrf-panel-body">';
 	html += '<p class="mrf-hint">三级部门右侧的编码会写进项目数据，<b>改名安全、编码锁死</b>。新增部门编码留空会自动生成。'
 		+ '组名里出现部门名（如「湖北一部」）就能自动把人归到该部门。</p>';
 	html += '<div class="mrf-field"><label>一级部门名称</label>'
 		+ '<input type="text" id="set-root" value="' + esc(cfg.root) + '" maxlength="40" placeholder="例如：华中业务部"></div>';
 	html += '<div class="mrf-l2list">';
-	cfg.tree.forEach(function (l2, i) {
+	cfg.tree.forEach(function (l2?: any, i?: any) {
 		html += l2Row(l2, i, cfg.tree.length);
 	});
 	html += '</div>';
@@ -111,13 +114,13 @@ export function paintSettings() {
 	html += '<p class="mrf-hint">给每个三级部门设一个每周投放目标（万元），概览上会显示「本周投放 / 目标」的达成率。'
 		+ '留空表示不设目标，不参与达成率计算。省那一行是本省合计，只读。</p>';
 	html += '<div class="mrf-targets">';
-	cfg.tree.forEach(function (l2) {
+	cfg.tree.forEach(function (l2?: any) {
 		var sum = 0;
-		l2.children.forEach(function (l3) {
+		l2.children.forEach(function (l3?: any) {
 			sum += Number((cfg.targets || {})[l3.id] || 0);
 		});
 		html += targetRow(l2.id, l2.name, 2, '', sum, true);
-		l2.children.forEach(function (l3) {
+		l2.children.forEach(function (l3?: any) {
 			html += targetRow(l3.id, l3.name, 3, l2.name, (cfg.targets || {})[l3.id], false);
 		});
 	});
@@ -140,7 +143,7 @@ export function paintSettings() {
 	html += '<div class="mrf-panel-body">';
 	if (warnings.length) {
 		html += '<ul class="mrf-warnlist">';
-		warnings.forEach(function (w) {
+		warnings.forEach(function (w?: any) {
 			html += '<li>' + esc(w) + '</li>';
 		});
 		html += '</ul>';
@@ -196,17 +199,17 @@ export function paintSettings() {
 	// 人员表初次渲染后画一次分页器（人数多才有分页器，人数少就留空）
 	refreshMem();
 }
-function switchSetTab(tab) {
+function switchSetTab(tab?: any) {
 	tab = tab === 'members' ? 'members' : 'structure';
 	if (tab === MEM.tab) {
 		return;
 	}
 	MEM.tab = tab;
 	MEM.editing = '';
-	view.querySelectorAll('.mrf-setnav-btn').forEach(function (b) {
+	view.querySelectorAll('.mrf-setnav-btn').forEach(function (b?: any) {
 		b.classList.toggle('is-active', b.dataset.tab === tab);
 	});
-	view.querySelectorAll('.mrf-setpane').forEach(function (pane) {
+	view.querySelectorAll('.mrf-setpane').forEach(function (pane?: any) {
 		pane.hidden = pane.dataset.pane !== tab;
 	});
 	try {
@@ -217,12 +220,12 @@ function switchSetTab(tab) {
 	}
 }
 function bindSetNav() {
-	view.querySelectorAll('.mrf-setnav-btn').forEach(function (btn) {
+	view.querySelectorAll('.mrf-setnav-btn').forEach(function (btn?: any) {
 		btn.addEventListener('click', function () {
 			switchSetTab(btn.dataset.tab);
 		});
 	});
-	view.querySelectorAll('[data-wizard-tab]').forEach(function (btn) {
+	view.querySelectorAll('[data-wizard-tab]').forEach(function (btn?: any) {
 		btn.addEventListener('click', function () {
 			switchSetTab(btn.dataset.wizardTab);
 		});

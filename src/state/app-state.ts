@@ -19,6 +19,7 @@ export interface AppState {
 	projQuery: string;
 	projSort: string;
 	projPage: number;
+	teamWeek?: string;
 }
 
 export function initAppState(root: HTMLElement) {
