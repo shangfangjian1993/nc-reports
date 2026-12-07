@@ -9,6 +9,8 @@ use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Service\Membership;
 use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
+use OCA\MsflReport\Service\RateLimiter;
+use OCA\MsflReport\Service\Reauth;
 use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\RoleStore;
 use OCA\MsflReport\Service\Settings;
@@ -16,6 +18,7 @@ use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\JSONResponse;
+use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IGroupManager;
 use OCP\IRequest;
 use OCP\IUserSession;
@@ -101,6 +104,9 @@ class SettingsController extends Controller {
 		if (!$this->canConfigure()) {
 			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
 		}
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
 		$payload = $this->payload();
 		if (!isset($payload['tree']) || !is_array($payload['tree'])) {
 			return new JSONResponse(['error' => 'invalid-payload', 'messages' => ['请求里没有部门结构。']], Http::STATUS_BAD_REQUEST);
@@ -130,6 +136,9 @@ class SettingsController extends Controller {
 	public function reset(): JSONResponse {
 		if (!$this->canConfigure()) {
 			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+		}
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
 		}
 		Settings::reset();
 		Org::flush();
@@ -180,6 +189,9 @@ class SettingsController extends Controller {
 	 */
 	#[NoAdminRequired]
 	public function assign(): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
 		if (!$this->canConfigure()) {
 			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
 		}
@@ -242,6 +254,9 @@ class SettingsController extends Controller {
 	 */
 	#[NoAdminRequired]
 	public function addRole(): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
 		if (!$this->canEditRoles()) {
 			return new JSONResponse(['error' => 'forbidden', 'messages' => ['岗位只有系统管理员能改。']], Http::STATUS_FORBIDDEN);
 		}
@@ -264,6 +279,9 @@ class SettingsController extends Controller {
 	 */
 	#[NoAdminRequired]
 	public function removeRole(int $id): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
 		if (!$this->canEditRoles()) {
 			return new JSONResponse(['error' => 'forbidden', 'messages' => ['岗位只有系统管理员能改。']], Http::STATUS_FORBIDDEN);
 		}
@@ -496,30 +514,51 @@ class SettingsController extends Controller {
 	 */
 	#[NoAdminRequired]
 	public function reauth(): JSONResponse {
-		if (!$this->isStaff()) {
-			return $this->denied();
-		}
-		$payload = $this->payload();
-		$password = trim((string)($payload['password'] ?? ''));
-		if ($password === '') {
-			return new JSONResponse(['error' => 'missing-password', 'message' => '请提供密码'], Http::STATUS_BAD_REQUEST);
-		}
+		// 这是密码校验接口，必须限流，否则等于给人一个不限次的猜密码入口
+		RateLimiter::hit('rl:reauth:' . ($this->userSession->getUser()?->getUID() ?? 'anon'), 10, 300);
+
 		$user = $this->userSession->getUser();
 		if ($user === null) {
 			return new JSONResponse(['error' => 'unauthorized', 'message' => '未登录'], Http::STATUS_UNAUTHORIZED);
 		}
-		$uid = $user->getUID();
-		// 使用 Nextcloud 自带的用户认证
-		$userManager = \OC::$server->getUserManager();
-		$checkUser = $userManager->get($uid);
-		if ($checkUser === null) {
-			return new JSONResponse(['error' => 'user-not-found', 'message' => '用户不存在'], Http::STATUS_NOT_FOUND);
+		$payload = $this->payload();
+		$password = (string)($payload['password'] ?? '');
+		if ($password === '') {
+			return new JSONResponse(['error' => 'missing-password', 'message' => '请提供密码'], Http::STATUS_BAD_REQUEST);
 		}
-		if (!$checkUser->checkPassword($password)) {
+		if (!$user->checkPassword($password)) {
 			$this->audit('reauth', '密码验证失败');
 			return new JSONResponse(['error' => 'invalid-password', 'message' => '密码错误'], Http::STATUS_UNAUTHORIZED);
 		}
+		Reauth::mark(\OCP\Server::get(\OCP\ISession::class));
 		$this->audit('reauth', '密码验证成功');
-		return new JSONResponse(['ok' => true]);
+		return new JSONResponse(['ok' => true, 'window' => Reauth::WINDOW]);
+	}
+
+	/**
+	 * 敏感操作前要求二次认证（改配置、调岗位、改人员归属）。
+	 */
+	private function requireReauth(): ?JSONResponse {
+		if (Reauth::isFresh(\OCP\Server::get(\OCP\ISession::class))) {
+			return null;
+		}
+		return new JSONResponse([
+			'error' => 'reauth-required',
+			'message' => '这个操作需要重新确认密码。',
+		], Http::STATUS_FORBIDDEN);
+	}
+
+	/**
+	 * OpenAPI 3.0 交互式 API 文档（Swagger UI）。
+	 *
+	 * 需登录访问，供开发者和测试人员调试接口。
+	 */
+	#[NoAdminRequired]
+	public function apiDocs(): TemplateResponse {
+		return new TemplateResponse(
+			'reports',
+			'api-docs',
+			['baseUrl' => \OCP\Util::getAppUrl('reports')]
+		);
 	}
 }

@@ -64,5 +64,8 @@ return [
 		// 岗位（岗位表，可兼岗；仅系统管理员）
 		['name' => 'settings#addRole', 'url' => '/api/member/role', 'verb' => 'POST'],
 		['name' => 'settings#removeRole', 'url' => '/api/member/role/{id}', 'verb' => 'DELETE'],
+
+		// API 交互式文档（Swagger UI，需登录）
+		['name' => 'settings#apiDocs', 'url' => '/api/docs', 'verb' => 'GET'],
 	],
 ];
