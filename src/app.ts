@@ -7,6 +7,8 @@
  * 与 legacy-split 的实现功能重叠，目前未接入，避免双重渲染。
  */
 
+// 第一个 import：Sentry 要在 legacy 应用之前初始化，启动期的错误才能被捕获
+import './observability/sentry';
 import './styles/index.css';
 import { init } from './legacy-split/17-boot';
 

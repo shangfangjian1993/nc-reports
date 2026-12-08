@@ -4,6 +4,17 @@
 
 ---
 
+## [1.38.2] - 2026-12-08
+
+### 变更
+- 前端错误上报改用官方 `@sentry/browser` SDK（原来是把自定义 JSON POST 到 DSN，不是 Sentry 的 ingest 协议，事件进不了控制台）
+- DSN 仍由 `main.php` 注入 `window.SENTRY_DSN`，未配置时不上报、也不加载任何额外逻辑
+- 模板里手写的 `reportError` 已删除（SDK 自带全局捕获）
+
+### 备注
+- 前端 bundle 体积从约 113 kB 增到 206 kB（gzip 38 → 70 kB），这是 SDK 的成本；
+  如果在意，可以改成「配置了 DSN 才动态加载」。
+
 ## [1.38.1] - 2026-12-08
 
 ### 变更

@@ -201,26 +201,7 @@ $icons = [
 		<?php if (!empty($_['sentryDsn'])): ?>
 		window.SENTRY_DSN = '<?php p($_['sentryDsn']); ?>';
 		<?php endif; ?>
-		// 全局错误捕获上报
-		window.addEventListener('error', function(e) { reportError(e.error, 'global'); });
-		window.addEventListener('unhandledrejection', function(e) { reportError(e.reason, 'promise'); });
-		function reportError(err, source) {
-			if (!err) return;
-			console.error(err);
-			if (window.SENTRY_DSN) {
-				fetch(window.SENTRY_DSN, {
-					method: 'POST',
-					body: JSON.stringify({
-						err: err.stack || err.message || String(err),
-						src: source,
-						u: document.querySelector('#mrf')?.dataset?.uid || '',
-						url: location.href,
-						ua: navigator.userAgent
-					}),
-					keepalive: true
-				}).catch(function() {});
-			}
-		}
+		// 错误上报由前端 bundle 里的 @sentry/browser 负责（window.SENTRY_DSN 由上面注入）
 	</script>
 	<?php /* 工具栏：照原生 .files-list__header —— 34px 高、上下留 8px、
 	          左边跟内容区对齐。左半放当前上下文，右半放页面主操作。 */ ?>

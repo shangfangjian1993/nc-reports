@@ -2667,3 +2667,21 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
   （概览「全部已提交」、向导三步说明、设置里的岗位/编码/目标说明、人员归属的模型说明与兼岗计数、周报的岗位提示）。
   **状态、错误、空列表、权限提示、数据摘要一律保留**，删了会造成功能退化。
 
+## 51. 1.38.2 前端错误上报改用 @sentry/browser（2026-12-08）
+
+原来的「Sentry 支持」只是把一段自定义 JSON POST 到 DSN 地址，不是 Sentry 的 ingest 协议，
+配上 DSN 事件也进不了控制台。
+
+- `src/observability/sentry.ts`：官方 SDK 初始化（`tracesSampleRate: 0`，只收错误；
+  用 `beforeSend` 带上当前登录人 uid；忽略 ResizeObserver 噪音）。
+- 它是 `src/app.ts` 的**第一个 import**：ES 模块按 import 顺序求值，先初始化再进 legacy 应用。
+- `templates/main.php` 只保留 `window.SENTRY_DSN` 注入，手写的 `reportError` 删掉。
+- 配置方式不变：设置页填 DSN（存 `reports/sentry_dsn`），或 `occ config:app:set reports sentry_dsn --value=...`。
+
+验证：
+- `tsc` 0 错误；219 tests 全绿；无 DSN 时预览页 DOM 与接入前逐字节一致（SDK 完全惰性）；
+- Node 下用同一版本 SDK + 假 DSN 实测，发出的请求是标准 envelope：
+  `https://o1.ingest.us.sentry.io/api/456/envelope/?sentry_version=7&sentry_key=…`。
+
+代价：bundle 113 kB → 206 kB（gzip 38 → 70 kB）。
+
