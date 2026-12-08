@@ -435,6 +435,9 @@
 	color: var(--mrf-primary);
 	text-decoration: none;
 	white-space: nowrap;
+	/* 链接本体只有 23px 高，加内边距把点击区扩到约 32px */
+	padding: 4px 0;
+	box-sizing: border-box;
 }
 
 .mrf-panel-head a:hover {
@@ -608,7 +611,7 @@
 	display: block;
 	font-size: var(--mrf-fs-xl);
 	font-weight: var(--mrf-fw-medium);
-	line-height: 1.15;
+	line-height: 1.25;
 }
 
 .mrf-kpi b small {
@@ -2467,6 +2470,7 @@
 	background: transparent;
 	color: var(--mrf-muted);
 	font-size: var(--mrf-fs-micro);
+	line-height: var(--mrf-lh-snug);
 	cursor: pointer;
 }
 
@@ -3339,6 +3343,10 @@
 	color: var(--mrf-muted);
 	font-size: var(--mrf-fs-lg);
 	line-height: var(--mrf-lh-none);
+	/* 行高 1 时字形会偏上，用 flex 把它在按钮里垂直居中 */
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	cursor: pointer;
 }
 
@@ -3374,6 +3382,7 @@
 	color: var(--mrf-primary);
 	font-family: inherit;
 	font-size: var(--mrf-fs-aux);
+	line-height: var(--mrf-lh-snug);
 	cursor: pointer;
 }
 
@@ -4520,6 +4529,7 @@
 	font-size: var(--mrf-fs-micro);
 	font-variant-numeric: tabular-nums;
 	font-weight: var(--mrf-fw-medium);
+	line-height: var(--mrf-lh-snug);
 }
 
 .mrf-delta.up {
@@ -5343,6 +5353,7 @@
 	font-family: inherit;
 	font-size: var(--mrf-fs-aux);
 	font-weight: var(--mrf-fw-medium);
+	line-height: var(--mrf-lh-snug);
 	white-space: nowrap;
 	cursor: pointer;
 }

@@ -2724,3 +2724,24 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 - 现在匿名探针可用：`/api/v1/health`、`/api/v1/ready` → 200（db/redis/config 全 ok）。
 - SSH 免密：为部署脚本生成了 ed25519 密钥并加入 NAS 的 authorized_keys；
   由于沙箱的 passwd home 不可写，ssh 配置文件通过 PATH 里的 ssh 包装器显式指定（`~/.dsh-ssh/`）。
+
+## 54. 1.39.0 体验审查与修复（2026-12-08）
+
+用注入测量脚本（`.tools/ux_audit.js`，读 getComputedStyle）跨 5 页 × role=gm 采集真实渲染，
+按「排版 / 表格对齐 / 内容对齐 / 对比度 / 点击目标」五类检查。结论与修复：
+
+**实测为真的问题（已修 7 处 CSS）：**
+- 行高过挤（13 → 3 处真实，其余为 flex 居中按钮的误报）：
+  - 步骤条 `.mrf-step` 1.2 → 1.4（向导页最明显）
+  - 「+ 三级部门」`.mrf-add-l3`、环比徽标 `.mrf-delta`、「+ 添加一行」`.mrf-rowadd` 补行高
+  - KPI 大数字 `.mrf-kpi b` 1.15 → 1.25
+  - 行删除「×」`.mrf-row-del` 改成 flex 居中（行高 1 时字形偏上）
+- 面板头链接点击区 23px → 32px（`.mrf-panel-head a` 加垂直内边距）
+- 对比度：全站 0 处不足（无需修）
+
+**实测为误报的（不动）：**
+- 「表头跟内容不对齐」：实测 dx=0、dw=0，是对齐的（`left` vs `start` 只是计算值差异）
+- 「数字该居中没居中」：KPI 卡片 / 工具栏计数左对齐是设计如此；表格数字列本就右对齐
+- 剩余「行高过挤」全是 `display:flex` 居中的按钮：视觉居中由 flex 保证，行高不影响
+
+验证：测量脚本前后对比（过挤 13 → 3 真实项全修、点击区 5 → 1）；360/768/1440 无溢出。
