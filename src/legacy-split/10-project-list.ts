@@ -77,7 +77,7 @@ export function renderProjects() {
 		}
 
 		var sortOpts = '';
-		[['updated', '最近更新'], ['amount', '金额'], ['name', '名称'], ['stage', '阶段']].forEach(function (s?: any) {
+		[['updated', '最近更新'], ['client', '按客户'], ['amount', '金额'], ['name', '名称'], ['stage', '阶段']].forEach(function (s?: any) {
 			sortOpts += '<option value="' + s[0] + '"'
 				+ (state.projSort === s[0] ? ' selected' : '') + '>' + s[1] + '</option>';
 		});
@@ -150,8 +150,9 @@ export function renderProjects() {
 					wrap.innerHTML = emptyState('还没有项目', '项目台账是这里的核心，先建一个试试。',
 						CAN.create ? '新建第一个项目' : '');
 				}
-			} else {
-				wrap.innerHTML = projectList(pageItems);
+			} else if (state.projSort === 'client') {
+				// 按客户归组：同一客户的项目下面，客户名作为小标题；没填客户的项目归到「未填客户」
+				wrap.innerHTML = projectListByClient(pageItems);
 				if (pages > 1) {
 					wrap.innerHTML += '<div class="mrf-pager">'
 						+ '<button type="button" class="mrf-btn ghost sm" data-page-no="1"'
@@ -288,6 +289,34 @@ function matchDept(p?: any) {
 	}
 	return state.dept3Filter ? p.deptId === state.dept3Filter : true;
 }
+/**
+ * 按客户分组的项目列表：复用 projectList 的行，只是在客户切换处插一个小标题。
+ * 分页边界处同一客户可能被切开，标题会重复出现——可以接受，比不分组清楚。
+ */
+function projectListByClient(items?: any) {
+	var html = '';
+	var last = null;
+	var buf = [];
+	function flush() {
+		if (buf.length) {
+			html += projectList(buf);
+			buf = [];
+		}
+	}
+	items.forEach(function (p?: any) {
+		var c = String(p.clientName || '').trim() || '';
+		if (c !== last) {
+			flush();
+			last = c;
+			var n = items.filter(function (x?: any) { return (String(x.clientName || '').trim() || '') === c; }).length;
+			html += '<div class="mrf-grouphead"><b>' + (c ? esc(c) : '<span class="mrf-muted">未填客户</span>') + '</b><span>' + n + ' 个项目</span></div>';
+		}
+		buf.push(p);
+	});
+	flush();
+	return html;
+}
+
 export function renderProjectForm(container?: any, project?: any) {
 	var p = project || {};
 	var html = '<div class="mrf-formbox"><form class="mrf-form" id="mrf-project-edit">';

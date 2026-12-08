@@ -136,6 +136,22 @@ class ReportMapper extends QBMapper {
 	}
 
 	/**
+	 * 某段时间内（含两端）所有已提交的周报，用于按周聚合趋势。
+	 *
+	 * @return Report[]
+	 */
+	public function findSubmittedBetween(string $fromWeek, string $toWeek): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('deleted_at', $qb->createNamedParameter(0)))
+			->andWhere($qb->expr()->gt('submitted_at', $qb->createNamedParameter(0)))
+			->andWhere($qb->expr()->gte('week_key', $qb->createNamedParameter($fromWeek)))
+			->andWhere($qb->expr()->lte('week_key', $qb->createNamedParameter($toWeek)));
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * 软删除：标记 deleted_at = now
 	 *
 	 * 不记「谁删的」：reports 表没有 deleted_by 列，

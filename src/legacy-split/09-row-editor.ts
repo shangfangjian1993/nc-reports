@@ -549,6 +549,29 @@ export function bindPlanActions(actions?: any) {
 		});
 	});
 }
+/**
+ * 上周计划 → 本周「其他推进」：点一下把那一行（事项 + 要做的事）加进 doneText。
+ */
+export function bindPrevPlan(lines?: any) {
+	view.querySelectorAll('[data-plan-done]').forEach(function (btn?: any) {
+		btn.addEventListener('click', function () {
+			var line = lines && lines[parseInt(btn.dataset.planDone, 10)];
+			if (!line) {
+				return;
+			}
+			var cells = String(line).split('\t');
+			var box = document.querySelector('.mrf-rows[data-rows="doneText"]') as HTMLElement;
+			if (!box) {
+				return;
+			}
+			addRow(box, [cells[0] || '', cells[1] || cells[0] || '']);
+			updateRowFoot(box);
+			btn.classList.add('is-used');
+			btn.disabled = true;
+			toast('已带入一条');
+		});
+	});
+}
 export function bindDoneTasks(tasks?: any) {
 	var all = document.getElementById('mrf-pull-all') as HTMLElement;
 	if (all) {

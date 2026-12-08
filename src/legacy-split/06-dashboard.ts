@@ -306,6 +306,29 @@ function submitProgress(team?: any, depts?: any, gapData?: any) {
 	html += '</div></section>';
 	return html;
 }
+/**
+ * 近 8 周迷你柱状图：每周一根柱子，高度按该部门 8 周里的最大值归一化。
+ * 不足 3 周有数据时不画（一根柱子没有信息量，反而占地方）。
+ */
+function trendBars(trend?: any, current?: any) {
+	if (!trend || !trend.length) {
+		return '';
+	}
+	var values = trend.map(function (t?: any) { return Number(t.invest) || 0; });
+	var nonzero = values.filter(function (v?: any) { return v > 0; }).length;
+	if (nonzero < 3) {
+		return '';
+	}
+	var max = Math.max.apply(null, values) || 1;
+	var html = '<span class="mrf-trend" role="img" aria-label="近 ' + values.length + ' 周投放趋势：'
+		+ values.map(function (v?: any) { return num(v); }).join('、') + ' 万">';
+	values.forEach(function (v?: any, i?: any) {
+		var h = Math.max(2, Math.round(v * 100 / max));
+		var isCur = i === values.length - 1;
+		html += '<i style="height:' + h + '%"' + (isCur ? ' class="is-cur"' : '') + (v ? ' title="' + esc(trend[i].week) + '：' + num(v) + ' 万"' : '') + '></i>';
+	});
+	return html + '</span>';
+}
 function deptBoard(depts?: any) {
 	if (!depts.length) {
 		return '';
@@ -379,6 +402,7 @@ function deptBoard(depts?: any) {
 			html += '<span class="mrf-dtab-num" role="cell">'
 				+ (d.weekInvest ? '<b>' + amt(d.weekInvest) + ' 万</b>' : '<b class="is-empty">—</b>')
 				+ (cmp ? '<span class="mrf-dtab-cmp">' + cmp + '</span>' : '')
+				+ trendBars(d.trend, d.weekInvest || 0)
 				+ '<small>本周投放</small></span>';
 		}
 		html += '</a>';

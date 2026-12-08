@@ -70,5 +70,8 @@ return [
 		// API 交互式文档（Swagger UI，需登录）
 		['name' => 'settings#apiDocs', 'url' => '/api/v1/docs', 'verb' => 'GET'],
 
+		// 操作记录（全局审计：最近谁改了什么，仅可配置者）
+		['name' => 'settings#recentAudit', 'url' => '/api/v1/audit/recent', 'verb' => 'GET'],
+
 	],
 ];

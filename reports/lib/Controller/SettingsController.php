@@ -601,6 +601,61 @@ class SettingsController extends Controller {
 	}
 
 	/**
+	 * 最近的操作记录（全局）：谁、什么时候、对什么、做了什么。
+	 * 只有可配置者能看；审计写入失败不影响业务，所以这里可能有缺漏（见 AuditMapper::log）。
+	 *
+	 * @param int $limit 最多 200
+	 * @param int $offset
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function recentAudit(int $limit = 50, int $offset = 0): JSONResponse {
+		if (!$this->canConfigure()) {
+			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+		}
+		RateLimiter::hit('rl:audit:' . ($this->userSession->getUser()?->getUID() ?? 'anon'), 60, 60);
+		$limit = max(1, min(200, $limit));
+		$offset = max(0, $offset);
+		$rows = [];
+		foreach ($this->auditMapper->findRecent($limit + $offset) as $a) {
+			$rows[] = $a->toApi();
+		}
+		$rows = array_slice($rows, $offset, $limit);
+		// 把实体 id 换成可读名字（项目名、周次），不然一串数字看不出是什么
+		foreach ($rows as &$r) {
+			$r['target'] = $this->auditTarget($r['entity'], (int)$r['entityId'], $r['detail'] ?? '');
+		}
+		unset($r);
+		return new JSONResponse([
+			'rows' => $rows,
+			'limit' => $limit,
+			'offset' => $offset,
+			'hasMore' => count($rows) === $limit,
+		]);
+	}
+
+	/**
+	 * 审计里的实体 → 可读的对象名。
+	 */
+	private function auditTarget(string $entity, int $id, string $detail): string {
+		if ($entity === 'project') {
+			$p = $this->projectMapper->findById($id, true);
+			return $p !== null ? (string)$p->getName() : ('已删除的项目 #' . $id);
+		}
+		if ($entity === 'report') {
+			// detail 里通常是周次标签，直接用
+			return $detail !== '' ? $detail : ('周报 #' . $id);
+		}
+		if ($entity === 'task') {
+			return '任务 #' . $id;
+		}
+		if ($entity === 'role') {
+			return '岗位记录 #' . $id;
+		}
+		return $entity;
+	}
+
+	/**
 	 * OpenAPI 3.0 交互式 API 文档（Swagger UI）。
 	 *
 	 * 需登录访问，供开发者和测试人员调试接口。

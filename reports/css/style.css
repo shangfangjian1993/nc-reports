@@ -545,6 +545,142 @@
 	color: var(--mrf-warn-text);
 }
 
+/* 部门看板：近 8 周迷你柱状图（在本周投放数字下方，8 根小柱子） */
+.mrf-trend {
+	display: inline-flex;
+	align-items: flex-end;
+	gap: 2px;
+	height: 18px;
+	margin-top: 4px;
+	padding: 0 1px;
+	vertical-align: bottom;
+}
+
+.mrf-trend i {
+	display: block;
+	width: 6px;
+	min-height: 2px;
+	border-radius: 1px;
+	background: color-mix(in srgb, var(--mrf-ink) 18%, transparent);
+}
+
+.mrf-trend i.is-cur {
+	background: var(--mrf-primary);
+}
+
+.mrf-trend i:hover {
+	background: color-mix(in srgb, var(--mrf-ink) 40%, transparent);
+}
+
+/* 上周计划候选：带入后变灰不可再点 */
+.mrf-chip.as-btn.is-used {
+	opacity: 0.45;
+	text-decoration: line-through;
+	cursor: default;
+}
+
+/* 操作记录：一行一条，时间 | 人 | 动作 | 对象 | 说明 */
+.mrf-auditrow {
+	display: grid;
+	grid-template-columns: 92px 72px 48px minmax(0, 1fr) minmax(0, 1.4fr);
+	gap: var(--mrf-sp-2);
+	align-items: baseline;
+	padding: 7px 0;
+	border-top: 1px solid color-mix(in srgb, var(--mrf-line) 65%, transparent);
+	font-size: var(--mrf-fs-aux);
+}
+
+.mrf-auditrow:first-child {
+	border-top: none;
+}
+
+.mrf-audit-when {
+	color: var(--mrf-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.mrf-audit-who {
+	font-weight: var(--mrf-fw-medium);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.mrf-audit-act {
+	display: inline-block;
+	padding: 0 6px;
+	border-radius: var(--mrf-r-pill);
+	font-size: var(--mrf-fs-micro);
+	background: var(--mrf-hover);
+	color: var(--mrf-muted);
+	text-align: center;
+}
+
+.mrf-audit-act.is-delete,
+.mrf-audit-act.is-lock {
+	background: color-mix(in srgb, var(--mrf-danger) 12%, transparent);
+	color: var(--mrf-danger);
+}
+
+.mrf-audit-act.is-create,
+.mrf-audit-act.is-submit,
+.mrf-audit-act.is-restore {
+	background: color-mix(in srgb, var(--mrf-ok) 14%, transparent);
+	color: var(--mrf-ok);
+}
+
+.mrf-audit-what {
+	font-weight: var(--mrf-fw-medium);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.mrf-audit-detail {
+	color: var(--mrf-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+@media (max-width: 1023px) {
+	.mrf-auditrow {
+		grid-template-columns: 1fr auto;
+		grid-template-areas: "who act" "what what" "detail detail" "when when";
+		gap: 2px var(--mrf-sp-2);
+	}
+
+	.mrf-audit-who { grid-area: who; }
+	.mrf-audit-act { grid-area: act; justify-self: end; }
+	.mrf-audit-what { grid-area: what; white-space: normal; }
+	.mrf-audit-detail { grid-area: detail; white-space: normal; }
+	.mrf-audit-when { grid-area: when; }
+}
+
+/* 项目列表按客户分组：客户名作为小标题 */
+.mrf-grouphead {
+	display: flex;
+	align-items: baseline;
+	gap: var(--mrf-sp-2);
+	margin: var(--mrf-sp-3) 0 var(--mrf-sp-1);
+	padding-bottom: 4px;
+	border-bottom: 1px solid var(--mrf-line);
+}
+
+.mrf-grouphead:first-child {
+	margin-top: 0;
+}
+
+.mrf-grouphead b {
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
+}
+
+.mrf-grouphead span {
+	font-size: var(--mrf-fs-micro);
+	color: var(--mrf-muted);
+}
+
 /* 待办与逾期：行可点进项目；逾期天数标红，将至标黄 */
 .mrf-upcoming-item {
 	cursor: pointer;

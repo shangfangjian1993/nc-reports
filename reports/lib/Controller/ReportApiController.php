@@ -116,6 +116,8 @@ class ReportApiController extends BaseApiController {
 							new OA\Property(property: 'label', type: 'string', example: '第 49 周'),
 						]),
 						new OA\Property(property: 'myReport', type: 'object', nullable: true),
+						new OA\Property(property: 'prevPlan', type: 'array', items: new OA\Items(type: 'string'),
+							description: '上周周报的「计划事项」每行一条，供本周「其他推进」带入'),
 						new OA\Property(property: 'myLock', type: 'object'),
 						new OA\Property(property: 'mustReport', type: 'boolean'),
 						new OA\Property(property: 'team', type: 'object'),
@@ -198,13 +200,15 @@ class ReportApiController extends BaseApiController {
 		$depts = $this->deptBoard($projects, $members, ReportDuty::handedInReports($mustReportWeekReports), ReportDuty::handedInReports($mustReportPrevReports));
 		// 目标达成率的分子按整个部门算（全部成员，1.32.4）：以前按「我能看到的成员」算，
 		// 客户经理只看得到自己，「我的部门」达成率的分子就只剩本人投放，被严重低估
-		$orgDepts = $this->deptBoard([], $allMembers, ReportDuty::handedInReports($mustReportAllWeekReports));
+		$orgDepts = $this->deptBoard([], $allMembers, ReportDuty::handedInReports($mustReportAllWeekReports), [], false);
 
 		return new JSONResponse([
 			'week' => $this->weekPayloadEnd($week),
 			// 这份数据会回填到编辑表单，不能再脱敏：脱敏后的手机号/身份证
 			// 一旦被保存回去，原文就永久丢了。
 			'myReport' => $report?->toApi(),
+			// 上周的「计划事项」按行拆开：本周填「其他推进」时可以一键带入（上周说要做的，这周做了没）
+			'prevPlan' => $this->prevPlanLines($uid, $prevWeek),
 			'myLock' => ReportLock::describe($report, $me),
 			'mustReport' => Role::mustReport($me),
 			'team' => $team,
@@ -228,6 +232,26 @@ class ReportApiController extends BaseApiController {
 	}
 
 	/**
+	 * 上周周报「计划事项」的每一行（去掉空行）。
+	 *
+	 * @return string[]
+	 */
+	protected function prevPlanLines(string $uid, string $prevWeek): array {
+		$prev = $this->reportMapper->findByUserAndWeek($uid, $prevWeek);
+		if ($prev === null) {
+			return [];
+		}
+		$out = [];
+		foreach (preg_split('/\r?\n/', (string)$prev->getPlanText()) as $line) {
+			$line = trim($line);
+			if ($line !== '') {
+				$out[] = $line;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * 当前登录人所属部门。
 	 *
 	 * @return array{dept3: string, dept2: string, label: string}
@@ -248,7 +272,7 @@ class ReportApiController extends BaseApiController {
 	 * @param array<int, \OCA\MsflReport\Db\Report> $weekReports
 	 * @return array<int, array<string, mixed>>
 	 */
-	protected function deptBoard(array $projects, array $members, array $weekReports, array $prevReports = []): array {
+	protected function deptBoard(array $projects, array $members, array $weekReports, array $prevReports = [], bool $withTrend = true): array {
 		$rows = [];
 		$blank = static fn (string $id, string $name, int $level, string $parent): array => [
 			'id' => $id,
@@ -271,6 +295,8 @@ class ReportApiController extends BaseApiController {
 			'prevInvest' => 0,
 			'prevLease' => 0,
 			'prevSubmitted' => 0,
+			// 近 8 周每周投放（旧的在前），给部门看板画迷你趋势图；数据不足时前端不画
+			'trend' => [],
 		];
 
 		foreach (Org::tree() as $l2) {
@@ -336,6 +362,32 @@ class ReportApiController extends BaseApiController {
 				$rows[$k]['projectCount']++;
 				$rows[$k][$bucket . 'Count']++;
 				$rows[$k][$bucket . 'Amount'] += $amount;
+			}
+		}
+
+		// 近 8 周趋势：每周按部门聚合投放，拼到每行（与 weekInvest 同口径：只认正式提交、只算应交的人）
+		if ($withTrend && $members !== []) {
+			$weeks = array_reverse(Week::recent(8));
+			$byWeek = [];
+			foreach ($this->reportMapper->findSubmittedBetween($weeks[0]['key'], $weeks[count($weeks) - 1]['key']) as $r) {
+				$byWeek[(string)$r->getWeekKey()][] = $r;
+			}
+			foreach ($weeks as $w) {
+				foreach (ReportDuty::deptInvest($members, $byWeek[$w['key']] ?? []) as $id => $agg) {
+					if (isset($rows[$id])) {
+						$rows[$id]['trend'][] = ['week' => $w['key'], 'invest' => $agg['weekInvest']];
+					}
+				}
+			}
+			// 没有数据的周也要占位，保证每行 trend 长度一致
+			foreach ($rows as $id => $r) {
+				$have = array_column($r['trend'], 'week');
+				foreach ($weeks as $w) {
+					if (!in_array($w['key'], $have, true)) {
+						$rows[$id]['trend'][] = ['week' => $w['key'], 'invest' => 0];
+					}
+				}
+				usort($rows[$id]['trend'], static fn (array $a, array $b): int => strcmp($a['week'], $b['week']));
 			}
 		}
 

@@ -2838,3 +2838,31 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 
 验证：248 tests / 912 assertions；sanity 全过；permcheck 1603/1603；gm 全部宽度无溢出；
 staging 实测 upcoming 接口 gm 4 逾期 / am 0 逾期（权限隔离正确）。
+
+## 59. 1.43.0 功能补齐：趋势、填写减负、操作记录、按客户看项目（2026-12-08）
+
+用户决定：导出不做；功能都做完再开始测试。本轮把需求审查里剩余的项全部补上。
+
+### 近 8 周趋势（部门看板）
+- `deptBoard()` 每行加 `trend: [{week, invest}×8]`，用新加的 `ReportMapper::findSubmittedBetween()`
+  一次查询 8 周，按周调 `ReportDuty::deptInvest` 聚合（与本周投放同口径）。
+- 前端 `trendBars()`：在本周投放数字下方画 8 根小柱子，当前周高亮；不足 3 周有数据时不画。
+- `$orgDepts` 那次调用传 `withTrend=false`，不多查。
+
+### 上周计划 → 本周「其他推进」候选
+- dashboard 加 `prevPlan: string[]`（上周周报 planText 按行拆）。
+- 周报表单「其他推进」上方列出上周计划事项，点一下带入 doneText（事项 + 要做的事），
+  带入后变灰不可再点。
+
+### 操作记录（设置页第三个 tab）
+- `GET /api/v1/audit/recent?limit&offset`：全局审计，仅 canConfigure，60 次/分限流。
+  实体 id 换成可读名（项目名 / 周次）。
+- 设置页新增「操作记录」tab：时间 | 人 | 动作 | 对象 | 说明，动作按类型着色，「更多」分页。
+- 手机端改为两行布局。
+
+### 按客户看项目
+- 项目列表排序加「按客户」：同一客户的项目归到一组，客户名作小标题（含项目数）；
+  没填客户的归「未填客户」。
+
+验证：248 tests / 912 assertions；sanity 全过；permcheck 1603/1603；gm/am 全部宽度无溢出；
+staging 实测 trend 8 点 / audit 权限隔离正确。

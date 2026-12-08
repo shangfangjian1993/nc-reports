@@ -14,7 +14,7 @@ import { esc } from '../utils/helpers';
 import { CAN, ME, MULTI, MUST_REPORT, MY_DEPT_LABEL, myDeptPath, roleNames, scopeTag, view } from './01-shell';
 import { api, setToolbar, toast, url, loadError } from './04-utils';
 import { pill } from './05-constants';
-import { bindDoneTasks, bindPlanActions, bindReportForm, bindRows, block, fillRows, loadHistory, loadTeam, nextWeekActions, reportStepsHtml, rowsField } from './09-row-editor';
+import { bindDoneTasks, bindPlanActions, bindPrevPlan, bindReportForm, bindRows, block, fillRows, loadHistory, loadTeam, nextWeekActions, reportStepsHtml, rowsField } from './09-row-editor';
 export function renderReports() {
 	view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
 	api('/api/v1/dashboard').then(function (data?: any) {
@@ -70,6 +70,18 @@ export function renderReports() {
 			leaseBody += '<div class="mrf-chips">';
 			done.forEach(function (t?: any, i?: any) {
 				leaseBody += '<button type="button" class="mrf-chip as-btn" data-pull="' + i + '">' + esc(t.title) + '</button>';
+			});
+			leaseBody += '</div></div>';
+		}
+		// 上周的计划事项：本周「其他推进」的候选（上周说要做的，这周做了就带进来）
+		var prevPlan = data.prevPlan || [];
+		if (prevPlan.length) {
+			leaseBody += '<div class="mrf-pullbar is-prev"><span>上周计划 <b>' + prevPlan.length + '</b> 项，做了的可以带入「其他推进」</span>';
+			leaseBody += '<div class="mrf-chips">';
+			prevPlan.forEach(function (line?: any, i?: any) {
+				var cells = String(line).split('	');
+				var label = (cells[0] || '') + (cells[1] ? '：' + cells[1] : '');
+				leaseBody += '<button type="button" class="mrf-chip as-btn" data-plan-done="' + i + '">' + esc(label) + '</button>';
 			});
 			leaseBody += '</div></div>';
 		}
@@ -158,6 +170,7 @@ export function renderReports() {
 		bindRows();
 		bindReportForm(week.key, data.myLock, report, week);
 		bindDoneTasks(done);
+		bindPrevPlan(data.prevPlan || []);
 		bindPlanActions(nextActs);
 		loadHistory();
 		if (CAN.team) {

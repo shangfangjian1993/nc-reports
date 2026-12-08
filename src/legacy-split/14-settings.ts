@@ -50,10 +50,10 @@ export function renderSettings() {
 }
 function settingsTab() {
 	var m = /[?&]tab=([a-z]+)/.exec(window.location.search || '');
-	if (m && m[1] === 'members') {
-		MEM.tab = 'members';
+	if (m && (m[1] === 'members' || m[1] === 'audit')) {
+		MEM.tab = m[1];
 	}
-	return MEM.tab === 'members' ? 'members' : 'structure';
+	return (MEM.tab === 'members' || MEM.tab === 'audit') ? MEM.tab : 'structure';
 }
 export function leafTotal(tree?: any) {
 	var n = 0;
@@ -164,6 +164,7 @@ export function paintSettings() {
 	var nav = '<div class="mrf-setnav" role="tablist">'
 		+ '<button type="button" class="mrf-setnav-btn' + (MEM.tab === 'structure' ? ' is-active' : '') + '" data-tab="structure">部门与岗位</button>'
 		+ '<button type="button" class="mrf-setnav-btn' + (MEM.tab === 'members' ? ' is-active' : '') + '" data-tab="members">人员归属</button>'
+		+ '<button type="button" class="mrf-setnav-btn' + (MEM.tab === 'audit' ? ' is-active' : '') + '" data-tab="audit">操作记录</button>'
 		+ '</div>';
 
 	// 二级标签与保存动作同一条工具条：避免页面顶部叠两条横幅
@@ -179,17 +180,84 @@ export function paintSettings() {
 		+ '<div class="mrf-setpane" data-pane="structure"' + (MEM.tab === 'structure' ? '' : ' hidden') + '>'
 		+ html + '</div>'
 		+ '<div class="mrf-setpane" data-pane="members"' + (MEM.tab === 'members' ? '' : ' hidden') + '>'
-		+ memberPane() + '</div>';
+		+ memberPane() + '</div>'
+		+ '<div class="mrf-setpane" data-pane="audit"' + (MEM.tab === 'audit' ? '' : ' hidden') + '>'
+		+ auditPane() + '</div>';
 
 	bindSetNav();
 	syncSetHead();
 	bindSettings();
 	bindMembers();
+	if (MEM.tab === 'audit') {
+		loadAudit();
+	}
 	// 人员表初次渲染后画一次分页器（人数多才有分页器，人数少就留空）
 	refreshMem();
 }
+/**
+ * 操作记录面板：最近谁改了什么（全局审计，仅可配置者）。
+ */
+function auditPane() {
+	return '<section class="mrf-panel"><div class="mrf-panel-head"><h2>操作记录<span class="mrf-count">谁、什么时候、改了什么</span></h2>'
+		+ '<span class="mrf-ph-right"><button type="button" class="mrf-btn ghost sm" id="audit-more" hidden>更多</button></span></div>'
+		+ '<div class="mrf-panel-body"><div id="mrf-audit" class="mrf-audit"><span class="mrf-muted">加载中…</span></div></div></section>';
+}
+
+var AUDIT_OFFSET = 0;
+
+function auditActionLabel(action?: any) {
+	return ({
+		create: '新建', update: '修改', delete: '删除', restore: '恢复',
+		submit: '提交', save: '保存', unlock: '退回', lock: '封存',
+		reauth: '身份验证'
+	} as any)[action] || action || '';
+}
+
+function auditRowHtml(r?: any) {
+	var t = new Date((r.createdAt || 0) * 1000);
+	var when = t.toLocaleDateString('zh-CN', {month: '2-digit', day: '2-digit'}) + ' ' + t.toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'});
+	var who = r.actorName || r.actorId || '—';
+	return '<div class="mrf-auditrow">'
+		+ '<span class="mrf-audit-when">' + esc(when) + '</span>'
+		+ '<b class="mrf-audit-who">' + esc(who) + '</b>'
+		+ '<span class="mrf-audit-act is-' + esc(r.action) + '">' + esc(auditActionLabel(r.action)) + '</span>'
+		+ '<span class="mrf-audit-what">' + esc(r.target || '') + '</span>'
+		+ (r.detail && r.detail !== r.target ? '<span class="mrf-audit-detail">' + esc(r.detail) + '</span>' : '')
+		+ '</div>';
+}
+
+function loadAudit() {
+	var box = document.getElementById('mrf-audit') as HTMLElement;
+	if (!box) {
+		return;
+	}
+	api('/api/v1/audit/recent?limit=50&offset=' + AUDIT_OFFSET).then(function (data?: any) {
+		var rows = data.rows || [];
+		if (!rows.length && AUDIT_OFFSET === 0) {
+			box.innerHTML = '<span class="mrf-muted">还没有操作记录。</span>';
+			return;
+		}
+		var html = rows.map(auditRowHtml).join('');
+		if (AUDIT_OFFSET === 0) {
+			box.innerHTML = html;
+		} else {
+			box.insertAdjacentHTML('beforeend', html);
+		}
+		var more = document.getElementById('audit-more') as HTMLButtonElement;
+		if (more) {
+			more.hidden = !data.hasMore;
+			more.onclick = function () {
+				AUDIT_OFFSET += 50;
+				loadAudit();
+			};
+		}
+	}).catch(function (err?: any) {
+		box.innerHTML = '<span class="mrf-muted">加载失败：' + esc(err.message) + '</span>';
+	});
+}
+
 function switchSetTab(tab?: any) {
-	tab = tab === 'members' ? 'members' : 'structure';
+	tab = (tab === 'members' || tab === 'audit') ? tab : 'structure';
 	if (tab === MEM.tab) {
 		return;
 	}
@@ -202,7 +270,7 @@ function switchSetTab(tab?: any) {
 		pane.hidden = pane.dataset.pane !== tab;
 	});
 	try {
-		var next = window.location.pathname + (tab === 'members' ? '?tab=members' : '');
+		var next = window.location.pathname + (tab === 'structure' ? '' : '?tab=' + tab);
 		window.history.replaceState(null, '', next);
 	} catch (e) {
 		// 沙箱里改不了地址就算了
@@ -212,6 +280,9 @@ function bindSetNav() {
 	view.querySelectorAll('.mrf-setnav-btn').forEach(function (btn?: any) {
 		btn.addEventListener('click', function () {
 			switchSetTab(btn.dataset.tab);
+			if (btn.dataset.tab === 'audit') {
+				loadAudit();
+			}
 		});
 	});
 	view.querySelectorAll('[data-wizard-tab]').forEach(function (btn?: any) {
