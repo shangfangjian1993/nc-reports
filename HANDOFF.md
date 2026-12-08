@@ -2707,3 +2707,20 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 
 `scripts/permcheck.sh` / `staging_lib.py` 也补了二次认证支持（`Client.reauth()`，成功一次即复用，
 避免撞 10 次/300 秒限流）。
+
+## 53. 1.38.3–1.38.6 生产部署（2026-12-08）
+
+首次把 1.33.9 之后的所有改动部署到生产（QNAP），并在此过程中修掉 3 个只有真实实例才会暴露的问题。
+
+- 部署：`scripts/deploy.sh`（备份 → 原子换目录 → occ upgrade → 重启容器 → md5 核对 → 版本确认），
+  最终 **reports 1.38.6**；`scripts/verify.sh` 17 项全过；旧路径 `/api/...` 已 404。
+- 部署后冒烟发现并修复：
+  1. `OCP\Server::getContainer()` 不存在（见 §52-1）；
+  2. `#[PublicPage]` / `#[NoCSRFRequired]` **没有对应的 use 语句**，属性被解析成不存在的短类名而静默失效 →
+     健康探针匿名访问一直 401。已补 use。
+  3. `OC\Server::getDatabaseConnection()` / `getRedisFactory()` 在 NC 35 已移除 →
+     探针 500。改用 `OCP\Server::get(IDBConnection::class)` 与 `ICacheFactory::createDistributed()`，
+     并把 `catch (\Exception)` 改成 `catch (\Throwable)`。
+- 现在匿名探针可用：`/api/v1/health`、`/api/v1/ready` → 200（db/redis/config 全 ok）。
+- SSH 免密：为部署脚本生成了 ed25519 密钥并加入 NAS 的 authorized_keys；
+  由于沙箱的 passwd home 不可写，ssh 配置文件通过 PATH 里的 ssh 包装器显式指定（`~/.dsh-ssh/`）。

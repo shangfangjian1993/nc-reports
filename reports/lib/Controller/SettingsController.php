@@ -17,6 +17,8 @@ use OCA\MsflReport\Service\Settings;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IGroupManager;
@@ -317,7 +319,7 @@ class SettingsController extends Controller {
 	 * 公开健康检查（/api/health）：无需登录，供 K8s/负载均衡探活。
 	 * 检查：DB 连通性、Redis 可用、配置可读。
 	 */
-	#[NoAdminRequired]
+	#[PublicPage]
 	#[NoCSRFRequired]
 	public function publicHealth(): JSONResponse {
 		$checks = [
@@ -325,29 +327,11 @@ class SettingsController extends Controller {
 			'redis' => false,
 			'config' => false,
 		];
-		// DB
-		try {
-			$conn = \OC::$server->getDatabaseConnection();
-			$conn->executeQuery('SELECT 1');
-			$checks['db'] = true;
-		} catch (\Exception) {
-			// 探针语义：检查失败就当这一项不可用，不向上抛
-		}
-		// Redis
-		try {
-			$redis = \OC::$server->getRedisFactory()->get('ratelimit');
-			$redis->ping();
-			$checks['redis'] = true;
-		} catch (\Exception) {
-			// 探针语义：检查失败就当这一项不可用，不向上抛
-		}
-		// 配置
-		try {
-			\OCA\MsflReport\Service\Settings::config();
-			$checks['config'] = true;
-		} catch (\Exception) {
-			// 探针语义：检查失败就当这一项不可用，不向上抛
-		}
+		// 探针语义：检查失败就当这一项不可用，不向上抛。
+		// 必须走公开 API：OC\Server 的 getDatabaseConnection / getRedisFactory 在 NC 35 已移除。
+		$checks['db'] = $this->probeDb() === null;
+		$checks['redis'] = $this->probeRedis() === null;
+		$checks['config'] = $this->probeConfig() === null;
 
 		$allOk = $checks['db'] && $checks['redis'] && $checks['config'];
 		return new JSONResponse([
@@ -361,26 +345,13 @@ class SettingsController extends Controller {
 	 * 就绪检查（/api/ready）：更严格，DB + Redis 必须都通，否则 503。
 	 * 用于 K8s readiness probe：Pod 就绪后才接流量。
 	 */
-	#[NoAdminRequired]
+	#[PublicPage]
 	#[NoCSRFRequired]
 	public function readiness(): JSONResponse {
-		$checks = [];
-		// DB
-		try {
-			$conn = \OC::$server->getDatabaseConnection();
-			$conn->executeQuery('SELECT 1');
-			$checks['db'] = 'ok';
-		} catch (\Exception $e) {
-			$checks['db'] = 'fail: ' . $e->getMessage();
-		}
-		// Redis
-		try {
-			$redis = \OC::$server->getRedisFactory()->get('ratelimit');
-			$redis->ping();
-			$checks['redis'] = 'ok';
-		} catch (\Exception $e) {
-			$checks['redis'] = 'fail: ' . $e->getMessage();
-		}
+		$checks = [
+			'db' => $this->probeDb() ?? 'ok',
+			'redis' => $this->probeRedis() ?? 'ok',
+		];
 
 		$ready = $checks['db'] === 'ok' && $checks['redis'] === 'ok';
 		return new JSONResponse([
@@ -388,6 +359,37 @@ class SettingsController extends Controller {
 			'checks' => $checks,
 			'timestamp' => time(),
 		], $ready ? Http::STATUS_OK : Http::STATUS_SERVICE_UNAVAILABLE);
+	}
+
+	/** 探针：数据库连通。成功返回 null，失败返回原因。 */
+	private function probeDb(): ?string {
+		try {
+			\OCP\Server::get(\OCP\IDBConnection::class)->executeQuery('SELECT 1');
+			return null;
+		} catch (\Throwable $e) {
+			return 'fail: ' . $e->getMessage();
+		}
+	}
+
+	/** 探针：分布式缓存（生产是 Redis）可读写。 */
+	private function probeRedis(): ?string {
+		try {
+			$cache = \OCP\Server::get(\OCP\ICacheFactory::class)->createDistributed('reports-health');
+			$cache->set('ping', '1', 5);
+			return $cache->get('ping') === '1' ? null : 'fail: 读写不一致';
+		} catch (\Throwable $e) {
+			return 'fail: ' . $e->getMessage();
+		}
+	}
+
+	/** 探针：应用配置可读。 */
+	private function probeConfig(): ?string {
+		try {
+			\OCA\MsflReport\Service\Settings::config();
+			return null;
+		} catch (\Throwable $e) {
+			return 'fail: ' . $e->getMessage();
+		}
 	}
 
 	private function rosterOut(): array {
