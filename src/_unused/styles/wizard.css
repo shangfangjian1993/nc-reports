@@ -37,7 +37,7 @@
 
 .mrf-step.is-active {
 	background: var(--mrf-primary);
-	color: #fff;
+	color: var(--mrf-primary-ink);
 }
 
 .mrf-step.is-active:hover {
@@ -66,7 +66,7 @@
 
 .mrf-step.is-active .mrf-step-no {
 	background: rgba(255,255,255,.3);
-	color: #fff;
+	color: var(--mrf-primary-ink);
 }
 
 .mrf-step-text {
@@ -94,8 +94,8 @@
 }
 
 .mrf-autosave.is-pending {
-	background: var(--mrf-warning-soft);
-	color: var(--mrf-warning);
+	background: var(--mrf-warn-soft);
+	color: var(--mrf-warn-text);
 }
 
 .mrf-autosave.is-saving {
@@ -167,7 +167,7 @@
 	font-size: var(--mrf-fs-aux);
 	font-weight: var(--mrf-fw-medium);
 	background: var(--mrf-primary);
-	color: #fff;
+	color: var(--mrf-primary-ink);
 }
 
 /* ============================================================
@@ -415,7 +415,7 @@
 	padding: 0 8px;
 	border-radius: var(--mrf-r);
 	background: var(--mrf-primary);
-	color: #fff;
+	color: var(--mrf-primary-ink);
 	font-size: var(--mrf-fs-aux);
 	font-weight: var(--mrf-fw-medium);
 }
@@ -604,8 +604,8 @@
 }
 
 .mrf-autosave.is-pending {
-	background: var(--mrf-warning-soft);
-	color: var(--mrf-warning);
+	background: var(--mrf-warn-soft);
+	color: var(--mrf-warn-text);
 }
 
 .mrf-autosave.is-saving {

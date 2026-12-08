@@ -1,14 +1,10 @@
 /* ============================================================
    Main CSS Entry Point
-   Import order matters: tokens → base → layout → components → tables → wizard → reauth → mobile → print
+   现行视觉来源是 reports/css/style.css（预览壳、回退加载、门禁检查都以它为准），
+   构建时原样带入，避免与 src 内副本漂移。reauth.css 是 P1 新增、仅存在于 src 的浮层样式。
+   1.39–1.48 期间漂移的旧模块已挪到 src/_unused/styles/，不再参与构建。
+   加载顺序仍由 main.php 保证：tokens → app → ui。
    ============================================================ */
 
-@import './tokens.css';
-@import './base.css';
-@import './layout.css';
-@import './components.css';
-@import './tables.css';
-@import './wizard.css';
+@import '../../reports/css/style.css';
 @import './reauth.css';
-@import './mobile.css';
-@import './print.css';

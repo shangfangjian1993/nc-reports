@@ -12,7 +12,7 @@
 	border-radius: var(--mrf-r);
 	border: 1px solid transparent;
 	background: var(--mrf-primary);
-	color: #fff;
+	color: var(--mrf-primary-ink);
 	font-size: var(--mrf-fs);
 	font-weight: var(--mrf-fw-medium);
 	font-family: inherit;
@@ -55,13 +55,13 @@
 }
 
 .mrf-btn.danger {
-	background: var(--mrf-danger);
-	border-color: var(--mrf-danger);
-	color: #fff;
+	background: var(--mrf-danger-solid);
+	border-color: var(--mrf-danger-solid);
+	color: var(--mrf-danger-ink);
 }
 
 .mrf-btn.danger:hover {
-	background: color-mix(in srgb, var(--mrf-danger) 85%, #000);
+	background: color-mix(in srgb, var(--mrf-danger-solid) 85%, #000);
 }
 
 .mrf-btn.sm {

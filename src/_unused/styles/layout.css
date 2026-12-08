@@ -410,7 +410,7 @@
 
 .mrf-pill.ok { background: var(--mrf-ok-soft); color: var(--mrf-ok-text); }
 .mrf-pill.info { background: var(--mrf-primary-soft); color: var(--mrf-primary); }
-.mrf-pill.wait { background: var(--mrf-warning-soft); color: var(--mrf-warning); }
+.mrf-pill.wait { background: var(--mrf-warn-soft); color: var(--mrf-warn-text); }
 .mrf-pill.mute { background: var(--mrf-fill); color: var(--mrf-muted); }
 .mrf-pill.danger { background: var(--mrf-danger-soft); color: var(--mrf-danger); }
 

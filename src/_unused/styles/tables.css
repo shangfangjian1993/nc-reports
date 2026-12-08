@@ -382,8 +382,8 @@
 }
 
 .mrf-tagx.wait {
-	background: var(--mrf-warning-soft);
-	color: var(--mrf-warning);
+	background: var(--mrf-warn-soft);
+	color: var(--mrf-warn-text);
 }
 
 .mrf-tagx.danger {
@@ -442,7 +442,7 @@
 
 .mrf-toast.is-error {
 	background: var(--mrf-danger-solid);
-	color: #fff;
+	color: var(--mrf-danger-ink);
 }
 
 .mrf-toast.is-out {
