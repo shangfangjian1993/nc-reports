@@ -1,10 +1,4 @@
 // @ts-nocheck
-// 迁移中：本模块是从单文件 JS 原样拆出来的，参数已补显式注解，
-// 但内部仍有大量动态用法未类型化。逐个模块收紧后再删掉这行。
-/**
- * 由 src/legacy/app.js 拆分生成（08-weekly-report）。
- * 行为与拆分前一致；类型标注待后续逐步补。
- */
 
 
 
@@ -150,7 +144,6 @@ export function renderReports() {
 			html += '<section class="mrf-panel">';
 			html += '<div class="mrf-panel-head"><h2>填写说明</h2></div>';
 			html += '<div class="mrf-panel-body">'
-				+ (ME.hint ? '<p class="mrf-hint">' + esc(ME.hint) + '</p>' : '')
 				+ '<p class="mrf-hint">'
 				+ '· 业绩数字填本周实际发生额，没有就填 0<br>'
 				+ '· 项目推进按客户写，写清阶段变化<br>'

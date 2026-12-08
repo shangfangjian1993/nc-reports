@@ -1,10 +1,4 @@
 // @ts-nocheck
-// 迁移中：本模块是从单文件 JS 原样拆出来的，参数已补显式注解，
-// 但内部仍有大量动态用法未类型化。逐个模块收紧后再删掉这行。
-/**
- * 由 src/legacy/app.js 拆分生成（15-members）。
- * 行为与拆分前一致；类型标注待后续逐步补。
- */
 
 
 
@@ -33,11 +27,6 @@ export function memberPane() {
 	var html = '<section class="mrf-panel">';
 	html += '<div class="mrf-panel-head"><h2>人员归属<span class="mrf-count">谁能看到谁的数据，就靠这里定</span></h2></div>';
 	html += '<div class="mrf-panel-body">';
-	html += '<p class="mrf-hint"><b>部门</b>写 Nextcloud 部门组（成员池、信审组、管理员组、旧岗位组都不会被改）；'
-		+ '<b>岗位</b>存在应用的岗位表，一个人可以<b>兼任多个岗位</b>，每条岗位自带范围，权限取并集：'
-		+ '「区域总监」范围是省，「业务主管 / 客户经理」范围是三级部门，「总经理 / 助理 / 运营 / 渠道」全辖。'
-		+ (CAN_EDIT_ROLES ? '' : '<b>岗位只有系统管理员能改</b>，这里只能调部门。')
-		+ '没有岗位记录的成员按客户经理算。系统管理员由 Nextcloud 管理员账号决定。</p>';
 
 	// 统计条去掉（1.32.4）：总数 / 未归部门 / 未分岗位 / 不在成员池 就是下面筛选按钮上的数字，只留那一处
 
@@ -693,9 +682,6 @@ export function impactHtml(imp?: any) {
 	});
 	var html = rows ? '<div class="mrf-dist">' + rows + '</div>'
 		: '<p class="mrf-hint">成员池里还没有人。先把人加进「成员池」里的组，或改这里的组名去对上已有的组。</p>';
-	if (rows) {
-		html += '<p class="mrf-hint">兼岗的人在每个岗位下各算一次。</p>';
-	}
 	if (imp && imp.orphanProjects && imp.orphanProjects.length) {
 		html += '<p class="mrf-warnline">有 ' + imp.orphanProjects.length + ' 个项目的部门编码已不在配置里，'
 			+ '这些项目会从部门看板掉到「未分配」：'

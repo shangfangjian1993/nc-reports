@@ -1,10 +1,4 @@
 // @ts-nocheck
-// 迁移中：本模块是从单文件 JS 原样拆出来的，参数已补显式注解，
-// 但内部仍有大量动态用法未类型化。逐个模块收紧后再删掉这行。
-/**
- * 由 src/legacy/app.js 拆分生成（14-settings）。
- * 行为与拆分前一致；类型标注待后续逐步补。
- */
 
 
 
@@ -80,8 +74,6 @@ export function paintSettings() {
 		+ cfg.tree.length + ' 个二级 / ' + leafTotal(cfg.tree) + ' 个三级</span></h2>'
 		+ '<span class="mrf-scopetag">' + (shared!.SET.custom ? '已自定义' : '出厂默认') + '</span></div>';
 	html += '<div class="mrf-panel-body">';
-	html += '<p class="mrf-hint">三级部门右侧的编码会写进项目数据，<b>改名安全、编码锁死</b>。新增部门编码留空会自动生成。'
-		+ '组名里出现部门名（如「湖北一部」）就能自动把人归到该部门。</p>';
 	html += '<div class="mrf-field"><label>一级部门名称</label>'
 		+ '<input type="text" id="set-root" value="' + esc(cfg.root) + '" maxlength="40" placeholder="例如：华中业务部"></div>';
 	html += '<div class="mrf-l2list">';
@@ -96,7 +88,6 @@ export function paintSettings() {
 	html += '<div class="mrf-panel-head"><h2>成员池与信审组</h2>'
 		+ '<span class="mrf-scopetag">岗位已改存岗位表</span></div>';
 	html += '<div class="mrf-panel-body">';
-	html += '<p class="mrf-hint">1.32 起<b>岗位不再看组名</b>：岗位在「人员归属」里逐条增删（可兼岗，只有系统管理员能改）。</p>';
 	// 「旧岗位组名」折叠块去掉（1.33.0）：1.32.5 已删 org_config.roleGroups 与 occ 导入命令，后端不再接收该字段
 	html += '<div class="mrf-three mrf-set-people">';
 	html += '<div class="mrf-field"><label>成员池<span class="mrf-tip">谁能进应用</span></label>'
@@ -111,8 +102,6 @@ export function paintSettings() {
 	html += '<div class="mrf-panel-head"><h2>周投放目标</h2>'
 		+ '<span class="mrf-scopetag">按部门设，看板算达成率</span></div>';
 	html += '<div class="mrf-panel-body">';
-	html += '<p class="mrf-hint">给每个三级部门设一个每周投放目标（万元），概览上会显示「本周投放 / 目标」的达成率。'
-		+ '留空表示不设目标，不参与达成率计算。省那一行是本省合计，只读。</p>';
 	html += '<div class="mrf-targets">';
 	cfg.tree.forEach(function (l2?: any) {
 		var sum = 0;

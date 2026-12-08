@@ -1,10 +1,4 @@
 // @ts-nocheck
-// 迁移中：本模块是从单文件 JS 原样拆出来的，参数已补显式注解，
-// 但内部仍有大量动态用法未类型化。逐个模块收紧后再删掉这行。
-/**
- * 由 src/legacy/app.js 拆分生成（06-dashboard）。
- * 行为与拆分前一致；类型标注待后续逐步补。
- */
 
 
 
@@ -210,9 +204,6 @@ function submitProgress(team?: any, depts?: any, gapData?: any) {
 		+ '</span></div>';
 	html += '<div class="mrf-panel-body">';
 	html += '<div class="mrf-bar"><i style="width:' + pct + '%"></i></div>';
-	if (done === total) {
-		html += '<p class="mrf-hint mrf-sp-hint">全部已提交，本周汇报收齐了。</p>';
-	}
 
 	// 部门维度：谁没交，按省分组、省下列三级部门（1.32.2）。
 	// 省行就是本省合计（已含下属各部），三级部门只是明细，两层不相加；

@@ -1,10 +1,4 @@
 // @ts-nocheck
-// 迁移中：本模块是从单文件 JS 原样拆出来的，参数已补显式注解，
-// 但内部仍有大量动态用法未类型化。逐个模块收紧后再删掉这行。
-/**
- * 由 src/legacy/app.js 拆分生成（13-wizard）。
- * 行为与拆分前一致；类型标注待后续逐步补。
- */
 
 
 
@@ -62,7 +56,7 @@ export function wizardHtml() {
 	];
 	var html = '<div class="mrf-wizard">';
 	html += '<div class="mrf-wizard-head"><b>三步把应用用起来</b>'
-		+ '<span class="mrf-hint">第一步在这里改，后两步在「人员归属」里逐人处理。</span></div>';
+		+ '</div>';
 	html += '<ol class="mrf-wizard-steps">';
 	steps.forEach(function (s?: any) {
 		html += '<li class="' + (s.ok ? 'is-ok' : '') + '">';
