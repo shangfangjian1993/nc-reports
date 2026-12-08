@@ -393,9 +393,8 @@
    无边框、无背景、无圆角、无阴影 —— 层次靠留白与分隔线。 */
 
 .mrf-panel {
-	/* 卡片式：浅底 + 圆角 + 微阴影（跟 Nextcloud 原生应用的卡片一致）。
-	   原来透明 + 底部细线，页面平、碎，没有层次。 */
-	padding: var(--mrf-sp-5);
+	/* SaaS 卡片：纯底 + 圆角 + 极淡阴影，靠留白和层次分组 */
+	padding: var(--mrf-sp-6);
 	border: 0;
 	border-radius: var(--mrf-r-card);
 	background: var(--mrf-card-bg);
@@ -470,8 +469,13 @@
 	align-items: flex-start;
 	justify-content: space-between;
 	gap: var(--mrf-sp-3);
-	padding: 9px 0;
-	border-top: 1px solid color-mix(in srgb, var(--mrf-line) 65%, transparent);
+	padding: 10px var(--mrf-sp-1);
+	border-top: 0;
+	transition: background .12s var(--mrf-ease);
+}
+
+.mrf-simple-item:hover {
+	background: var(--mrf-hover);
 }
 
 .mrf-simple-item:first-child {
@@ -584,9 +588,14 @@
 	grid-template-columns: 92px 72px 48px minmax(0, 1fr) minmax(0, 1.4fr);
 	gap: var(--mrf-sp-2);
 	align-items: baseline;
-	padding: 7px 0;
-	border-top: 1px solid color-mix(in srgb, var(--mrf-line) 65%, transparent);
+	padding: 9px var(--mrf-sp-1);
+	border-top: 0;
 	font-size: var(--mrf-fs-aux);
+	transition: background .12s var(--mrf-ease);
+}
+
+.mrf-auditrow:hover {
+	background: var(--mrf-hover);
 }
 
 .mrf-auditrow:first-child {
@@ -867,9 +876,9 @@
 
 .mrf-kpi b {
 	display: block;
-	font-size: var(--mrf-fs-xl);
-	font-weight: var(--mrf-fw-medium);
-	line-height: 1.25;
+	font-size: var(--mrf-fs-kpi);
+	font-weight: var(--mrf-fw-semibold);
+	line-height: 1.2;
 }
 
 .mrf-kpi b small {
@@ -1076,12 +1085,17 @@
 	align-items: center;
 	gap: var(--mrf-sp-4);
 	height: var(--mrf-h-row);
-	padding: 0 var(--mrf-sp-2);
+	padding: 0 var(--mrf-sp-3);
 	margin: 0;
-	border-top: 1px solid var(--mrf-line);
-	border-radius: 0;
+	border-top: 0;
+	border-radius: var(--mrf-r-sm);
 	cursor: pointer;
 	transition: background .12s var(--mrf-ease);
+}
+
+/* SaaS：行与行之间没有线，鼠标移上去才高亮（Linear / Height 的做法） */
+.mrf-prow:hover {
+	background: var(--mrf-hover);
 }
 
 .mrf-prow-owner {

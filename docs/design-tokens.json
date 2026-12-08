@@ -31,9 +31,9 @@
    "name": "--mrf-card-bg",
    "category": "color",
    "group": "颜色：底 / 字 / 线",
-   "value": "color-mix(in srgb, var(--mrf-bg) 96%, var(--mrf-ink))",
+   "value": "var(--mrf-bg)",
    "nc": "",
-   "resolved": "明暗两色模式下都比页面底深一丁点",
+   "resolved": "跟页面底一致，靠阴影分层",
    "usage": "卡片底色（面板、侧栏卡片）"
   },
   {
@@ -62,6 +62,15 @@
    "nc": "--color-border",
    "resolved": "#ededed",
    "usage": "分隔线、表格线"
+  },
+  {
+   "name": "--mrf-line-soft",
+   "category": "color",
+   "group": "颜色：底 / 字 / 线",
+   "value": "color-mix(in srgb, var(--mrf-line) 55%, transparent)",
+   "nc": "",
+   "resolved": "比分隔线淡 45%",
+   "usage": "发丝线：SaaS 的 hairline（表行、卡片内分隔）"
   },
   {
    "name": "--mrf-border",
@@ -427,9 +436,9 @@
    "name": "--mrf-shadow-card",
    "category": "effect",
    "group": "遮罩 / 阴影 / 聚焦",
-   "value": "0 1px 2px var(--mrf-shadow-color), 0 2px 8px var(--mrf-shadow-color)",
+   "value": "0 1px 3px color-mix(in srgb, var(--mrf-shadow-color) 14%, transparent), 0 1px 2px color-mix(in srgb, var(--mrf-shadow-color) 8%, transparent)",
    "nc": "",
-   "resolved": "0 1px 2px rgba(77,77,77,.5), 0 2px 8px rgba(77,77,77,.5)",
+   "resolved": "0 1px 3px rgba(77,77,77,.07), 0 1px 2px rgba(77,77,77,.04)",
    "usage": "卡片阴影（面板、弹层，有方向感的层次）"
   },
   {
@@ -553,18 +562,18 @@
    "name": "--mrf-fs",
    "category": "typography",
    "group": "字体",
-   "value": "var(--default-font-size, 15px)",
+   "value": "var(--default-font-size, 16px)",
    "nc": "--default-font-size",
-   "resolved": "15px",
+   "resolved": "16px",
    "usage": "正文、导航、按钮、输入框"
   },
   {
    "name": "--mrf-fs-h",
    "category": "typography",
    "group": "字体",
-   "value": "16px",
+   "value": "17px",
    "nc": null,
-   "resolved": "16px",
+   "resolved": "17px",
    "usage": "区块标题（settings-subsection__name）"
   },
   {
@@ -607,10 +616,10 @@
    "name": "--mrf-fs-kpi",
    "category": "typography",
    "group": "字体",
-   "value": "28px",
+   "value": "32px",
    "nc": null,
-   "resolved": "28px",
-   "usage": "概览 KPI 主数字"
+   "resolved": "32px",
+   "usage": "概览 KPI 主数字（SaaS：大而半粗）"
   },
   {
    "name": "--mrf-fw-regular",

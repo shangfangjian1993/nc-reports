@@ -2908,3 +2908,28 @@ staging 实测 trend 8 点 / audit 权限隔离正确。
 
 验证：248 tests / 912 assertions；sanity 全过；gm/am 全部宽度无溢出；
 阴影层次实测（5 面板 = 5 阴影）。
+
+## 62. 1.46.0 SaaS 视觉语言（2026-12-08）
+
+按现代 SaaS（Linear / Notion / Height）的语言重做视觉，逐项对比改：
+
+### 字号体系（正文 15→16，区块标题 16→17）
+- `--mrf-fs` 16px（SaaS 正文基准）、`--mrf-fs-h` 17px
+- KPI 主数字 `--mrf-fs-kpi` 28→32px + 字重 `--mrf-fw-semibold`（600）——
+  SaaS 的「大而半粗」数字是视觉锚点
+
+### 阴影与层次
+- `--mrf-shadow-card` 柔化成双层 3%/8% 透明度（SaaS 的「几乎看不见但有层次」）
+- `--mrf-card-bg` 从 color-mix 灰泥色改成纯页底（SaaS 式纯白/纯黑，靠阴影分层）
+- 面板内边距 20→24px（`--mrf-sp-6`）
+
+### 表行：hover 代替分隔线（Linear / Height 的做法）
+- `.mrf-prow`（项目列表）、`.mrf-auditrow`（操作记录）、`.mrf-simple-item`（任务/待办）
+  全部去掉静态 border-top，改 hover 高亮
+- 输入框边框柔化：box-shadow 65%→45% 透明度（发丝线）
+
+### 新增令牌
+- `--mrf-line-soft`（发丝线，hairline）
+- docs/design-tokens.json 同步
+
+验证：248 tests / 912 assertions；sanity 全过；gm/am 全部宽度无溢出。
