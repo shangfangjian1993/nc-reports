@@ -47,6 +47,7 @@
 |---|---|---|---|
 | `--mrf-primary` | `var(--color-primary-element, #00679e)` | #00679e | 主题色：主按钮底、选中、链接、进度条填充 |
 | `--mrf-primary-hover` | `var(--color-primary-element-hover, #00507a)` | #00507a | 主按钮悬停 |
+| `--mrf-primary-dark` | `color-mix(in srgb, var(--color-primary-element, #00679e) 80%, #000)` | #005380 | 主按钮按下 |
 | `--mrf-primary-ink` | `var(--color-primary-element-text, #ffffff)` | #ffffff | 主题色底上的字 |
 | `--mrf-primary-soft` | `var(--color-primary-element-light, #e5eff5)` | #e5eff5 | 导航选中底、次级按钮底 |
 | `--mrf-primary-soft-hover` | `var(--color-primary-element-light-hover, #d9e3e8)` | #d9e3e8 | 次级按钮悬停 |
@@ -177,6 +178,7 @@
 | `--mrf-z-sticky` | `10` | 10 | 表头吸顶 |
 | `--mrf-z-drawer` | `1400` | 1400 | 手机抽屉（同 NC） |
 | `--mrf-z-dialog` | `9998` | 9998 | 确认弹窗 |
+| `--mrf-z-modal` | `9999` | 9999 | 二次认证浮层（弹窗之上、提示条之下） |
 | `--mrf-z-toast` | `10000` | 10000 | 自绘提示条 |
 
 #### 动效

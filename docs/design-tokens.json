@@ -145,6 +145,15 @@
    "usage": "主按钮悬停"
   },
   {
+   "name": "--mrf-primary-dark",
+   "category": "color",
+   "group": "颜色：主题色",
+   "value": "color-mix(in srgb, var(--color-primary-element, #00679e) 80%, #000)",
+   "nc": null,
+   "resolved": "#005380",
+   "usage": "主按钮按下"
+  },
+  {
    "name": "--mrf-primary-ink",
    "category": "color",
    "group": "颜色：主题色",
@@ -971,6 +980,15 @@
    "nc": null,
    "resolved": "9998",
    "usage": "确认弹窗"
+  },
+  {
+   "name": "--mrf-z-modal",
+   "category": "z-index",
+   "group": "层级",
+   "value": "9999",
+   "nc": null,
+   "resolved": "9999",
+   "usage": "二次认证浮层（弹窗之上、提示条之下）"
   },
   {
    "name": "--mrf-z-toast",
