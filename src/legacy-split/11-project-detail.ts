@@ -370,9 +370,24 @@ function renderTaskForm(container?: any, projectId?: any, members?: any) {
 		state.taskFormOpen = false;
 	});
 	var form = document.getElementById('mrf-task-edit') as HTMLElement;
-	form!.querySelector('input[name="title"]').focus();
+	var titleInput = form!.querySelector('input[name="title"]') as HTMLInputElement;
+	titleInput.addEventListener('input', function () {
+		titleInput.classList.remove('is-bad');
+	});
+	titleInput.focus();
 	form.addEventListener('submit', function (e?: any) {
 		e.preventDefault();
+		// 前端校验：标题必填，标红 + 聚焦，不等后端 400
+		var titleEl = form.querySelector('input[name="title"]') as HTMLInputElement;
+		if (titleEl && String(titleEl.value || '').trim() === '') {
+			titleEl.classList.add('is-bad');
+			titleEl.focus();
+			toast('任务标题必填', true);
+			return;
+		}
+		if (titleEl) {
+			titleEl.classList.remove('is-bad');
+		}
 		var submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
 		var wasText = submitBtn ? submitBtn.textContent : '';
 		if (submitBtn) {

@@ -118,6 +118,8 @@ class ReportApiController extends BaseApiController {
 						new OA\Property(property: 'myReport', type: 'object', nullable: true),
 						new OA\Property(property: 'prevPlan', type: 'array', items: new OA\Items(type: 'string'),
 							description: '上周周报的「计划事项」每行一条，供本周「其他推进」带入'),
+						new OA\Property(property: 'hasAnyReport', type: 'boolean',
+							description: '这个人历史上交过周报吗（首次填写时给引导）'),
 						new OA\Property(property: 'myLock', type: 'object'),
 						new OA\Property(property: 'mustReport', type: 'boolean'),
 						new OA\Property(property: 'team', type: 'object'),
@@ -209,6 +211,8 @@ class ReportApiController extends BaseApiController {
 			'myReport' => $report?->toApi(),
 			// 上周的「计划事项」按行拆开：本周填「其他推进」时可以一键带入（上周说要做的，这周做了没）
 			'prevPlan' => $this->prevPlanLines($uid, $prevWeek),
+			// 引导用：这个人历史上交过周报吗（null = 连草稿都没有，概览页给 3 步引导）
+			'hasAnyReport' => $this->hasAnyReport($uid),
 			'myLock' => ReportLock::describe($report, $me),
 			'mustReport' => Role::mustReport($me),
 			'team' => $team,
@@ -229,6 +233,19 @@ class ReportApiController extends BaseApiController {
 			'me' => $me,
 			'roleCounts' => Role::countByRole($members),
 		]);
+	}
+
+	/**
+	 * 这个人历史上交过任何正式周报吗（用于首次引导）。
+	 */
+	protected function hasAnyReport(string $uid): bool {
+		if ($uid === '') {
+			return false;
+		}
+		foreach ($this->reportMapper->findByUser($uid, 1) as $r) {
+			return ReportLock::isHandedIn($r);
+		}
+		return false;
 	}
 
 	/**

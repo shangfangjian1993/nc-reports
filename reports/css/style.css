@@ -681,6 +681,32 @@
 	color: var(--mrf-muted);
 }
 
+/* 首次引导：没交过周报的人看到的 3 步说明 */
+.mrf-onboard {
+	border-top: 1px solid color-mix(in srgb, var(--mrf-line) 65%, transparent);
+	padding-top: var(--mrf-sp-3);
+}
+
+.mrf-onboard-steps {
+	margin: var(--mrf-sp-2) 0 0;
+	padding-left: 20px;
+	display: grid;
+	gap: 6px;
+	font-size: var(--mrf-fs-aux);
+	line-height: var(--mrf-lh);
+}
+
+.mrf-onboard-steps li::marker {
+	color: var(--mrf-primary);
+	font-weight: var(--mrf-fw-bold);
+}
+
+.mrf-onboard-note {
+	margin: var(--mrf-sp-2) 0 0;
+	font-size: var(--mrf-fs-micro);
+	color: var(--mrf-muted);
+}
+
 /* 待办与逾期：行可点进项目；逾期天数标红，将至标黄 */
 .mrf-upcoming-item {
 	cursor: pointer;
@@ -3628,7 +3654,7 @@
 	background: color-mix(in srgb, var(--mrf-primary) 6%, transparent);
 }
 
-@media (max-width: 520px) {
+@media (max-width: 767px) {
 	.mrf-row {
 		grid-template-columns: minmax(0, 1fr) 28px;
 		gap: 6px;

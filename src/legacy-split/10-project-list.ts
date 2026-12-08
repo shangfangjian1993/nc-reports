@@ -147,7 +147,7 @@ export function renderProjects() {
 				} else if (projects.length) {
 					wrap.innerHTML = emptyState('这个筛选下还没有项目', '换个部门，或点右上角新建。');
 				} else {
-					wrap.innerHTML = emptyState('还没有项目', '项目台账是这里的核心，先建一个试试。',
+					wrap.innerHTML = emptyState('还没有项目', '把正在跟进的客户项目建在这里：填客户名和金额，汇报时能直接带入进展。',
 						CAN.create ? '新建第一个项目' : '');
 				}
 			} else if (state.projSort === 'client') {
@@ -317,6 +317,40 @@ function projectListByClient(items?: any) {
 	return html;
 }
 
+/**
+ * 项目表单前端校验：必填与长度（与后端 validated() 的规则一致）。
+ * 有错时标红 + 聚焦第一个出错字段，返回 false 拦截提交。
+ */
+function validateProjectForm(form?: any): boolean {
+	var rules: any = {
+		name: { required: true, max: 190, label: '项目名称' },
+		clientName: { max: 190, label: '客户名称' },
+		assetDesc: { max: 190, label: '租赁物' },
+		nextAction: { max: 190, label: '下一步动作' },
+		description: { max: 65535, label: '备注' }
+	};
+	var firstBad: HTMLInputElement | null = null;
+	Object.keys(rules).forEach(function (name?: any) {
+		var rule = rules[name];
+		var el = form.querySelector('[name="' + name + '"]') as HTMLInputElement;
+		if (!el) {
+			return;
+		}
+		var v = String(el.value || '');
+		var bad = (rule.required && v.trim() === '') || (rule.max && v.length > rule.max);
+		el.classList.toggle('is-bad', bad);
+		if (bad && !firstBad) {
+			firstBad = el;
+		}
+	});
+	if (firstBad) {
+		firstBad.focus();
+		toast('请检查标红的字段', true);
+		return false;
+	}
+	return true;
+}
+
 export function renderProjectForm(container?: any, project?: any) {
 	var p = project || {};
 	var html = '<div class="mrf-formbox"><form class="mrf-form" id="mrf-project-edit">';
@@ -358,12 +392,23 @@ export function renderProjectForm(container?: any, project?: any) {
 	container.innerHTML = html;
 
 	var form = document.getElementById('mrf-project-edit') as HTMLElement;
+	// 改对了就清红色：输入时去掉 is-bad
+	form.addEventListener('input', function (e?: any) {
+		var el = e.target;
+		if (el && el.classList && el.classList.contains('is-bad')) {
+			el.classList.remove('is-bad');
+		}
+	});
 	document!.getElementById('mrf-project-cancel').addEventListener('click', function () {
 		container.innerHTML = '';
 		state.projectFormOpen = false;
 	});
 	form.addEventListener('submit', function (e?: any) {
 		e.preventDefault();
+		// 前端先校验：标红 + 定位到第一个出错的字段，不等后端 400
+		if (!validateProjectForm(form)) {
+			return;
+		}
 		var payload = {
 			name: form!.querySelector('[name="name"]').value,
 			clientName: form.clientName.value,

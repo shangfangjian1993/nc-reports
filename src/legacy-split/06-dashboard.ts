@@ -78,6 +78,20 @@ export function renderDashboard() {
 			html += '<div class="mrf-hero-actions">';
 			html += '<a class="mrf-btn" href="' + url('/report') + '">' + (handedIn ? '查看 / 修改' : (isDraft ? '继续填写并提交' : '去填写')) + '</a>';
 			html += '</div></section>';
+
+			// 第一次用：从来没交过周报的人给 3 步引导（不知道从哪开始）
+			if (!data.hasAnyReport && !handedIn && !isDraft) {
+				html += '<section class="mrf-hero mrf-onboard">';
+				html += '<div class="mrf-hero-text">';
+				html += '<h2>第一次填周报？三步就够</h2>';
+				html += '<ol class="mrf-onboard-steps">';
+				html += '<li><b>填数字</b>：本周拜访几家、投放多少、起租几笔——没有就填 0</li>';
+				html += '<li><b>写明细</b>：每个客户一行，可以从项目里一键带入，也可以直接从 Excel 粘贴</li>';
+				html += '<li><b>预览提交</b>：确认无误后点「提交汇报」，周五 17:00 截止</li>';
+				html += '</ol>';
+				html += '<p class="mrf-onboard-note">填一半可以先存草稿，下次打开接着填。</p>';
+				html += '</div></section>';
+			}
 		}
 		var businessUser = !IS_SYSADMIN;
 
@@ -165,8 +179,8 @@ export function renderDashboard() {
 		html += '<div class="mrf-panel-body">';
 		html += projects.length ? projectList(recent) : emptyState(
 			'还没有项目',
-			'项目台账是这里的核心，先建一个试试。',
-			CAN.create ? '新建项目' : ''
+			'把正在跟进的客户项目建在这里：填客户名和金额，汇报时能直接带入进展。',
+			CAN.create ? '新建第一个项目' : ''
 		);
 		html += '</div></section>';
 
