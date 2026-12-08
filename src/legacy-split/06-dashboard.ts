@@ -24,7 +24,7 @@ import { STAGES, stagePill } from '../utils/stage';
 import { delta, emptyState } from '../utils/ui';
 import { AREA_L2, CAN, IS_SYSADMIN, MULTI, MUST_REPORT, MY_ROLES, ORG_ROOT, SCOPE, SEES_ALL, dept2Name, deptLabelOf, roleName, scopeWord, view } from './01-shell';
 import { DASH_PROJECTS, PROJ_SORT } from './03-project-tools';
-import { api, kpiNum, setToolbar, url } from './04-utils';
+import { api, kpiNum, setToolbar, url, loadError } from './04-utils';
 import { BIZ_TYPES, projectTitle } from './05-constants';
 export function renderDashboard() {
 	view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
@@ -183,7 +183,7 @@ export function renderDashboard() {
 			});
 		}
 	}).catch(function (err?: any) {
-		view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		loadError(err, renderDashboard);
 	});
 }
 function submitProgress(team?: any, depts?: any, gapData?: any) {

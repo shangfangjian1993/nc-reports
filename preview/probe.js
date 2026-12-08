@@ -42,6 +42,25 @@
 			if (ox === 'hidden' || ox === 'clip' || ox === 'auto' || ox === 'scroll') {
 				return;
 			}
+			// 溢出是不是只由 fixed 定位的后代（如手机端向导底栏）造成的：
+			// fixed 元素贴的是视口，不是这个容器，视觉上没有溢出，不算
+			// 超出的后代如果本身在 fixed 定位的祖先里（如手机端向导底栏的按钮），
+			// 它贴的是视口，不是这个容器，视觉上没有溢出
+			var er = el.getBoundingClientRect();
+			var realOver = false;
+			el.querySelectorAll('*').forEach(function (d) {
+				var dr = d.getBoundingClientRect();
+				if (dr.width === 0 || dr.right <= er.right + 1) return;
+				var n = d, inFixed = false;
+				while (n && n !== el) {
+					if (window.getComputedStyle(n).position === 'fixed') { inFixed = true; break; }
+					n = n.parentElement;
+				}
+				if (!inFixed) realOver = true;
+			});
+			if (!realOver) {
+				return;
+			}
 			var over = el.scrollWidth - el.clientWidth;
 			if (over > worst) {
 				worst = over;

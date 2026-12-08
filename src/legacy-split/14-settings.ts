@@ -10,7 +10,7 @@
 import { shared } from '../state/shared';
 import { esc } from '../utils/helpers';
 import { roleName, root, view } from './01-shell';
-import { api, setToolbar, url } from './04-utils';
+import { api, setToolbar, url, loadError } from './04-utils';
 import { field } from './08-weekly-report';
 import { wizardHtml } from './13-wizard';
 import { bindMembers, bindSettings, healthHtml, impactHtml, l2Row, memberPane, refreshMem, syncSetHead, tagsBox, targetRow } from './15-members';
@@ -45,7 +45,7 @@ export function renderSettings() {
 		MEM.tab = settingsTab();
 		paintSettings();
 	}).catch(function (err?: any) {
-		view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		loadError(err, renderSettings);
 	});
 }
 function settingsTab() {
@@ -74,7 +74,7 @@ export function paintSettings() {
 		+ cfg.tree.length + ' 个二级 / ' + leafTotal(cfg.tree) + ' 个三级</span></h2>'
 		+ '<span class="mrf-scopetag">' + (shared!.SET.custom ? '已自定义' : '出厂默认') + '</span></div>';
 	html += '<div class="mrf-panel-body">';
-	html += '<div class="mrf-field"><label>一级部门名称</label>'
+	html += '<div class="mrf-field"><label for="set-root">一级部门名称</label>'
 		+ '<input type="text" id="set-root" value="' + esc(cfg.root) + '" maxlength="40" placeholder="例如：华中业务部"></div>';
 	html += '<div class="mrf-l2list">';
 	cfg.tree.forEach(function (l2?: any, i?: any) {
@@ -92,7 +92,7 @@ export function paintSettings() {
 	html += '<div class="mrf-three mrf-set-people">';
 	html += '<div class="mrf-field"><label>成员池<span class="mrf-tip">谁能进应用</span></label>'
 		+ tagsBox('staffGroups', cfg.staffGroups, '组名，回车添加') + '</div>';
-	html += '<div class="mrf-field"><label>信审组<span class="mrf-tip">成员不参与本应用</span></label>'
+	html += '<div class="mrf-field"><label for="set-credit">信审组<span class="mrf-tip">成员不参与本应用</span></label>'
 		+ '<input type="text" id="set-credit" value="' + esc(cfg.creditDept) + '" maxlength="30" placeholder="留空 = 不排除任何组">'
 		+ '<p class="mrf-hint">这个组的成员打不开应用、不计入汇报统计、不收催报。信审不走岗位体系。</p></div>';
 	html += '</div>';

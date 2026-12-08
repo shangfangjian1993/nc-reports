@@ -10,7 +10,7 @@ import { num } from '../utils/format';
 import { esc } from '../utils/helpers';
 import { emptyState } from '../utils/ui';
 import { ROLES, roleLevelName, roleName, root, view } from './01-shell';
-import { api, setToolbar, url } from './04-utils';
+import { api, setToolbar, url, loadError } from './04-utils';
 import { CAN_CONFIGURE } from './14-settings';
 function canText(can?: any) {
 	can = can || {};
@@ -154,6 +154,6 @@ export function renderTeam() {
 			});
 		}
 	}).catch(function (err?: any) {
-		view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		loadError(err, renderTeam);
 	});
 }

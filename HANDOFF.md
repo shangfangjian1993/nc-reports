@@ -2782,3 +2782,29 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
   不再跳到背后的页面元素；`askPassword` 补 Escape 关闭。
 
 验证：246 tests / 907 assertions；sanity 全过；360/768/1440 无溢出。
+
+## 57. 1.41.0 UI/UX 审查修复（2026-12-08）
+
+用 `.tools/ux_audit2.js`（注入实测）跨 5 页 × 2 角色 × 2 宽度采集，170 个问题甄别后修复：
+
+### 可访问性（真问题，已修）
+- **settings 页 100 个表单控件没有关联 label**：部门名/周目标/成员池/信审组/一级部门名
+  的输入框只有 placeholder，屏幕阅读器读不到。加了 `aria-label` 或 `label[for]`。
+- **项目表单输入框**没有 `label[for]`（周报表单的 `field()` 有，项目表单的 `textInput()` 漏了）。
+- **手机端删行按钮** 28px 偏小：用 `::before` 伪元素把点击区扩到 36px，不占布局。
+
+### 交互健壮性（真问题，已修）
+- **页面加载失败只有一行字，没有重试按钮**：6 个页面（概览/周报/项目/详情/组织/设置）
+  网络抖动后用户只能手动刷新浏览器。新增 `loadError(err, retry)` helper，带「重试」按钮。
+- **项目/任务表单提交按钮没有「保存中」状态**：连点会创建重复记录。
+  提交时禁用按钮并改文案，失败恢复。
+- **搜索无结果没有「清空搜索」动作**：只有一句提示。加了按钮。
+
+### 误报（已甄别，未动）
+- focus-visible 12 处：`.mrf-cell` 有 0.15s transition，脚本在过渡起点采样。禁用 transition 后
+  实测 box-shadow 是 2px 黑环，focus 正常。
+- reports 页手机端 4px 溢出：fixed 定位的向导底栏被算进祖先 scrollWidth，
+  `docScroll=390 mrfW=390` 页面级无溢出。修了 `preview/probe.js` 的判断逻辑（排除 fixed 祖先内的后代）。
+- 桌面 `.mrf-btn.sm` 24px：Nextcloud 原生风格，手机端已有 32px 兜底。
+
+验证：246 tests / 907 assertions；sanity 全过；gm/am 全部宽度无溢出。

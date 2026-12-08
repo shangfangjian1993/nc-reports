@@ -3429,6 +3429,13 @@
 		grid-row: 1 / -1;
 		align-self: start;
 		margin-top: 3px;
+		/* 手机上把点击区扩到 36px（伪元素向外延伸，不占布局空间） */
+		position: relative;
+	}
+	.mrf-row-del::before {
+		content: '';
+		position: absolute;
+		inset: -4px;
 	}
 
 	.mrf-rowfoot {

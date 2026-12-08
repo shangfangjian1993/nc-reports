@@ -18,7 +18,7 @@ import { STAGES } from '../utils/stage';
 import { emptyState } from '../utils/ui';
 import { AREA_L2, AREA_L3, CAN, DEPT2, LEAVES, ME, MY_DEPT3, SCOPE, SEES_ALL, SELF_DEPT, dept2OfLeaf, leafNameOf, root, state, view } from './01-shell';
 import { PAGE_SIZE, PROJ_SORT, matchSearch } from './03-project-tools';
-import { api, setToolbar, toast } from './04-utils';
+import { api, setToolbar, toast, loadError } from './04-utils';
 import { BIZ_TYPES, PROJ_STATUS } from './05-constants';
 import { bindProjectRows, projectList } from './06-dashboard';
 import { renderRecycle } from './07-audit-recycle';
@@ -143,7 +143,7 @@ export function renderProjects() {
 			}
 			if (!total) {
 				if (q) {
-					wrap.innerHTML = emptyState('没找到匹配的项目', '换个关键词，或清掉搜索条件看看全部。');
+					wrap.innerHTML = emptyState('没找到匹配的项目', '换个关键词，或清掉搜索条件看看全部。', '清空搜索');
 				} else if (projects.length) {
 					wrap.innerHTML = emptyState('这个筛选下还没有项目', '换个部门，或点右上角新建。');
 				} else {
@@ -182,6 +182,17 @@ export function renderProjects() {
 			var emptyNew = view.querySelector('#mrf-proj-wrap [data-empty-action]') as HTMLElement;
 			if (emptyNew) {
 				emptyNew.addEventListener('click', function () {
+					// 「清空搜索」：把搜索框清掉重新列；其余空状态的动作是「新建」
+					if (state.projQuery.trim()) {
+						state.projQuery = '';
+						state.projPage = 1;
+						var q = document.getElementById('mrf-proj-q') as HTMLInputElement;
+						if (q) {
+							q.value = '';
+						}
+						paintList();
+						return;
+					}
 					var slot = document.getElementById('mrf-project-form') as HTMLElement;
 					state.projectFormOpen = true;
 					renderProjectForm(slot, null);
@@ -256,7 +267,7 @@ export function renderProjects() {
 			});
 		}
 	}).catch(function (err?: any) {
-		view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		loadError(err, renderProjects);
 	});
 }
 function matchDept(p?: any) {
@@ -344,6 +355,12 @@ export function renderProjectForm(container?: any, project?: any) {
 		if (project) {
 			payload.id = project.id;
 		}
+		var submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+		var wasText = submitBtn ? submitBtn.textContent : '';
+		if (submitBtn) {
+			submitBtn.disabled = true;
+			submitBtn.textContent = project ? '保存中…' : '创建中…';
+		}
 		api('/api/v1/project', 'POST', payload).then(function () {
 			toast(project ? '已保存' : '项目已创建');
 			if (project) {
@@ -352,6 +369,10 @@ export function renderProjectForm(container?: any, project?: any) {
 				renderProjects();
 			}
 		}).catch(function (err?: any) {
+			if (submitBtn) {
+				submitBtn.disabled = false;
+				submitBtn.textContent = wasText;
+			}
 			toast('操作失败：' + err.message, true);
 		});
 	});
@@ -364,8 +385,8 @@ function stageMap() {
 	return map;
 }
 function textInput(name?: any, label?: any, value?: any, placeholder?: any) {
-	return '<div class="mrf-field"><label>' + label + '</label>'
-		+ '<input type="text" name="' + name + '" value="' + esc(value) + '" placeholder="' + esc(placeholder || '') + '"></div>';
+	return '<div class="mrf-field"><label for="pf-' + name + '">' + label + '</label>'
+		+ '<input type="text" id="pf-' + name + '" name="' + name + '" value="' + esc(value) + '" placeholder="' + esc(placeholder || '') + '"></div>';
 }
 function numberInput(name?: any, label?: any, value?: any, step?: any) {
 	return '<div class="mrf-field"><label>' + label + '</label>'

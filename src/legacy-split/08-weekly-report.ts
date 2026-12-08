@@ -12,7 +12,7 @@ import { shared } from '../state/shared';
 import { num } from '../utils/format';
 import { esc } from '../utils/helpers';
 import { CAN, ME, MULTI, MUST_REPORT, MY_DEPT_LABEL, myDeptPath, roleNames, scopeTag, view } from './01-shell';
-import { api, setToolbar, toast, url } from './04-utils';
+import { api, setToolbar, toast, url, loadError } from './04-utils';
 import { pill } from './05-constants';
 import { bindDoneTasks, bindPlanActions, bindReportForm, bindRows, block, fillRows, loadHistory, loadTeam, nextWeekActions, reportStepsHtml, rowsField } from './09-row-editor';
 export function renderReports() {
@@ -164,7 +164,7 @@ export function renderReports() {
 			loadTeam();
 		}
 	}).catch(function (err?: any) {
-		view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		loadError(err, renderReports);
 	});
 }
 function renderTeamReports(data?: any) {

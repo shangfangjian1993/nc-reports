@@ -7,6 +7,7 @@ import { num } from '../utils/format';
 import { esc } from '../utils/helpers';
 import { url } from '../utils/url';
 import { kpiNum } from '../utils/ui';
+import { view } from './01-shell';
 
 export { url, kpiNum };
 import { start } from './17-boot';
@@ -171,6 +172,21 @@ function askPassword() {
 			}
 		}, 30);
 	});
+}
+/**
+ * 页面级加载失败：给一句原因 + 「重试」按钮。
+ * 网络抖一下时用户不用手动刷新整个浏览器。
+ */
+export function loadError(err?: any, retry?: any) {
+	var msg = String((err && err.message) || err || '未知错误');
+	view.innerHTML = '<div class="mrf-empty mrf-loadfail">'
+		+ '<p>加载失败：' + esc(msg) + '</p>'
+		+ '<button type="button" class="mrf-btn" data-retry>重试</button>'
+		+ '</div>';
+	var btn = view.querySelector('[data-retry]') as HTMLElement;
+	if (btn && typeof retry === 'function') {
+		btn.addEventListener('click', retry);
+	}
 }
 export function toast(message?: any, isError?: any) {
 	// 1.33.5：Nextcloud 原生提示条（OCP.Toast = @nextcloud/dialogs 的 showSuccess / showError）

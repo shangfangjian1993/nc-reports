@@ -625,7 +625,7 @@ export function l2Row(l2?: any, i?: any, total?: any) {
 	var used = (shared!.SET.lockedIds || {})[l2.id] || 0;
 	var html = '<div class="mrf-l2" data-id="' + esc(l2.id) + '">';
 	html += '<div class="mrf-l2-head">';
-	html += '<input type="text" class="mrf-l2-name" value="' + esc(l2.name) + '" maxlength="30" placeholder="二级部门名称">';
+	html += '<input type="text" class="mrf-l2-name" value="' + esc(l2.name) + '" maxlength="30" placeholder="二级部门名称" aria-label="二级部门 ' + esc(l2.id) + ' 的名称">';
 	html += '<code class="mrf-id"' + (used ? ' title="已有 ' + used + ' 个项目在用这个编码"' : '') + '>'
 		+ esc(l2.id) + (used ? ' · ' + used + ' 项目' : '') + '</code>';
 	html += '<span class="mrf-l2-act">';
@@ -637,7 +637,7 @@ export function l2Row(l2?: any, i?: any, total?: any) {
 	(l2.children || []).forEach(function (l3?: any) {
 		var used3 = (shared!.SET.lockedIds || {})[l3.id] || 0;
 		html += '<div class="mrf-l3" data-id="' + esc(l3.id) + '">';
-		html += '<input type="text" class="mrf-l3-name" value="' + esc(l3.name) + '" maxlength="30" placeholder="三级部门名称">';
+		html += '<input type="text" class="mrf-l3-name" value="' + esc(l3.name) + '" maxlength="30" placeholder="三级部门名称" aria-label="三级部门 ' + esc(l3.id) + ' 的名称">';
 		html += '<code class="mrf-id">' + esc(l3.id) + (used3 ? ' · ' + used3 + ' 项目' : '') + '</code>';
 		html += '<button type="button" class="mrf-icon is-del" data-act="del" title="删除">×</button>';
 		html += '</div>';
@@ -655,7 +655,7 @@ export function targetRow(id?: any, name?: any, level?: any, parent?: any, value
 		+ (readonly ? ' is-readonly' : '');
 	var input = readonly
 		? '<span class="mrf-target-sum">' + (cur ? num(cur) : '—') + '</span>'
-		: '<input type="number" class="mrf-target-input" min="0" step="1" placeholder="不设" value="' + esc(cur) + '">';
+		: '<input type="number" class="mrf-target-input" min="0" step="1" placeholder="不设" value="' + esc(cur) + '" aria-label="' + esc(parent ? parent + ' ' : '') + esc(name) + ' 的周投放目标（万元）">';
 	return '<div class="' + cls + '" data-id="' + esc(id) + '">'
 		+ '<span class="mrf-target-name">' + (parent ? esc(parent) + ' · ' : '') + esc(name) + '</span>'
 		+ input
@@ -667,7 +667,7 @@ export function tagsBox(name?: any, list?: any, placeholder?: any) {
 	(list || []).forEach(function (g?: any) {
 		html += '<span class="mrf-tag" data-g="' + esc(g) + '">' + esc(g) + '<i class="mrf-tagx" title="移除">×</i></span>';
 	});
-	html += '<input type="text" class="mrf-taginput" placeholder="' + esc(placeholder || '回车添加') + '">';
+	html += '<input type="text" class="mrf-taginput" placeholder="' + esc(placeholder || '回车添加') + '" aria-label="' + esc(name === 'staffGroups' ? '成员池组名' : '组名') + '">';
 	return html + '</div>';
 }
 export function impactHtml(imp?: any) {

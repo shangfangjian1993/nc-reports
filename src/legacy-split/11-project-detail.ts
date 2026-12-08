@@ -23,7 +23,7 @@ import { STAGES, STAGE_INDEX, stageIndex, stageLabel } from '../utils/stage';
 import { emptyState } from '../utils/ui';
 import { deptLabelOf, state, view } from './01-shell';
 import { confirmDialog, toastAction } from './02-dialogs';
-import { api, setToolbar, toast, url } from './04-utils';
+import { api, setToolbar, toast, url, loadError } from './04-utils';
 import { BIZ_TYPES, pill, projectTitle } from './05-constants';
 import { auditListHtml, timelineHtml } from './07-audit-recycle';
 import { renderProjectForm, renderProjects } from './10-project-list';
@@ -128,7 +128,7 @@ export function renderProject(id?: any) {
 		bindProjectActions(p, data);
 		bindStageBar(p, data.canEdit);
 	}).catch(function (err?: any) {
-		view.innerHTML = '<div class="mrf-empty">加载失败：' + esc(err.message) + '</div>';
+		loadError(err, function () { renderProject(state.projectId); });
 	});
 }
 function fact(label?: any, value?: any) {
@@ -373,6 +373,12 @@ function renderTaskForm(container?: any, projectId?: any, members?: any) {
 	form!.querySelector('input[name="title"]').focus();
 	form.addEventListener('submit', function (e?: any) {
 		e.preventDefault();
+		var submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+		var wasText = submitBtn ? submitBtn.textContent : '';
+		if (submitBtn) {
+			submitBtn.disabled = true;
+			submitBtn.textContent = '添加中…';
+		}
 		api('/api/v1/task', 'POST', {
 			projectId: projectId,
 			title: form.title.value,
@@ -384,6 +390,10 @@ function renderTaskForm(container?: any, projectId?: any, members?: any) {
 			state.taskFormOpen = false;
 			reloadProject();
 		}).catch(function (err?: any) {
+			if (submitBtn) {
+				submitBtn.disabled = false;
+				submitBtn.textContent = wasText;
+			}
 			toast('添加失败：' + err.message, true);
 		});
 	});
