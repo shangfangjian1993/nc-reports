@@ -393,14 +393,13 @@
    无边框、无背景、无圆角、无阴影 —— 层次靠留白与分隔线。 */
 
 .mrf-panel {
-	/* 左右内边距交给 .mrf-view 统管（24px），这里只管上下，
-	   否则两处叠加会到 54px，内容缩得太进 */
-	padding: 0 0 var(--mrf-sp-6);
+	/* 卡片式：浅底 + 圆角 + 微阴影（跟 Nextcloud 原生应用的卡片一致）。
+	   原来透明 + 底部细线，页面平、碎，没有层次。 */
+	padding: var(--mrf-sp-5);
 	border: 0;
-	border-bottom: 1px solid var(--mrf-line);
-	border-radius: 0;
-	background: transparent;
-	margin-bottom: var(--mrf-sp-6);
+	border-radius: var(--mrf-r-card);
+	background: var(--mrf-card-bg);
+	box-shadow: var(--mrf-shadow-card);
 }
 
 .mrf-panel:last-child {
@@ -413,7 +412,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--mrf-sp-3);
-	padding: 18px 0 10px;
+	padding: 4px 0 12px;
 }
 
 .mrf-panel h2,
@@ -854,6 +853,7 @@
 .mrf-kpis {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: var(--mrf-sp-3);
 	border: 0;
 	border-radius: 0;
 	background: transparent;
@@ -861,13 +861,8 @@
 }
 
 .mrf-kpi {
-	padding: var(--mrf-sp-4) var(--mrf-sp-5) 15px;
-	border-left: 1px solid var(--mrf-line);
+	padding: var(--mrf-sp-5);
 	min-width: 0;
-}
-
-.mrf-kpi:first-child {
-	border-left: none;
 }
 
 .mrf-kpi b {
@@ -4974,9 +4969,17 @@
 
 .mrf-target-rate .mrf-tr-top {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: baseline;
-	gap: var(--mrf-sp-2);
+	gap: 2px var(--mrf-sp-2);
 	margin-bottom: 5px;
+	min-width: 0;
+}
+
+.mrf-target-rate .mrf-tr-top b,
+.mrf-target-rate .mrf-tr-top em {
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
 /* 注意：.mrf-kpi b 是后代选择器（大数字 25px），
@@ -5001,6 +5004,8 @@
 /* 1.32.3 兼岗：达成率口径（覆盖哪些部门）单独一行 */
 .mrf-target-rate .mrf-tr-scope {
 	display: block;
+	overflow-wrap: anywhere;
+	min-width: 0;
 	margin-top: 5px;
 	color: var(--mrf-muted);
 	font-size: var(--mrf-fs-micro);
@@ -5358,8 +5363,7 @@
 /* 面板：统一成列表分区，去掉多余的大段留白和底部线，
    让所有分区像一张表格里的连续行组 */
 .mrf-panel {
-	padding-bottom: var(--mrf-sp-3);
-	margin-bottom: var(--mrf-sp-3);
+	padding: var(--mrf-sp-4);
 }
 
 .mrf-panel > .mrf-panel-head {

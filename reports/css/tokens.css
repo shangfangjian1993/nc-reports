@@ -76,6 +76,8 @@
 	--mrf-backdrop: rgba(0, 0, 0, .5);  /* 弹窗遮罩 */
 	--mrf-shadow-color: var(--color-box-shadow, rgba(77, 77, 77, .5));  /* 阴影色 */
 	--mrf-shadow: 0 0 10px var(--color-box-shadow, rgba(77, 77, 77, .5));  /* 浮层阴影（下拉、菜单） */
+	--mrf-shadow-card: 0 1px 2px var(--mrf-shadow-color), 0 2px 8px var(--mrf-shadow-color);  /* 卡片阴影（有方向感的层次） */
+	--mrf-card-bg: color-mix(in srgb, var(--mrf-bg) 96%, var(--mrf-ink));  /* 卡片底：比页面底深一丁点（明暗两色模式都成立） */
 	--mrf-shadow-dialog: 0 0 40px rgba(0, 0, 0, .2);  /* 弹窗阴影（NcModal） */
 	--mrf-focus-outline: 2px solid var(--color-main-text, #222222);  /* 键盘聚焦描边 */
 	--mrf-focus-gap: 0 0 0 4px var(--color-main-background, #ffffff);  /* 聚焦描边外的背景色间隙 */
@@ -93,7 +95,7 @@
 		"Liberation Sans", Arial, sans-serif, "Apple Color Emoji",
 		"Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
 	--mrf-fs-micro: 12px;                          /* 原生最小字号；只用于徽标、角标等极小处 */
-	--mrf-fs-aux: var(--font-size-small, 13px);    /* 辅助文字、表头、说明 */
+	--mrf-fs-aux: var(--font-size-small, 14px);    /* 辅助文字、表头、说明 */
 	--mrf-fs: var(--default-font-size, 15px);      /* 正文、导航、按钮、输入框 */
 	--mrf-fs-h: 16px;                              /* 区块标题（settings-subsection__name） */
 	--mrf-fs-lg: 18px;                             /* 强调数字、空状态标题 */
@@ -125,6 +127,7 @@
 	/* —— 圆角 —— */
 	--mrf-r-sm: var(--border-radius-small, 4px);  /* 徽标、提示条、小元素 */
 	--mrf-r: var(--border-radius-element, 8px);       /* 按钮、输入框、导航条目 */
+	--mrf-r-card: var(--border-radius-large, 10px);    /* 卡片圆角（比控件大） */
 	--mrf-r-lg: var(--border-radius-container, 12px); /* 弹窗、内容区外框 */
 	--mrf-r-pill: var(--border-radius-pill, 100px);  /* 胶囊标签、进度条两端 */
 	--mrf-r-round: 50%;  /* 圆点、头像 */
