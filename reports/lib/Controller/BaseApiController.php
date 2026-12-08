@@ -156,9 +156,18 @@ abstract class BaseApiController extends Controller {
 		return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
 	}
 
+	/** @var array<string, string> 本请求内已查过的 uid => 显示名（避免 N+1） */
+	private array $nameCache = [];
+
 	protected function nameOf(string $uid): string {
-		$user = $this->userManager->get($uid);
-		return $user?->getDisplayName() ?? $uid;
+		if ($uid === '') {
+			return '';
+		}
+		if (!array_key_exists($uid, $this->nameCache)) {
+			$user = $this->userManager->get($uid);
+			$this->nameCache[$uid] = $user?->getDisplayName() ?? $uid;
+		}
+		return $this->nameCache[$uid];
 	}
 
 	/**
@@ -207,7 +216,13 @@ abstract class BaseApiController extends Controller {
 	 *
 	 * @return array<int, array{uid: string, name: string, dept3: string, dept2: string, deptName: string, roleId: string, roleName: string, roleLevel: int, roleLabel: string, scope: string}>
 	 */
+	/** @var array<int, array>|null 本请求内的成员名单缓存（staffMembers 要遍历成员池并逐人查组，比较贵） */
+	private ?array $staffMembersCache = null;
+
 	protected function staffMembers(): array {
+		if ($this->staffMembersCache !== null) {
+			return $this->staffMembersCache;
+		}
 		$out = [];
 		$seen = [];
 		foreach (Settings::staffGroups() as $groupName) {
@@ -244,6 +259,7 @@ abstract class BaseApiController extends Controller {
 			}
 		}
 		usort($out, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
+		$this->staffMembersCache = $out;
 		return $out;
 	}
 

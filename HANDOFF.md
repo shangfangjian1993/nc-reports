@@ -2770,3 +2770,15 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 - DataMasker::report() 删除金额空操作代码
 
 验证：test.sh 246/907 全绿；sanity 全过；permcheck 1603/1603（exit 0）。
+
+## 56. 1.40.1 审查收尾：性能与可访问性（2026-12-08）
+
+- **dashboard N+1 缓解**：`nameOf()` 加请求级缓存（原来每个项目查一次 userManager）；
+  `staffMembers()` 加请求级缓存（同一请求内 dashboard 调两次，原来每次遍历成员池逐人查组）。
+- **SettingsController 补守卫**：`canConfigure()` / `canEditRoles()` 之前先过 `isStaff()`
+  （与 BaseApiController 同口径，信审组成员即使有岗位记录也进不了配置）；
+  `GET /api/v1/settings` 加 60 次/分钟限流。
+- **对话框焦点陷阱**：`confirmDialog` 与 `askPassword` 的 Tab / Shift+Tab 只在对话框内循环，
+  不再跳到背后的页面元素；`askPassword` 补 Escape 关闭。
+
+验证：246 tests / 907 assertions；sanity 全过；360/768/1440 无溢出。

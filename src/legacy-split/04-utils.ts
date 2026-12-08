@@ -97,6 +97,7 @@ function askPassword() {
 		var msg = back.querySelector('[data-msg]') as HTMLElement;
 		function close(v?: any) {
 			back.classList.add('is-out');
+			document.removeEventListener('keydown', onKey);
 			window.setTimeout(function () {
 				back.remove();
 			}, 160);
@@ -136,6 +137,33 @@ function askPassword() {
 				msg.textContent = err.message || '验证失败';
 			});
 		});
+		// Escape 关闭 + Tab 焦点陷阱（与 confirmDialog 一致）
+		function onKey(e?: any) {
+			if (e.key === 'Escape') {
+				close(false);
+				return;
+			}
+			if (e.key === 'Tab') {
+				var focusables = Array.prototype.filter.call(
+					form.querySelectorAll('button, input, [href], [tabindex]:not([tabindex="-1"])'),
+					function (el?: any) { return !el.disabled && el.offsetParent !== null; }
+				);
+				if (!focusables.length) {
+					return;
+				}
+				var first = focusables[0];
+				var last = focusables[focusables.length - 1];
+				var active = document.activeElement;
+				if (e.shiftKey && active === first) {
+					e.preventDefault();
+					last.focus();
+				} else if (!e.shiftKey && active === last) {
+					e.preventDefault();
+					first.focus();
+				}
+			}
+		}
+		document.addEventListener('keydown', onKey);
 		window.setTimeout(function () {
 			var inp = form.password;
 			if (inp) {

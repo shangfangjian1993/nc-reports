@@ -49,6 +49,27 @@ export function confirmDialog(opt?: any) {
 		function onKey(e?: any) {
 			if (e.key === 'Escape') {
 				close(false);
+				return;
+			}
+			// 焦点陷阱：Tab / Shift+Tab 只在对话框内循环，不跳到背后的页面
+			if (e.key === 'Tab') {
+				var focusables = Array.prototype.filter.call(
+					back.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+					function (el?: any) { return !el.disabled && el.offsetParent !== null; }
+				);
+				if (!focusables.length) {
+					return;
+				}
+				var first = focusables[0];
+				var last = focusables[focusables.length - 1];
+				var active = document.activeElement;
+				if (e.shiftKey && (active === first || !back.contains(active))) {
+					e.preventDefault();
+					last.focus();
+				} else if (!e.shiftKey && active === last) {
+					e.preventDefault();
+					first.focus();
+				}
 			}
 		}
 		document.addEventListener('keydown', onKey);

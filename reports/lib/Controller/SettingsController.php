@@ -69,17 +69,51 @@ class SettingsController extends Controller {
 		return $this->meCache = $me;
 	}
 
+	/**
+	 * 能不能进入应用：与 BaseApiController::isStaff 同口径。
+	 * SettingsController 继承的是 OCP\Controller，拿不到那个方法，这里复制一份。
+	 */
+	private function isStaff(): bool {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return false;
+		}
+		if (Role::isExcluded($this->groupManager->getUserGroupIds($user))) {
+			return false;
+		}
+		if ($this->groupManager->isAdmin($user->getUID())) {
+			return true;
+		}
+		return $this->inAnyGroup($user->getUID(), Settings::staffGroups());
+	}
+
 	private function canConfigure(): bool {
-		return Policy::canConfigure($this->me());
+		return $this->isStaff() && Policy::canConfigure($this->me());
 	}
 
 	/** 岗位只有系统管理员（Nextcloud admin 账号）能改。 */
 	private function canEditRoles(): bool {
-		return Policy::canEditRoles($this->me());
+		return $this->isStaff() && Policy::canEditRoles($this->me());
+	}
+
+	/** @param string[] $names */
+	private function inAnyGroup(string $uid, array $names): bool {
+		$user = $this->userManager->get($uid);
+		if ($user === null) {
+			return false;
+		}
+		$mine = array_map([Settings::class, 'norm'], $this->groupManager->getUserGroupIds($user));
+		foreach ($names as $name) {
+			if (in_array(Settings::norm($name), $mine, true)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	#[NoAdminRequired]
 	public function get(): JSONResponse {
+		RateLimiter::hit('rl:settings:get:' . ($this->userSession->getUser()?->getUID() ?? 'anon'), 60, 60);
 		if (!$this->canConfigure()) {
 			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
 		}
