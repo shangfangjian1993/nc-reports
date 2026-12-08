@@ -411,7 +411,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--mrf-sp-3);
-	padding: 4px 0 12px;
+	padding: 2px 0 14px;
 }
 
 .mrf-panel h2,
@@ -870,7 +870,7 @@
 }
 
 .mrf-kpi {
-	padding: var(--mrf-sp-5);
+	padding: var(--mrf-sp-5) var(--mrf-sp-5) var(--mrf-sp-4);
 	min-width: 0;
 }
 
@@ -879,6 +879,15 @@
 	font-size: var(--mrf-fs-kpi);
 	font-weight: var(--mrf-fw-semibold);
 	line-height: 1.2;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* 窄列（1024px 以下 4 列各 ~230px）：32px 数字 + 「万」超宽时缩到 28 */
+@media (max-width: 1200px) {
+	.mrf-kpi b {
+		font-size: 28px;
+	}
 }
 
 .mrf-kpi b small {
@@ -892,9 +901,7 @@
 	margin-top: 3px;
 	font-size: var(--mrf-fs-aux);
 	color: var(--mrf-muted);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	overflow-wrap: anywhere;
 }
 
 .mrf-kpi .mrf-bar {
@@ -1095,7 +1102,7 @@
 
 /* SaaS：行与行之间没有线，鼠标移上去才高亮（Linear / Height 的做法） */
 .mrf-prow:hover {
-	background: var(--mrf-hover);
+	background: color-mix(in srgb, var(--mrf-hover) 65%, var(--mrf-card-bg));
 }
 
 .mrf-prow-owner {
@@ -1111,7 +1118,8 @@
 }
 
 .mrf-prow:hover {
-	background: var(--mrf-hover);
+	/* SaaS：hover 要明显（比静态 hover 底深一档） */
+	background: color-mix(in srgb, var(--mrf-hover) 65%, var(--mrf-card-bg));
 }
 
 /* 描述从第二行挪到名称右边同行显示，腾出高度给 44px 行高 */

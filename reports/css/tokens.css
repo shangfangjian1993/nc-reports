@@ -95,10 +95,10 @@
 		Oxygen-Sans, Cantarell, Ubuntu, "Helvetica Neue", "Noto Sans",
 		"Liberation Sans", Arial, sans-serif, "Apple Color Emoji",
 		"Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
-	--mrf-fs-micro: 12px;                          /* 原生最小字号；只用于徽标、角标等极小处 */
+	--mrf-fs-micro: 13px;                          /* 原生最小字号；徽标、角标等极小处 */
 	--mrf-fs-aux: var(--font-size-small, 14px);    /* 辅助文字、表头、说明 */
 	--mrf-fs: var(--default-font-size, 16px);      /* 正文、导航、按钮、输入框 */
-	--mrf-fs-h: 17px;                              /* 区块标题（settings-subsection__name） */
+	--mrf-fs-h: 18px;                              /* 区块标题（settings-subsection__name） */
 	--mrf-fs-lg: 18px;                             /* 强调数字、空状态标题 */
 	--mrf-fs-title: 20px;                          /* 页面标题（settings-section__name） */
 	--mrf-fs-dialog: 21px;                         /* 弹窗标题（NcDialog） */
