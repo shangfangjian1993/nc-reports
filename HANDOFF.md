@@ -2933,3 +2933,21 @@ staging 实测 trend 8 点 / audit 权限隔离正确。
 - docs/design-tokens.json 同步
 
 验证：248 tests / 912 assertions；sanity 全过；gm/am 全部宽度无溢出。
+
+## 63. 1.47.0 关键修复：manifest 遮蔽 style.css——整季视觉改动从未生效（2026-12-08）
+
+用户反馈「视觉改动没生效」。排查发现严重问题：生产上存在两套 CSS——
+- reports/css/style.css（5770+ 行，一直在维护的完整样式表，所有改动写在这里）
+- src/styles/（3374 行，半成品平行样式表，缺 6 个新组件）
+
+manifest.json 存在时 main.php 加载 Vite bundle（app.css，由 src/styles/ 构建），
+**style.css 根本没被加载**——从 1.39.0 起的所有 CSS 改动（卡片化、hover 行、
+首次引导、趋势图、明细堆叠、SaaS 重做……）在生产上全部不可见。
+预览壳直接链 style.css，所以本地测量全部正常，掩盖了问题。
+
+**修复**：删 manifest.json + 旧的 hashed bundle（app.css / app-CV9a_Vjf.css）。
+main.php 回退到 js/app.js（JS 已模块化构建）+ css/style.css（维护中的样式表）。
+
+教训：**改 CSS 必须确认生产实际加载的是哪个文件**——预览壳与生产模板
+的加载路径不同（preview/index.html 直接链 css/，main.php 走 manifest 逻辑）。
+以后改完 CSS 要用 curl 抓生产页面的 <link> 验证。
