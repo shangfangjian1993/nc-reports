@@ -160,6 +160,20 @@ class ProjectApiController extends BaseApiController {
 		if ($name === '') {
 			return new JSONResponse(['error' => 'name-required'], Http::STATUS_BAD_REQUEST);
 		}
+		// 长度必须在这里挡住：数据库列有宽度上限，超长会变成 500
+		$checked = $this->validated([
+			'name' => 'string:max:190',
+			'clientName' => 'string:max:190',
+			'assetDesc' => 'string:max:190',
+			'nextAction' => 'string:max:190',
+			'description' => 'string:max:65535',
+		], [
+			'name' => $name, 'clientName' => $clientName, 'assetDesc' => $assetDesc,
+			'nextAction' => $nextAction, 'description' => $description,
+		]);
+		if ($checked instanceof JSONResponse) {
+			return $checked;
+		}
 		$allowedStatus = ['planning', 'active', 'paused', 'done'];
 		if (!in_array($status, $allowedStatus, true)) {
 			$status = 'active';
@@ -224,15 +238,19 @@ class ProjectApiController extends BaseApiController {
 		$project->setUpdatedAt($now);
 
 		$isNew = $project->getId() === null;
-		$saved = $isNew
-			? $this->projectMapper->insert($project)
-			: $this->projectMapper->update($project);
-		$this->audit(
-			Audit::ENTITY_PROJECT,
-			(int)$saved->getId(),
-			$isNew ? Audit::ACTION_CREATE : Audit::ACTION_UPDATE,
-			(string)$saved->getName()
-		);
+		// 业务表与审计表要么一起成功、要么一起失败
+		$saved = $this->transactional(function () use ($project, $isNew) {
+			$saved = $isNew
+				? $this->projectMapper->insert($project)
+				: $this->projectMapper->update($project);
+			$this->audit(
+				Audit::ENTITY_PROJECT,
+				(int)$saved->getId(),
+				$isNew ? Audit::ACTION_CREATE : Audit::ACTION_UPDATE,
+				(string)$saved->getName()
+			);
+			return $saved;
+		});
 
 		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
 	}
@@ -280,8 +298,10 @@ class ProjectApiController extends BaseApiController {
 		$project->setDeletedAt(time());
 		$project->setDeletedBy($this->uid());
 		$project->setUpdatedAt(time());
-		$this->projectMapper->update($project);
-		$this->audit(Audit::ENTITY_PROJECT, $id, Audit::ACTION_DELETE, (string)$project->getName());
+		$this->transactional(function () use ($project, $id): void {
+			$this->projectMapper->update($project);
+			$this->audit(Audit::ENTITY_PROJECT, $id, Audit::ACTION_DELETE, (string)$project->getName());
+		});
 		return new JSONResponse(['ok' => true, 'restorable' => true]);
 	}
 
@@ -381,8 +401,10 @@ class ProjectApiController extends BaseApiController {
 		$project->setDeletedAt(0);
 		$project->setDeletedBy('');
 		$project->setUpdatedAt(time());
-		$saved = $this->projectMapper->update($project);
-		$this->audit(Audit::ENTITY_PROJECT, $id, Audit::ACTION_RESTORE, (string)$project->getName());
+		$this->transactional(function () use ($project, $id): void {
+			$this->projectMapper->update($project);
+			$this->audit(Audit::ENTITY_PROJECT, $id, Audit::ACTION_RESTORE, (string)$project->getName());
+		});
 		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
 	}
 
@@ -618,9 +640,13 @@ class ProjectApiController extends BaseApiController {
 		}
 		$project->setStage($stage);
 		$project->setUpdatedAt(time());
-		$saved = $this->projectMapper->update($project);
-		$this->stageLog($id, $from, $stage, $note);
-		$this->audit(Audit::ENTITY_PROJECT, $id, Audit::ACTION_STAGE, $from . ' → ' . $stage);
+		// 项目、阶段日志、审计三处一起写，必须同进同退
+		$saved = $this->transactional(function () use ($project, $id, $from, $stage, $note) {
+			$saved = $this->projectMapper->update($project);
+			$this->stageLog($id, $from, $stage, $note);
+			$this->audit(Audit::ENTITY_PROJECT, $id, Audit::ACTION_STAGE, $from . ' → ' . $stage);
+			return $saved;
+		});
 		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
 	}
 

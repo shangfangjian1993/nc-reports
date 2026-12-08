@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OCA\MsflReport\Controller;
 
 use OCA\MsflReport\AppInfo\Application;
-use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\RoleStore;
@@ -29,7 +28,6 @@ class PageController extends Controller {
 		private IUserSession $userSession,
 		private IGroupManager $groupManager,
 		private IURLGenerator $urlGenerator,
-		private ProjectMapper $projectMapper,
 		private RoleStore $roleStore,
 	) {
 		parent::__construct($appName, $request);
@@ -162,9 +160,8 @@ class PageController extends Controller {
 	#[NoCSRFRequired]
 	public function project(int $id): TemplateResponse {
 		$params = $this->baseParams('project');
+		// 页面壳只带 id，项目内容由前端调 /api/v1/project/{id} 拉取（权限在接口层判断）
 		$params['projectId'] = $id;
-		$project = $this->projectMapper->findById($id);
-		$params['projectName'] = $project?->getName() ?? '';
 		return new TemplateResponse(Application::APP_ID, 'main', $params);
 	}
 }

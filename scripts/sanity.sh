@@ -327,6 +327,16 @@ PYEOF
 if [ $? -eq 0 ]; then ok "路由名唯一"; else bad "有路由名冲突（后注册的会覆盖前一个 URL）"; fi
 
 echo
+echo "== 5. 前端入口没有同时接两套实现 =="
+# legacy-split 是当前实现，src/components 是迁移中的重写版；
+# 同时初始化会双重渲染（见 HANDOFF §48）。
+if grep -qE "from \"./components/" src/app.ts 2>/dev/null && grep -q "legacy-split" src/app.ts 2>/dev/null; then
+  bad "src/app.ts 同时引入了 legacy-split 与 components（会双重渲染）"
+else
+  ok "前端入口只接一套实现"
+fi
+
+echo
 if [ "$FAIL" -eq 0 ]; then
 	echo "静态自检全部通过"
 else

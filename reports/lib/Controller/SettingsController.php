@@ -140,9 +140,11 @@ class SettingsController extends Controller {
 		if (($deny = $this->requireReauth()) !== null) {
 			return $deny;
 		}
-		Settings::reset();
-		Org::flush();
-		$this->audit('reset', 'org_config'); // 重置为出厂默认留痕（旧值在 org_config_prev）
+		$this->transactional(function (): void {
+			Settings::reset();
+			Org::flush();
+			$this->audit('reset', 'org_config'); // 重置为出厂默认留痕（旧值在 org_config_prev）
+		});
 		return new JSONResponse([
 			'ok' => true,
 			'config' => Settings::config(),
@@ -165,8 +167,10 @@ class SettingsController extends Controller {
 		if ($dsn !== '' && !filter_var($dsn, FILTER_VALIDATE_URL)) {
 			return new JSONResponse(['error' => 'invalid-dsn', 'message' => 'DSN 必须是合法的 URL'], Http::STATUS_BAD_REQUEST);
 		}
-		Settings::setSentryDsn($dsn);
-		$this->audit('update', 'sentry_dsn');
+		$this->transactional(function () use ($dsn): void {
+			Settings::setSentryDsn($dsn);
+			$this->audit('update', 'sentry_dsn');
+		});
 		return new JSONResponse(['ok' => true, 'dsn' => Settings::sentryDsn()]);
 	}
 
@@ -322,18 +326,24 @@ class SettingsController extends Controller {
 			$conn = \OC::$server->getDatabaseConnection();
 			$conn->executeQuery('SELECT 1');
 			$checks['db'] = true;
-		} catch (\Exception) {}
+		} catch (\Exception) {
+			// 探针语义：检查失败就当这一项不可用，不向上抛
+		}
 		// Redis
 		try {
 			$redis = \OC::$server->getRedisFactory()->get('ratelimit');
 			$redis->ping();
 			$checks['redis'] = true;
-		} catch (\Exception) {}
+		} catch (\Exception) {
+			// 探针语义：检查失败就当这一项不可用，不向上抛
+		}
 		// 配置
 		try {
 			\OCA\MsflReport\Service\Settings::config();
 			$checks['config'] = true;
-		} catch (\Exception) {}
+		} catch (\Exception) {
+			// 探针语义：检查失败就当这一项不可用，不向上抛
+		}
 
 		$allOk = $checks['db'] && $checks['redis'] && $checks['config'];
 		return new JSONResponse([

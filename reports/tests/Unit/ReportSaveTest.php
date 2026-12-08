@@ -55,12 +55,12 @@ final class ReportSaveTest extends BaseTestCase {
 		return $u;
 	}
 
-	private function controller(): ReportApiController {
+	private function controller(array $override = []): ReportApiController {
 		$user = $this->user('am');
 
 		$request = $this->createStub(IRequest::class);
 		// 框架解析后的参数（对应 JSON 请求体）
-		$request->method('getParams')->willReturn([
+		$request->method('getParams')->willReturn(array_merge([
 			'weekKey' => Week::current(),
 			'mood' => '正常',
 			'investAmount' => '120',
@@ -77,7 +77,7 @@ final class ReportSaveTest extends BaseTestCase {
 			'nextLeaseAmount' => '0',
 			'nextLeaseText' => '',
 			'submit' => '1',
-		]);
+		], $override));
 
 		$session = $this->createStub(IUserSession::class);
 		$session->method('getUser')->willReturn($user);
@@ -186,5 +186,24 @@ final class ReportSaveTest extends BaseTestCase {
 			$res->getData()['report']['visitText'],
 			'返回给编辑表单的文本必须是原文，不能是脱敏后的'
 		);
+	}
+
+	/**
+	 * 入参不合法必须返回 400 + 可读信息，不能把异常抛成 500。
+	 */
+	public function testInvalidWeekKeyReturns400(): void {
+		$res = $this->controller(['weekKey' => 'not-a-week'])->saveReport();
+		$this->assertSame(400, $res->getStatus());
+		$data = $res->getData();
+		$this->assertSame('invalid-argument', $data['error']);
+		$this->assertStringContainsString('weekKey', $data['message']);
+	}
+
+	/**
+	 * 超长文本也要在接口层挡住（数据库列有宽度上限）。
+	 */
+	public function testOverlongTextReturns400(): void {
+		$res = $this->controller(['doneText' => str_repeat('长', 70000)])->saveReport();
+		$this->assertSame(400, $res->getStatus());
 	}
 }

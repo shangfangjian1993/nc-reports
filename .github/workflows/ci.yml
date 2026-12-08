@@ -24,83 +24,69 @@ jobs:
           extensions: pdo_mysql, intl, gd, zip, redis
           coverage: none
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
       - name: Install PHP dependencies
-        run: composer install --working-dir=reports --prefer-dist --no-progress
+        run: composer install --prefer-dist --no-progress
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Build frontend (Vite)
+        run: npm run build
+
+      # reports/js/app.js、reports/css/app.css、reports/manifest.json 是提交进仓库的构建产物，
+      # 生产不跑构建；如果源码改了却没重新构建并提交，这里会红。
+      - name: Frontend build artifacts are up to date
+        run: git diff --exit-code reports/js/app.js reports/css/app.css reports/manifest.json
 
       - name: PHP Lint
         run: |
-          cd reports
-          find . -name '*.php' ! -path './vendor/*' -exec php -l {} \; | grep -v "No syntax errors" && exit 1 || true
-
-      - name: PHPStan
-        run: |
-          cd reports
-          vendor/bin/phpstan analyse --level=5 --memory-limit=512M lib tests 2>&1 | head -100
-
-      - name: JavaScript Syntax Check
-        run: node --check reports/js/app.js
+          set -e
+          find reports/lib reports/tests -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Design Tokens Check
-        run: node reports/scripts/design-tokens-check.js
+        run: node scripts/design-tokens-check.cjs
 
       - name: Sanity Check (static)
-        run: |
-          cd reports
-          SKIP_CLASS_CHECK=1 bash scripts/sanity.sh
+        run: SKIP_CLASS_CHECK=1 bash scripts/sanity.sh
 
-      - name: OpenAPI Spec Generation
+      - name: OpenAPI spec is up to date
         run: |
-          cd ..
-          php scripts/generate-openapi.php reports/openapi.yaml
-          git diff --exit-code reports/openapi.yaml || (echo "OpenAPI spec is out of date. Run: php scripts/generate-openapi.php reports/openapi.yaml" && exit 1)
+          php scripts/generate-openapi.php
+          git diff --exit-code reports/openapi.yaml || (
+            echo "OpenAPI spec is out of date. Run: php scripts/generate-openapi.php" && exit 1
+          )
 
   unit-tests:
-    name: Unit Tests
+    name: Unit Tests (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
-    services:
-      mariadb:
-        image: mariadb:11
-        env:
-          MARIADB_ROOT_PASSWORD: test
-          MARIADB_DATABASE: nextcloud
-          MARIADB_USER: nextcloud
-          MARIADB_PASSWORD: test
-        ports: ['3306:3306']
-        options: >-
-          --health-cmd="mariadb-admin ping -h localhost -u root -ptest"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
-
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
     steps:
       - uses: actions/checkout@v4
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           extensions: pdo_mysql, intl, gd, zip, redis
-          coverage: xdebug
+          coverage: none
 
       - name: Install PHP dependencies
-        run: composer install --working-dir=reports --prefer-dist --no-progress
-
-      - name: Wait for MariaDB
-        run: |
-          for i in {1..30}; do
-            if mariadb-admin ping -h 127.0.0.1 -u root -ptest --silent; then break; fi
-            sleep 2
-          done
+        run: composer install --prefer-dist --no-progress
 
       - name: Run PHPUnit
-        run: |
-          cd reports
-          php vendor/bin/phpunit --configuration phpunit.xml.dist --testdox
-        env:
-          MYSQL_HOST: 127.0.0.1
-          MYSQL_DATABASE: nextcloud
-          MYSQL_USER: nextcloud
-          MYSQL_PASSWORD: test
+        run: vendor/bin/phpunit -c reports/tests/phpunit.xml --testdox
 
   dependency-audit:
     name: Dependency Audit
@@ -116,14 +102,14 @@ jobs:
 
       - name: Composer Audit
         run: |
-          cd reports
-          composer audit --no-dev --format=json 2>/dev/null | jq -r '.advisories[]?.title // empty' | head -20 || true
+          composer audit --format=json 2>/dev/null \
+            | jq -r '.advisories[]?.title // empty' | head -20 || true
 
       - name: Check for known vulnerabilities (Trivy)
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: 'fs'
-          scan-ref: 'reports'
+          scan-ref: '.'
           format: 'table'
           exit-code: '1'
           ignore-unfixed: true

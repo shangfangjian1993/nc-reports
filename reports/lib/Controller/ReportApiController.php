@@ -437,8 +437,8 @@ class ReportApiController extends BaseApiController {
 		$this->rateLimit('rl:report:save:' . $this->uid(), 30, 60);
 		$this->rateLimit('rl:global:' . $this->getClientIp(), 200, 60);
 
-		// 统一入参校验
-		$data = $this->validate([
+		// 统一入参校验（失败返回 400，而不是把异常抛成 500）
+		$data = $this->validated([
 			'weekKey'        => 'required|regex:/^\d{4}-W\d{2}$/',
 			'mood'           => 'in:顺利,正常,有风险,受阻',
 			'investAmount'   => 'integer:min:0:max:10000000',
@@ -462,6 +462,9 @@ class ReportApiController extends BaseApiController {
 			// （Nextcloud 只把解码结果放进 $request->post / getParams()）。
 			$this->request->getParams()
 		);
+		if ($data instanceof JSONResponse) {
+			return $data;
+		}
 
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -531,15 +534,19 @@ class ReportApiController extends BaseApiController {
 			}
 		}
 
-		$saved = $report->getId() === null
-			? $this->reportMapper->insert($report)
-			: $this->reportMapper->update($report);
+		// 周报与审计一起写，避免「保存成功但没留痕」
+		$saved = $this->transactional(function () use ($report, $isSubmit, $weekKey) {
+			$saved = $report->getId() === null
+				? $this->reportMapper->insert($report)
+				: $this->reportMapper->update($report);
 
-		if ($isSubmit) {
-			$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_SUBMIT, Week::label($weekKey));
-		} else {
-			$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_SAVE, Week::label($weekKey));
-		}
+			if ($isSubmit) {
+				$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_SUBMIT, Week::label($weekKey));
+			} else {
+				$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_SAVE, Week::label($weekKey));
+			}
+			return $saved;
+		});
 
 		return new JSONResponse([
 			'ok' => true,
@@ -578,8 +585,11 @@ class ReportApiController extends BaseApiController {
 		}
 		$report->setLockState(ReportLock::RETURNED);
 		$report->setUpdatedAt(time());
-		$saved = $this->reportMapper->update($report);
-		$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_UNLOCK, '退回 ' . $this->nameOf($uid) . ' 的 ' . Week::label($weekKey));
+		$saved = $this->transactional(function () use ($report, $uid, $weekKey) {
+			$saved = $this->reportMapper->update($report);
+			$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_UNLOCK, '退回 ' . $this->nameOf($uid) . ' 的 ' . Week::label($weekKey));
+			return $saved;
+		});
 		return new JSONResponse(['ok' => true, 'report' => $this->maskReport($saved->toApi()), 'lock' => ReportLock::describe($saved, $me)]);
 	}
 
@@ -605,8 +615,11 @@ class ReportApiController extends BaseApiController {
 		}
 		$report->setLockState(ReportLock::LOCKED);
 		$report->setUpdatedAt(time());
-		$saved = $this->reportMapper->update($report);
-		$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_LOCK, '封存 ' . $this->nameOf($uid) . ' 的 ' . Week::label($weekKey));
+		$saved = $this->transactional(function () use ($report, $uid, $weekKey) {
+			$saved = $this->reportMapper->update($report);
+			$this->audit(Audit::ENTITY_REPORT, (int)$saved->getId(), Audit::ACTION_LOCK, '封存 ' . $this->nameOf($uid) . ' 的 ' . Week::label($weekKey));
+			return $saved;
+		});
 		return new JSONResponse(['ok' => true, 'report' => $this->maskReport($saved->toApi()), 'lock' => ReportLock::describe($saved, $me)]);
 	}
 
@@ -823,8 +836,10 @@ class ReportApiController extends BaseApiController {
 		if (ReportLock::isLocked($report, $this->me(), time())) {
 			return new JSONResponse(['error' => 'locked', 'message' => '已封存的周报不可删除，请联系管理员'], Http::STATUS_FORBIDDEN);
 		}
-		$this->reportMapper->softDelete((int)$report->getId());
-		$this->audit(Audit::ENTITY_REPORT, (int)$report->getId(), Audit::ACTION_DELETE, Week::label($weekKey));
+		$this->transactional(function () use ($report, $weekKey): void {
+			$this->reportMapper->softDelete((int)$report->getId());
+			$this->audit(Audit::ENTITY_REPORT, (int)$report->getId(), Audit::ACTION_DELETE, Week::label($weekKey));
+		});
 		return new JSONResponse(['ok' => true]);
 	}
 
@@ -881,8 +896,10 @@ class ReportApiController extends BaseApiController {
 		if ((string)$row['user_id'] !== $this->uid()) {
 			return $this->denied();
 		}
-		$this->reportMapper->restore($id);
-		$this->audit(Audit::ENTITY_REPORT, $id, Audit::ACTION_RESTORE, '恢复 ' . Week::label($row['week_key']));
+		$this->transactional(function () use ($id, $row): void {
+			$this->reportMapper->restore($id);
+			$this->audit(Audit::ENTITY_REPORT, $id, Audit::ACTION_RESTORE, '恢复 ' . Week::label($row['week_key']));
+		});
 		return new JSONResponse(['ok' => true]);
 	}
 
@@ -919,8 +936,10 @@ class ReportApiController extends BaseApiController {
 		} else {
 			$id = (int)$report->getId();
 		}
-		$this->reportMapper->hardDelete($id);
-		$this->audit(Audit::ENTITY_REPORT, $id, Audit::ACTION_DELETE, '管理员彻底删除 ' . $this->nameOf($uid) . ' 的 ' . Week::label($weekKey));
+		$this->transactional(function () use ($id, $uid, $weekKey): void {
+			$this->reportMapper->hardDelete($id);
+			$this->audit(Audit::ENTITY_REPORT, $id, Audit::ACTION_DELETE, '管理员彻底删除 ' . $this->nameOf($uid) . ' 的 ' . Week::label($weekKey));
+		});
 		return new JSONResponse(['ok' => true]);
 	}
 }

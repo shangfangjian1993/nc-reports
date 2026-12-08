@@ -2637,3 +2637,24 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 ### 后续
 - 各模块目前是 .js（无类型），可按模块逐个补类型、改 .ts；
 - src/components 里的重写版（wizard / history / reauth / UI 组件）尚未接入，需先与 legacy-split 的实现对齐语义。
+
+## 49. 1.38.0 代码审查后的一轮修复（2026-12-08）
+
+按大厂通用审查规则过了一遍全仓（架构 / 正确性 / 安全 / 性能 / 测试 / 文档），修掉：
+
+- **CI 与仓库结构脱节**：流水线里引用的 `reports/composer.json`、`reports/vendor/bin/phpstan`、
+  `reports/scripts/*`、`phpunit.xml.dist` 都不存在。重写为根目录的 composer/npm + `scripts/*`，
+  并加「构建产物与源码一致」「OpenAPI 与提交一致」两个检查。
+- **入参校验失败会变成 500**：`validate()` 抛 `InvalidArgumentException`，框架不会映射成 400。
+  新增 `BaseApiController::validated()`，`saveReport` 改用它；`saveProject` / `saveTask` 补长度校验。
+- **多表写入没有事务**：新增 `BaseApiController::transactional()`，包住周报保存/删除/恢复/封存/退回、
+  项目保存/删除/恢复/阶段推进、任务状态、设置重置与 Sentry DSN。
+  （独立单测环境没有数据库，`MSFL_TEST_STANDALONE` 下直接执行。）
+- **空 catch**：健康检查探针的三处补了说明（失败即该项不可用是有意的）。
+- **项目页壳**：去掉模板根本没用的项目名查询（以及随之无用的 `ProjectMapper` 依赖），
+  页面只带 id，内容由前端调接口拉取、权限在接口层判断。
+- **重复实现**：`url / kpiNum / gapsOf / stageSummary` 在 `src/utils` 与 legacy 模块里各有一份，已去重。
+- **文档漂移**：README / CHANGELOG / HANDOFF 的版本号同步到 1.38.0。
+- **迁移版重写组件**（`src/components/{wizard,history,reauth}.ts` 等）保持未接入：
+  它们是功能子集，直接接会丢功能。`sanity.sh` 新增检查，禁止 `app.ts` 同时引入两套实现。
+- **仓库属主/权限混乱**：脚本补了可执行位；其余属于多容器写入造成的环境问题，未在本轮处理。

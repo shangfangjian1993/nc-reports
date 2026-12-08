@@ -132,6 +132,13 @@ class TaskApiController extends BaseApiController {
 		if ($title === '') {
 			return new JSONResponse(['error' => 'title-required'], Http::STATUS_BAD_REQUEST);
 		}
+		$checked = $this->validated([
+			'title' => 'string:max:190',
+			'description' => 'string:max:65535',
+		], ['title' => $title, 'description' => $description]);
+		if ($checked instanceof JSONResponse) {
+			return $checked;
+		}
 		$allowedStatus = ['todo', 'doing', 'done'];
 		if (!in_array($status, $allowedStatus, true)) {
 			$status = 'todo';
@@ -249,8 +256,11 @@ class TaskApiController extends BaseApiController {
 		$oldStatus = (string)($task->getStatus() ?? '');
 		$task->setStatus($status);
 		$task->setUpdatedAt(time());
-		$this->audit(Audit::ENTITY_TASK, (int)$task->getId(), Audit::ACTION_UPDATE, '状态：' . $oldStatus . ' → ' . $status);
-		return new JSONResponse(['ok' => true, 'task' => $this->taskMapper->update($task)->toApi()]);
+		$saved = $this->transactional(function () use ($task, $oldStatus, $status) {
+			$this->audit(Audit::ENTITY_TASK, (int)$task->getId(), Audit::ACTION_UPDATE, '状态：' . $oldStatus . ' → ' . $status);
+			return $this->taskMapper->update($task);
+		});
+		return new JSONResponse(['ok' => true, 'task' => $saved->toApi()]);
 	}
 
 	#[NoAdminRequired]

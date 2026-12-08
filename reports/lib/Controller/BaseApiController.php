@@ -16,6 +16,7 @@ use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\RoleStore;
 use OCA\MsflReport\Service\Settings;
 use OCP\AppFramework\Controller;
+use InvalidArgumentException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\TooManyRequestsException;
@@ -322,6 +323,52 @@ abstract class BaseApiController extends Controller {
 	 * @return array  清洗后的数据
 	 * @throws \InvalidArgumentException  校验失败
 	 */
+	/**
+	 * 校验入参；失败时返回 400 响应而不是抛异常。
+	 *
+	 * validate() 抛的是 InvalidArgumentException，Nextcloud 不会把它映射成 400，
+	 * 未捕获的话用户看到的是 500 错误页。
+	 *
+	 * @return array|JSONResponse 校验通过返回数据，失败返回 400 响应
+	 */
+	/**
+	 * 在一个数据库事务里执行；异常时回滚。
+	 *
+	 * 多表写入（业务表 + 审计表、项目 + 阶段日志）必须整体成功或整体失败，
+	 * 否则中途出错会留下「数据改了但没留痕」这种半截状态。
+	 *
+	 * @template T
+	 * @param callable(): T $fn
+	 * @return T
+	 */
+	protected function transactional(callable $fn): mixed {
+		// 独立单测环境没有数据库（IDBConnection 依赖 Doctrine），直接执行
+		if (\defined('MSFL_TEST_STANDALONE') && MSFL_TEST_STANDALONE) {
+			return $fn();
+		}
+		$db = \OCP\Server::get(\OCP\IDBConnection::class);
+		$db->beginTransaction();
+		try {
+			$result = $fn();
+			$db->commit();
+			return $result;
+		} catch (\Throwable $e) {
+			$db->rollBack();
+			throw $e;
+		}
+	}
+
+	protected function validated(array $rules, array $input): array|JSONResponse {
+		try {
+			return $this->validate($rules, $input);
+		} catch (InvalidArgumentException $e) {
+			return new JSONResponse(
+				['error' => 'invalid-argument', 'message' => $e->getMessage()],
+				Http::STATUS_BAD_REQUEST
+			);
+		}
+	}
+
 	protected function validate(array $rules, array $input): array {
 		$out = [];
 		foreach ($rules as $field => $rule) {
