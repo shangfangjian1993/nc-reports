@@ -41,14 +41,6 @@ use OCP\AppFramework\Db\Entity;
  * @method void setNextDate(?string $nextDate)
  * @method string|null getDeptId()
  * @method void setDeptId(?string $deptId)
- * @method string|null getReviewStatus()
- * @method void setReviewStatus(?string $reviewStatus)
- * @method string|null getReviewNote()
- * @method void setReviewNote(?string $reviewNote)
- * @method string|null getReviewerId()
- * @method void setReviewerId(?string $reviewerId)
- * @method int getReviewedAt()
- * @method void setReviewedAt(int $reviewedAt)
  * @method int getCreatedAt()
  * @method void setCreatedAt(int $createdAt)
  * @method int getUpdatedAt()
@@ -75,10 +67,6 @@ class Project extends Entity {
 	protected $nextAction;
 	protected $nextDate;
 	protected $deptId;
-	protected $reviewStatus;
-	protected $reviewNote;
-	protected $reviewerId;
-	protected $reviewedAt = 0;
 	protected $createdAt;
 	protected $updatedAt;
 	/** 软删除时间戳，0 = 未删除 */
@@ -89,7 +77,6 @@ class Project extends Entity {
 	public function __construct() {
 		$this->addType('amount', 'integer');
 		$this->addType('termMonths', 'integer');
-		$this->addType('reviewedAt', 'integer');
 		$this->addType('createdAt', 'integer');
 		$this->addType('updatedAt', 'integer');
 		$this->addType('deletedAt', 'integer');
@@ -114,10 +101,6 @@ class Project extends Entity {
 			'nextAction' => (string)($this->getNextAction() ?? ''),
 			'nextDate' => $this->getNextDate(),
 			'deptId' => (string)($this->getDeptId() ?? ''),
-			'reviewStatus' => (string)($this->getReviewStatus() ?? ''),
-			'reviewNote' => (string)($this->getReviewNote() ?? ''),
-			'reviewerId' => (string)($this->getReviewerId() ?? ''),
-			'reviewedAt' => (int)$this->getReviewedAt(),
 			'updatedAt' => (int)$this->getUpdatedAt(),
 			'deletedAt' => (int)$this->getDeletedAt(),
 			'deletedBy' => (string)($this->getDeletedBy() ?? ''),

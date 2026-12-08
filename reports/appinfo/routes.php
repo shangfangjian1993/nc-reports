@@ -35,6 +35,7 @@ return [
 		['name' => 'project_api#projectMentions', 'url' => '/api/v1/project/{id}/mentions', 'verb' => 'GET'],
 		['name' => 'project_api#moveStage', 'url' => '/api/v1/project/{id}/stage', 'verb' => 'POST'],
 		['name' => 'project_api#projectDetail', 'url' => '/api/v1/project/{id}', 'verb' => 'GET'],
+		['name' => 'project_api#upcoming', 'url' => '/api/v1/projects/upcoming', 'verb' => 'GET'],
 
 		// 任务
 		['name' => 'task_api#saveTask', 'url' => '/api/v1/task', 'verb' => 'POST'],

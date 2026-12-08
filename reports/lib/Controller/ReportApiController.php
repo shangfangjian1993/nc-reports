@@ -7,7 +7,6 @@ namespace OCA\MsflReport\Controller;
 use OCA\MsflReport\Db\Audit;
 use OCA\MsflReport\Db\AuditMapper;
 use OCA\MsflReport\Db\StageLogMapper;
-use OCA\MsflReport\Db\Project;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Db\Report;
 use OCA\MsflReport\Db\ReportMapper;
@@ -360,7 +359,6 @@ class ReportApiController extends BaseApiController {
 	 * 保存或提交周报
 	 *
 	 * @param string $weekKey 周次键 (格式: 2026-W48)
-	 * @param string $mood 心情 (顺利/正常/有风险/受阻)
 	 * @param int $investAmount 投放金额(万元)
 	 * @param int $leaseCount 起租笔数
 	 * @param int $approveCount 批复/上会笔数
@@ -392,7 +390,6 @@ class ReportApiController extends BaseApiController {
 					required: ['weekKey'],
 					properties: [
 						new OA\Property(property: 'weekKey', type: 'string', pattern: '^\d{4}-W\d{2}$', example: '2026-W49'),
-						new OA\Property(property: 'mood', type: 'string', enum: ['顺利', '正常', '有风险', '受阻'], example: '正常'),
 						new OA\Property(property: 'investAmount', type: 'integer', minimum: 0, maximum: 10000000, example: 120),
 						new OA\Property(property: 'leaseCount', type: 'integer', minimum: 0, maximum: 999, example: 2),
 						new OA\Property(property: 'approveCount', type: 'integer', minimum: 0, maximum: 999, example: 1),
@@ -451,7 +448,6 @@ class ReportApiController extends BaseApiController {
 		// 统一入参校验（失败返回 400，而不是把异常抛成 500）
 		$data = $this->validated([
 			'weekKey'        => 'required|regex:/^\d{4}-W\d{2}$/',
-			'mood'           => 'in:顺利,正常,有风险,受阻',
 			'investAmount'   => 'integer:min:0:max:10000000',
 			'leaseCount'     => 'integer:min:0:max:999',
 			'approveCount'   => 'integer:min:0:max:999',
@@ -511,7 +507,6 @@ class ReportApiController extends BaseApiController {
 		$report->setPlanText((string)$data['planText']);
 		$report->setRiskText((string)$data['riskText']);
 		$report->setNeedText((string)$data['needText']);
-		$report->setMood((string)($data['mood'] ?? '') !== '' ? (string)$data['mood'] : '正常');
 		$report->setInvestAmount(max(0, min(10000000, $data['investAmount'])));
 		$report->setLeaseCount(max(0, min(999, $data['leaseCount'])));
 		$report->setApproveCount(max(0, min(999, $data['approveCount'])));
@@ -804,16 +799,6 @@ class ReportApiController extends BaseApiController {
 			'scopeLabel' => (count($me['roles'] ?? []) > 1 ? ($me['areaLabel'] ?? $me['scopeLabel']) : $me['scopeLabel']),
 			'areaLabel' => $me['areaLabel'] ?? '',
 		]);
-	}
-
-	protected function projectPayload(Project $p, array $stats): array {
-		$st = $stats[(int)$p->getId()] ?? ['total' => 0, 'done' => 0];
-		return $p->toApi() + [
-			'ownerName' => $this->nameOf($p->getOwnerId()),
-			'taskTotal' => $st['total'],
-			'taskDone' => $st['done'],
-			'progress' => $this->progress($st['total'], $st['done']),
-		];
 	}
 
 	/**

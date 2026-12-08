@@ -28,7 +28,13 @@ import { api, kpiNum, setToolbar, url, loadError } from './04-utils';
 import { BIZ_TYPES, projectTitle } from './05-constants';
 export function renderDashboard() {
 	view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
-	api('/api/v1/dashboard').then(function (data?: any) {
+	// 下一步动作（逾期 / 7 天内到期）：与概览数据并行取，失败不影响主面板
+	Promise.all([
+		api('/api/v1/dashboard'),
+		api('/api/v1/projects/upcoming').catch(function () { return null; })
+	]).then(function (res?: any) {
+		var data = res[0];
+		var upcoming = res[1];
 		var report = data.myReport;
 		var team = data.team || { total: 0, submitted: 0, pending: [] };
 		var stats = data.weekStats || { invest: 0, lease: 0, approve: 0, visit: 0 };
@@ -143,6 +149,10 @@ export function renderDashboard() {
 			html += '</div></section>';
 		}
 
+		/* ---- 待办与逾期：填了「下一步动作」却过了日期的项目 ----
+		   管理视角最该先看的就是这个；员工视角看自己负责的。 */
+		html += upcomingPanel(upcoming);
+
 		html += deptBoard(data.depts || []);
 
 		html += '<div class="mrf-cols">';
@@ -185,6 +195,45 @@ export function renderDashboard() {
 	}).catch(function (err?: any) {
 		loadError(err, renderDashboard);
 	});
+}
+/**
+ * 待办与逾期面板：overdue（已逾期，按天数标红）+ upcoming（7 天内到期）。
+ * 两组都空就不出面板——没有待办的人不该看到一个空壳。
+ */
+function upcomingPanel(upcoming?: any) {
+	if (!upcoming) {
+		return '';
+	}
+	var overdue = upcoming.overdue || [];
+	var soon = upcoming.upcoming || [];
+	if (!overdue.length && !soon.length) {
+		return '';
+	}
+	function row(p?: any, isLate?: any) {
+		var when = p.nextDate ? fmtDate(p.nextDate) : '';
+		var late = isLate
+			? '<span class="mrf-late">' + (p.daysLate >= 30 ? '逾期 ' + p.daysLate + ' 天' : '逾期 ' + p.daysLate + ' 天') + '</span>'
+			: '<span class="mrf-due">' + (p.nextDate === upcoming.today ? '今天' : when) + '</span>';
+		return '<div class="mrf-simple-item mrf-upcoming-item' + (isLate ? ' is-late' : '') + '" data-project="' + p.id + '" role="link" tabindex="0">'
+			+ '<div class="t"><b>' + esc(projectTitle(p)) + '</b>'
+			+ '<span>' + esc(p.nextAction || '') + (p.ownerName ? ' · ' + esc(p.ownerName) : '') + '</span></div>'
+			+ '<div class="when' + (isLate ? ' over' : '') + '">' + late + '</div>'
+			+ '</div>';
+	}
+	var html = '<section class="mrf-panel mrf-upcoming">';
+	html += '<div class="mrf-panel-head"><h2>待办与逾期<span class="mrf-count">'
+		+ (overdue.length ? '<em class="is-late">' + overdue.length + ' 逾期</em>' : '')
+		+ (soon.length ? (overdue.length ? ' · ' : '') + soon.length + ' 将至' : '')
+		+ '</span></h2></div>';
+	html += '<div class="mrf-panel-body"><div class="mrf-simple">';
+	overdue.slice(0, 6).forEach(function (p?: any) { html += row(p, true); });
+	soon.slice(0, 4).forEach(function (p?: any) { html += row(p, false); });
+	if (overdue.length > 6 || soon.length > 4) {
+		html += '<p class="mrf-hint">还有 ' + Math.max(0, overdue.length - 6 + Math.max(0, soon.length - 4)) + ' 项，'
+			+ '<a href="' + url('/projects') + '">在项目列表里查看</a></p>';
+	}
+	html += '</div></div></section>';
+	return html;
 }
 function submitProgress(team?: any, depts?: any, gapData?: any) {
 	var total = (team && team.total) || 0;
@@ -398,8 +447,18 @@ export function projectList(projects?: any) {
 }
 export function bindProjectRows() {
 	view.querySelectorAll('[data-project]').forEach(function (el?: any) {
-		el.addEventListener('click', function () {
+		var go = function () {
 			window.location.href = url('/projects/' + el.dataset.project);
-		});
+		};
+		el.addEventListener('click', go);
+		// 键盘可达：role=link 的 div 要能按 Enter / 空格进去
+		if (el.getAttribute('role') === 'link') {
+			el.addEventListener('keydown', function (e?: any) {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					go();
+				}
+			});
+		}
 	});
 }

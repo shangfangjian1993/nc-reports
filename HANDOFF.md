@@ -2808,3 +2808,33 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 - 桌面 `.mrf-btn.sm` 24px：Nextcloud 原生风格，手机端已有 32px 兜底。
 
 验证：246 tests / 907 assertions；sanity 全过；gm/am 全部宽度无溢出。
+
+## 58. 1.42.0 P0 功能缺口：逾期提醒、风险汇总、删未用字段（2026-12-08）
+
+从「这个应用要解决什么问题」出发审查，发现三个「有字段没功能」的缺口：
+
+### ① 项目「下一步动作」逾期提醒
+- 新接口 `GET /api/v1/projects/upcoming`：返回可见范围内已逾期（`next_date < 今天`）
+  和 7 天内到期的项目，按权限过滤（客户经理只看自己的）。
+- 概览页新增「待办与逾期」面板（提交进度之后），逾期标红天数、将至显示日期；
+  行可点击进项目，键盘可达。两组都空时不出面板。
+- 新后台任务 `OverdueReminder`：每周一 9:00–12:00 给有逾期动作的负责人发 Nextcloud 通知，
+  同一周只发一次。`ProjectMapper::findOverdue()` 配套。
+- `Week::today()` / `Week::daysLater()` 两个日期工具。
+
+### ② 团队周报页「风险与需协调」汇总
+- 周报里 `riskText` / `needText` 是最有管理价值的部分，原来要逐个点开才看得到。
+- 管理视角的周报页新增面板，把该周所有已提交周报的风险/需协调按人汇总到一屏。
+- 数据来自 `teamWeek` 已有的 `rows[].report`，不需要新接口。没有内容时隐藏。
+
+### ③ 删掉从未启用的字段
+- `projects.review_status / review_note / reviewer_id / reviewed_at`（1.7.0 加的「主管复核」，
+  业务上确认不做）和 `reports.mood`（前端没有输入框）。
+- 新迁移 `Version14200Date20261208190000` drop 5 列；Entity、控制器、OA 注解同步清理。
+
+### 顺带
+- `projectPayload()` 从 ReportApiController 搬到 BaseApiController（sanity 跨控制器检查要求）。
+- `bindProjectRows` 对 `role=link` 的 div 加 Enter/空格键响应。
+
+验证：248 tests / 912 assertions；sanity 全过；permcheck 1603/1603；gm 全部宽度无溢出；
+staging 实测 upcoming 接口 gm 4 逾期 / am 0 逾期（权限隔离正确）。

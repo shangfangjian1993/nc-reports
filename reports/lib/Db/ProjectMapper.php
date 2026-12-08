@@ -49,6 +49,25 @@ class ProjectMapper extends QBMapper {
 	}
 
 	/**
+	 * 下一步动作已逾期的在用项目（next_date < $today，且未结束、填了下一步）。
+	 *
+	 * @return Project[]
+	 */
+	public function findOverdue(string $today): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('deleted_at', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->neq('status', $qb->createNamedParameter('done')))
+			->andWhere($qb->expr()->isNotNull('next_action'))
+			->andWhere($qb->expr()->neq('next_action', $qb->createNamedParameter('')))
+			->andWhere($qb->expr()->isNotNull('next_date'))
+			->andWhere($qb->expr()->lt('next_date', $qb->createNamedParameter($today)))
+			->orderBy('next_date', 'ASC');
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * 取项目（含已软删除的）。恢复操作要用。
 	 */
 	public function findById(int $id, bool $includeDeleted = false): ?Project {

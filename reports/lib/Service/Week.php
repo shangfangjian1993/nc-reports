@@ -90,6 +90,16 @@ class Week {
 		return $weekKey > self::current();
 	}
 
+	/** 今天（Asia/Shanghai）的 Y-m-d */
+	public static function today(): string {
+		return (new DateTimeImmutable('now', self::tz()))->format('Y-m-d');
+	}
+
+	/** $days 天后的 Y-m-d */
+	public static function daysLater(int $days): string {
+		return (new DateTimeImmutable('now', self::tz()))->modify('+' . $days . ' days')->format('Y-m-d');
+	}
+
 	/**
 	 * 从 $from（默认本周）往前数 $count 周，新的在前：给团队周报页的「选周」下拉用。
 	 *

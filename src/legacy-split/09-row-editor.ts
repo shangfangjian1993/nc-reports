@@ -1158,6 +1158,51 @@ function weekNav(data?: any) {
 	html += '</div>';
 	return html;
 }
+/**
+ * 风险与需协调汇总：把该周所有（正式提交过的）周报里的 riskText / needText 列出来。
+ * 只列内容，不重复人名卡片；按人分组，一人一块。没有内容就整个面板隐藏。
+ */
+function renderRiskPanel(rows?: any, isCurrent?: any) {
+	var panel = document.getElementById('mrf-riskpanel') as HTMLElement;
+	var body = document.getElementById('mrf-riskbody') as HTMLElement;
+	var count = document.getElementById('mrf-riskcount') as HTMLElement;
+	if (!panel || !body) {
+		return;
+	}
+	var items = [];
+	(rows || []).forEach(function (r?: any) {
+		var rep = r.report;
+		if (!rep || !r.submitted) {
+			return;
+		}
+		var risk = String(rep.riskText || '').trim();
+		var need = String(rep.needText || '').trim();
+		if (!risk && !need) {
+			return;
+		}
+		items.push({ name: r.name, dept: r.deptName, risk: risk, need: need });
+	});
+	if (!items.length) {
+		panel.hidden = true;
+		return;
+	}
+	panel.hidden = false;
+	count.textContent = items.length + ' 人';
+	var html = '';
+	items.forEach(function (it?: any) {
+		html += '<div class="mrf-riskitem">';
+		html += '<div class="mrf-riskitem-head"><b>' + esc(it.name) + '</b>' + (it.dept ? '<span>' + esc(it.dept) + '</span>' : '') + '</div>';
+		if (it.risk) {
+			html += '<p class="mrf-risk-risk"><em>风险</em>' + esc(it.risk).replace(/\n/g, '<br>') + '</p>';
+		}
+		if (it.need) {
+			html += '<p class="mrf-risk-need"><em>需协调</em>' + esc(it.need).replace(/\n/g, '<br>') + '</p>';
+		}
+		html += '</div>';
+	});
+	body.innerHTML = html;
+}
+
 export function loadTeam(weekKey?: any) {
 	if (weekKey !== undefined) {
 		state.teamWeek = weekKey;
@@ -1292,6 +1337,7 @@ export function loadTeam(weekKey?: any) {
 		}
 
 		box.innerHTML = html;
+		renderRiskPanel(allRows, isCur);
 		box.querySelectorAll('[data-teamweek]').forEach(function (btn?: any) {
 			btn.addEventListener('click', function () {
 				var k = btn.getAttribute('data-teamweek');

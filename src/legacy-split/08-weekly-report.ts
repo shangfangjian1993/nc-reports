@@ -175,6 +175,10 @@ function renderTeamReports(data?: any) {
 	html += '<div class="mrf-notice">只有客户经理、业务主管需要每周汇报，你的岗位'
 		+ (CAN.team ? '只看团队提交' : '不需要填写') + '。</div>';
 	if (CAN.team) {
+		// 风险与需协调：周报里最有管理价值的部分，原来要逐个点开才看得到，这里汇总到一屏
+		html += '<section class="mrf-panel mrf-riskpanel" id="mrf-riskpanel" hidden>';
+		html += '<div class="mrf-panel-head"><h2>风险与需协调<span class="mrf-count" id="mrf-riskcount"></span></h2></div>';
+		html += '<div class="mrf-panel-body" id="mrf-riskbody"></div></section>';
 		html += '<section class="mrf-panel">';
 		html += '<div class="mrf-panel-head"><h2>团队提交</h2><span class="mrf-count">' + esc(scopeTag()) + '</span></div>';
 		html += '<div class="mrf-panel-body"><div id="mrf-team"><span class="mrf-muted">加载中…</span></div></div></section>';

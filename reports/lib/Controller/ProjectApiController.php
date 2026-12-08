@@ -732,6 +732,64 @@ class ProjectApiController extends BaseApiController {
 	}
 
 	/**
+	 * 下一步动作：已逾期（nextDate < 今天）与 7 天内到期（今天 ≤ nextDate ≤ 今天+7）的项目。
+	 *
+	 * 只列我能看到的、还没结束的、填了下一步动作的项目。
+	 * 按 nextDate 升序：最早逾期的排最前。
+	 *
+	 * @return array{overdue: array<int, array>, upcoming: array<int, array>, today: string}
+	 */
+	#[OA\Get(
+		path: '/api/projects/upcoming',
+		summary: '下一步动作：逾期与 7 天内到期',
+		description: '返回当前用户可见的、未结束且填了下一步动作的项目，分 overdue（已逾期）与 upcoming（7 天内到期）两组',
+		tags: ['项目'],
+		responses: [
+			new OA\Response(response: 200, description: '成功', content: new OA\JsonContent(properties: [
+				new OA\Property(property: 'today', type: 'string', example: '2026-12-08'),
+				new OA\Property(property: 'overdue', type: 'array', items: new OA\Items(type: 'object')),
+				new OA\Property(property: 'upcoming', type: 'array', items: new OA\Items(type: 'object')),
+			])),
+			new OA\Response(response: 403, description: '权限不足'),
+		],
+	)]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function upcoming(): JSONResponse {
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		$me = $this->me();
+		$today = Week::today();
+		$soon = Week::daysLater(7);
+		$overdue = [];
+		$upcoming = [];
+		$stats = $this->taskMapper->statsGrouped();
+		foreach ($this->projectMapper->findAllOrdered() as $p) {
+			$payload = $this->projectPayload($p, $stats);
+			if (!Policy::canViewProject($me, $payload) || $payload['status'] === 'done') {
+				continue;
+			}
+			$next = trim((string)$payload['nextAction']);
+			$date = (string)($payload['nextDate'] ?? '');
+			if ($next === '' || $date === '') {
+				continue;
+			}
+			$date = substr($date, 0, 10);
+			$row = $payload + ['daysLate' => 0];
+			if ($date < $today) {
+				$row['daysLate'] = (int)((strtotime($today) - strtotime($date)) / 86400);
+				$overdue[] = $row;
+			} elseif ($date <= $soon) {
+				$upcoming[] = $row;
+			}
+		}
+		usort($overdue, static fn (array $a, array $b): int => strcmp($a['nextDate'], $b['nextDate']));
+		usort($upcoming, static fn (array $a, array $b): int => strcmp($a['nextDate'], $b['nextDate']));
+		return new JSONResponse(['today' => $today, 'overdue' => $overdue, 'upcoming' => $upcoming]);
+	}
+
+	/**
 	 * 可指派任务的人：按管理幅度收敛，客户经理至少能看到本部门同事。
 	 *
 	 * @return array<int, array>

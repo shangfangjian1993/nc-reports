@@ -42,11 +42,25 @@ class Notifier implements INotifier {
 
 		$l = $this->l10nFactory->get(Application::APP_ID, $languageCode);
 
+		$params = $notification->getSubjectParameters();
+
+		if ($notification->getSubject() === 'overdue_actions') {
+			$count = (string)($params['count'] ?? '0');
+			$names = (string)($params['names'] ?? '');
+			$notification->setRichSubject($l->t('有 {count} 个项目的下一步动作已逾期', ['count' => $count]), ['count' => $count]);
+			$notification->setParsedSubject($l->t('有 %s 个项目的下一步动作已逾期', [$count]));
+			if ($names !== '') {
+				$notification->setRichMessage($l->t('{names}', ['names' => $names]), ['names' => $names]);
+				$notification->setParsedMessage($names);
+			}
+			$notification->setLink($this->urlGenerator->linkToRouteAbsolute('reports.page.overview'));
+			return $notification;
+		}
+
 		if ($notification->getSubject() !== 'weekly_reminder') {
 			throw new AlreadyProcessedException();
 		}
 
-		$params = $notification->getSubjectParameters();
 		$week = (string)($params['week'] ?? '');
 
 		$notification->setRichSubject($l->t('本周工作汇报待提交'), []);

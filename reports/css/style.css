@@ -480,6 +480,107 @@
 	padding-top: 2px;
 }
 
+/* 风险与需协调：一人一块，风险标红边、需协调标黄边 */
+.mrf-riskitem {
+	padding: var(--mrf-sp-2) 0;
+	border-top: 1px solid color-mix(in srgb, var(--mrf-line) 65%, transparent);
+}
+
+.mrf-riskitem:first-child {
+	border-top: none;
+	padding-top: 2px;
+}
+
+.mrf-riskitem-head {
+	display: flex;
+	align-items: baseline;
+	gap: var(--mrf-sp-2);
+	margin-bottom: 4px;
+}
+
+.mrf-riskitem-head b {
+	font-size: var(--mrf-fs);
+	font-weight: var(--mrf-fw-medium);
+}
+
+.mrf-riskitem-head span {
+	font-size: var(--mrf-fs-micro);
+	color: var(--mrf-muted);
+}
+
+.mrf-riskitem p {
+	margin: 4px 0 0;
+	padding: 6px 10px;
+	border-left: 3px solid var(--mrf-line);
+	border-radius: 0 var(--mrf-r-sm) var(--mrf-r-sm) 0;
+	font-size: var(--mrf-fs-aux);
+	line-height: var(--mrf-lh);
+	background: var(--mrf-hover);
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.mrf-riskitem p em {
+	display: inline-block;
+	margin-right: 6px;
+	font-style: normal;
+	font-size: var(--mrf-fs-micro);
+	font-weight: var(--mrf-fw-medium);
+	color: var(--mrf-muted);
+}
+
+.mrf-riskitem .mrf-risk-risk {
+	border-left-color: var(--mrf-danger);
+}
+
+.mrf-riskitem .mrf-risk-risk em {
+	color: var(--mrf-danger);
+}
+
+.mrf-riskitem .mrf-risk-need {
+	border-left-color: var(--mrf-warn);
+}
+
+.mrf-riskitem .mrf-risk-need em {
+	color: var(--mrf-warn-text);
+}
+
+/* 待办与逾期：行可点进项目；逾期天数标红，将至标黄 */
+.mrf-upcoming-item {
+	cursor: pointer;
+	border-radius: var(--mrf-r-sm);
+	transition: background var(--mrf-dur-1) var(--mrf-ease);
+}
+
+.mrf-upcoming-item:hover {
+	background: var(--mrf-hover);
+}
+
+.mrf-upcoming-item:focus-visible {
+	outline: 2px solid var(--mrf-primary);
+	outline-offset: -2px;
+}
+
+.mrf-upcoming-item .mrf-late {
+	color: var(--mrf-danger);
+	font-weight: var(--mrf-fw-medium);
+	font-variant-numeric: tabular-nums;
+}
+
+.mrf-upcoming-item .mrf-due {
+	color: var(--mrf-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.mrf-upcoming-item.is-late .t b {
+	color: var(--mrf-danger-ink, var(--mrf-ink));
+}
+
+.mrf-panel-head .mrf-count em.is-late {
+	color: var(--mrf-danger);
+	font-style: normal;
+}
+
 .mrf-simple-item .t {
 	min-width: 0;
 }

@@ -6,6 +6,7 @@ namespace OCA\MsflReport\Controller;
 
 use OCA\MsflReport\Db\Audit;
 use OCA\MsflReport\Db\AuditMapper;
+use OCA\MsflReport\Db\Project;
 use OCA\MsflReport\Db\StageLogMapper;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Db\TaskMapper;
@@ -198,6 +199,21 @@ abstract class BaseApiController extends Controller {
 			$user?->getUID() ?? '',
 			$user?->getDisplayName() ?? ''
 		);
+	}
+
+	/**
+	 * 项目行（概览 / 项目列表 / 下一步动作共用）：toApi + 负责人名 + 任务进度。
+	 *
+	 * @param array<int, array{total: int, done: int}> $stats taskMapper->statsGrouped() 的结果
+	 */
+	protected function projectPayload(Project $p, array $stats): array {
+		$st = $stats[(int)$p->getId()] ?? ['total' => 0, 'done' => 0];
+		return $p->toApi() + [
+			'ownerName' => $this->nameOf($p->getOwnerId()),
+			'taskTotal' => $st['total'],
+			'taskDone' => $st['done'],
+			'progress' => $this->progress($st['total'], $st['done']),
+		];
 	}
 
 	protected function progress(int $total, int $done): int {

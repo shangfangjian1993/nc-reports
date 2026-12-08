@@ -19,8 +19,6 @@ use OCP\AppFramework\Db\Entity;
  * @method void setRiskText(string $riskText)
  * @method string getNeedText()
  * @method void setNeedText(string $needText)
- * @method string getMood()
- * @method void setMood(string $mood)
  * @method int getInvestAmount()
  * @method void setInvestAmount(int $investAmount)
  * @method int getLeaseCount()
@@ -55,7 +53,6 @@ class Report extends Entity {
 	protected $planText;
 	protected $riskText;
 	protected $needText;
-	protected $mood;
 	/** 本周投放（万元） */
 	protected $investAmount = 0;
 	/** 本周起租笔数 */
@@ -120,7 +117,6 @@ class Report extends Entity {
 			'planText' => (string)$this->getPlanText(),
 			'riskText' => (string)$this->getRiskText(),
 			'needText' => (string)$this->getNeedText(),
-			'mood' => (string)$this->getMood(),
 			'investAmount' => (int)$this->getInvestAmount(),
 			'leaseCount' => (int)$this->getLeaseCount(),
 			'approveCount' => (int)$this->getApproveCount(),

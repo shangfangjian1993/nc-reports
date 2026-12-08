@@ -86,6 +86,21 @@ class WeekTest extends TestCase {
 		$this->assertSame('2026-W06', $weeks[4]['key']);
 	}
 
+	public function testTodayAndDaysLater(): void {
+		$today = Week::today();
+		$this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $today);
+		$this->assertSame($today, Week::daysLater(0));
+		// 7 天后与今天差 7 天
+		$this->assertSame(7, (int)((strtotime(Week::daysLater(7)) - strtotime($today)) / 86400));
+		// 负数也能用（往前推）
+		$this->assertSame(-3, (int)((strtotime(Week::daysLater(-3)) - strtotime($today)) / 86400));
+	}
+
+	public function testTodayIsInShanghaiTz(): void {
+		// 上海日期与 UTC 日期在 0:00–8:00 之间会不同；至少保证格式一致且是「今天」附近
+		$this->assertEqualsWithDelta(time(), strtotime(Week::today()), 86400);
+	}
+
 	public function testLabelContainsWeekNumber(): void {
 		$label = Week::label('2026-W49');
 		$this->assertStringContainsString('49', $label);
