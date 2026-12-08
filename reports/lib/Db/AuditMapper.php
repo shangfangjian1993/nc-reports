@@ -39,7 +39,8 @@ class AuditMapper extends QBMapper {
 			$row->setCreatedAt(time());
 			$this->insert($row);
 		} catch (\Throwable $e) {
-			// 留痕写不进去也不能挡住业务
+			// 留痕写不进去也不能挡住业务，但要记下来以便排查
+			error_log('[reports] audit write failed: ' . $e->getMessage());
 		}
 	}
 

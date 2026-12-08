@@ -115,14 +115,7 @@ class DataMasker {
 	 * @return array<string, mixed>
 	 */
 	public static function report(array $report): array {
-		// 金额脱敏
-		if (isset($report['investAmount']) && is_int($report['investAmount'])) {
-			$report['investAmount'] = (int)$report['investAmount']; // 保持 int，前端自己格式化
-		}
-		if (isset($report['nextLeaseAmount']) && is_int($report['nextLeaseAmount'])) {
-			$report['nextLeaseAmount'] = (int)$report['nextLeaseAmount'];
-		}
-		// 文本字段脱敏手机号/身份证
+		// 金额不脱敏（前端自己格式化），只脱敏文本字段里的手机号/身份证
 		$textFields = ['visitText', 'leaseText', 'doneText', 'planText', 'riskText', 'needText', 'nextLeaseText'];
 		return self::maskTextFields($report, $textFields);
 	}

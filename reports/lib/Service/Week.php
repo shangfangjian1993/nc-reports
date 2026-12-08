@@ -66,7 +66,11 @@ class Week {
 	}
 
 	public static function isValid(string $weekKey): bool {
-		return (bool)preg_match('/^\d{4}-W\d{2}$/', $weekKey);
+		if (!preg_match('/^(\d{4})-W(\d{2})$/', $weekKey, $m)) {
+			return false;
+		}
+		$week = (int)$m[2];
+		return $week >= 1 && $week <= 53;
 	}
 
 	public static function previous(string $weekKey): string {

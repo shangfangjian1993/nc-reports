@@ -2745,3 +2745,28 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 - 剩余「行高过挤」全是 `display:flex` 居中的按钮：视觉居中由 flex 保证，行高不影响
 
 验证：测量脚本前后对比（过挤 13 → 3 真实项全修、点击区 5 → 1）；360/768/1440 无溢出。
+
+## 55. 1.40.0 源码审查修复（2026-12-08）
+
+逐行读完全部后端核心代码（8616 行 PHP）和前端关键模块后，发现并修复：
+
+### P0 严重
+- **RateLimiter 完全失效**：`OC\Server::getRedisFactory()` 在 NC 35 已移除，
+  catch 静默吞掉异常 → 所有接口无限流保护（reauth 可无限猜密码）。
+  改用 `\OCP\Server::get(\OC\RedisFactory::class)->getInstance()`，
+  整个 Redis 操作包在 try/catch 里（TooManyRequestsException 除外），
+  Redis 不可用时仍静默放行。staging 无 Redis 验证通过。
+
+### P0 测试补全
+- 新增 WeekTest（12 cases）、PortfolioTest（7 cases）、ReauthTest（6 cases）、RateLimiterTest（2 cases）
+- 总计 246 tests / 907 assertions（+26 tests / +75 assertions）
+
+### P1
+- AuditMapper / StageLogMapper 吞异常时加 error_log，不再无声失败
+- 25 个死代码模块移到 src/_unused/（附 README 说明），tsconfig 排除
+
+### P2
+- Week::isValid() 加范围校验（W00/W54+ 拒绝）
+- DataMasker::report() 删除金额空操作代码
+
+验证：test.sh 246/907 全绿；sanity 全过；permcheck 1603/1603（exit 0）。
