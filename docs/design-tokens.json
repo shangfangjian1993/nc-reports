@@ -28,6 +28,15 @@
    "usage": "内容区底、弹窗底、输入框底"
   },
   {
+   "name": "--mrf-page-bg",
+   "category": "color",
+   "group": "颜色：底 / 字 / 线",
+   "value": "color-mix(in srgb, var(--mrf-bg) 97%, var(--mrf-ink))",
+   "nc": "",
+   "resolved": "#f7f7f7（深色下比卡片更暗）",
+   "usage": "页面底：比卡片深一点点，卡片才浮得起来"
+  },
+  {
    "name": "--mrf-card-bg",
    "category": "color",
    "group": "颜色：底 / 字 / 线",
@@ -796,10 +805,10 @@
    "name": "--mrf-r-sm",
    "category": "radius",
    "group": "圆角",
-   "value": "var(--border-radius-small, 4px)",
+   "value": "6px",
    "nc": "--border-radius-small",
-   "resolved": "4px",
-   "usage": "徽标、提示条、小元素"
+   "resolved": "6px",
+   "usage": "徽标、提示条、小元素（与控件 8、卡片 12 成梯度）"
   },
   {
    "name": "--mrf-r",
@@ -814,10 +823,10 @@
    "name": "--mrf-r-card",
    "category": "radius",
    "group": "圆角",
-   "value": "var(--border-radius-large, 10px)",
+   "value": "12px",
    "nc": "--border-radius-large",
-   "resolved": "10px",
-   "usage": "卡片圆角（比控件大）"
+   "resolved": "12px",
+   "usage": "卡片圆角（明确大于控件 8）"
   },
   {
    "name": "--mrf-r-lg",

@@ -21,6 +21,7 @@
 .mrf-toast {
 	/* —— 颜色：底 / 字 / 线 —— */
 	--mrf-bg: var(--color-main-background, #ffffff);  /* 内容区底、弹窗底、输入框底 */
+	--mrf-page-bg: color-mix(in srgb, var(--mrf-bg) 97%, var(--mrf-ink));  /* 页面底：比卡片深一点点，卡片才浮得起来 */
 	--mrf-ink: var(--color-main-text, #222222);  /* 正文字色 */
 	--mrf-muted: var(--color-text-maxcontrast, #6b6b6b);  /* 次要文字、说明、表头 */
 	--mrf-line: var(--color-border, #ededed);  /* 分隔线、表格线 */
@@ -127,9 +128,9 @@
 	--mrf-sp-12: calc(var(--default-grid-baseline, 4px) * 12);  /* 48 */
 
 	/* —— 圆角 —— */
-	--mrf-r-sm: var(--border-radius-small, 4px);  /* 徽标、提示条、小元素 */
+	--mrf-r-sm: 6px;  /* 徽标、提示条、小元素（与控件 8、卡片 12 成梯度） */
 	--mrf-r: var(--border-radius-element, 8px);       /* 按钮、输入框、导航条目 */
-	--mrf-r-card: var(--border-radius-large, 10px);    /* 卡片圆角（比控件大） */
+	--mrf-r-card: 12px;    /* 卡片圆角（明确大于控件 8） */
 	--mrf-r-lg: var(--border-radius-container, 12px); /* 弹窗、内容区外框 */
 	--mrf-r-pill: var(--border-radius-pill, 100px);  /* 胶囊标签、进度条两端 */
 	--mrf-r-round: 50%;  /* 圆点、头像 */
@@ -168,10 +169,12 @@
 @media (prefers-color-scheme: dark) {
 	body[data-themes="default"] #mrf,
 	body[data-themes=""] #mrf {
+		--mrf-page-bg: color-mix(in srgb, var(--mrf-bg) 86%, #000);
 		--mrf-input-shadow: 0 1px var(--mrf-input-border), 0 0 0 1px color-mix(in srgb, var(--mrf-input-border), 65% transparent);
 	}
 }
 
 body[data-themes*="dark"] #mrf {
+	--mrf-page-bg: color-mix(in srgb, var(--mrf-bg) 86%, #000);  /* 深色：页面底比卡片暗，卡片才浮得起来 */
 	--mrf-input-shadow: 0 1px var(--mrf-input-border), 0 0 0 1px color-mix(in srgb, var(--mrf-input-border), 65% transparent);  /* 输入框边（NcTextField 用 box-shadow 画，浅色下沿 / 深色上沿） */
 }

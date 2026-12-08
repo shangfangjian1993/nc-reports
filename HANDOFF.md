@@ -2989,3 +2989,18 @@ main.php 回退到 js/app.js（JS 已模块化构建）+ css/style.css（维护�
 验证：tsc / vite build / design-tokens-check（115 令牌 0 失败）/ node --check app.js 全过；
 生产加载顺序（tokens→app→ui）下探针确认新令牌与 1.48 字号值生效。
 phpunit 与 sanity 需在有 docker 的 fnOS 上补跑 `scripts/test.sh`。
+
+## 65. 1.49.0 分层修复：卡片与页面同色（2026-12-08）
+
+继续排查「不好看」，找到根因：**内容区没有自己的背景色**，卡片底色 = 页面底色 = 纯白，
+两者只靠一层 3%/8% 的阴影区分 → 视觉上完全平。预览壳 body 是 #f5f5f5 所以本地看着还行，
+生产（Nextcloud 白底）就彻底平掉了。
+
+- 新增令牌 `--mrf-page-bg`（浅色：`color-mix(bg 97%, ink)` ≈ #f8f8f8；深色：`color-mix(bg 86%, #000)`）
+- `.mrf-main` 用页面底，卡片保持纯白 → 标准的 SaaS 分层
+- **踩坑**：`ui.css` 里 `#mrf .mrf-main { background: var(--mrf-bg) }` 特异性更高且后加载，
+  把 style.css 的规则盖掉了。改 ui.css 才生效（验证：main `#f8f8f8` vs panel `#fff`）
+- 圆角尺度收紧：`--mrf-r-sm` 4→6px、`--mrf-r-card` 10→12px（原来 4/8/10 三种半斤八两）
+
+另外给项目加了一个本地技能 `.dsh/skills/ui-ux/SKILL.md`：把设计令牌规则、CSS 加载陷阱、
+SaaS 视觉清单、可访问性清单和「看不见截图时怎么验证」固化下来，以后任何会话都会自动加载。

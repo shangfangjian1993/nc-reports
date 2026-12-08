@@ -44,7 +44,8 @@
 	}
 
 	#mrf .mrf-main {
-		background: var(--mrf-bg);
+		/* 页面底（比卡片深一点）：卡片才浮得起来。原来是 --mrf-bg，卡片和页面同色，全靠阴影分 */
+		background: var(--mrf-page-bg);
 		border-start-start-radius: var(--body-container-radius);
 		border-end-start-radius: var(--body-container-radius);
 		overflow: hidden;

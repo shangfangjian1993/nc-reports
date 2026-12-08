@@ -176,6 +176,8 @@
 	flex-direction: column;
 	height: 100%;
 	padding: 0;
+	/* 页面底比卡片深一点：卡片才是「浮起来」的，而不是白底上再铺白块 */
+	background: var(--mrf-page-bg);
 	/* 自己不滚：工具栏固定，滚动交给 .mrf-scroller。
 	   这样列表里的 sticky 表头才是相对滚动区定位，而不是被工具栏顶掉。 */
 	overflow: hidden;
