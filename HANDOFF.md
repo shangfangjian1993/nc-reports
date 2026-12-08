@@ -2964,3 +2964,28 @@ main.php 回退到 js/app.js（JS 已模块化构建）+ css/style.css（维护�
 - **KPI 标签行允许换行**（`nowrap` 会把环比徽标挤出卡片）
 
 验证：248 tests / 912 assertions；sanity 全过；gm/am 全部宽度无溢出。
+
+## 65. 1.49.0 令牌修复 + CSS 构建管线收敛（2026-12-09）
+
+体验审查发现两类问题，一并修复：
+
+**未定义令牌引用**（比对了全部 `--mrf-*` 使用与定义）：
+
+- `--mrf-warning` / `--mrf-warning-soft` 不存在（正确名 `--mrf-warn*`），
+  命中 `.mrf-pill.wait` 等 4 处 → 待处理胶囊透明底。已改用 `--mrf-warn-soft` + `--mrf-warn-text`
+- `.mrf-btn:active` 引用不存在的 `--mrf-primary-dark` → 按下闪白；tokens.css 新增该令牌
+  （主题色 80% 混黑），并新增 `--mrf-z-modal: 9999`（reauth 浮层原来吃到 z-index:auto）
+- 6 处写死 `color: #fff` → `--mrf-primary-ink` / `--mrf-danger-ink`；危险按钮底改用 `--mrf-danger-solid`
+- DESIGN.md / design-tokens.json 同步两条新令牌
+
+**CSS 管线漂移（§63 回归）**：1.48 重新提交了 manifest.json + app.css，生产又走回
+由 12-07 半成品 src/styles 构建的 bundle。逐条回灌不现实，改为**收敛到现行真值**：
+
+- `src/styles/index.css` 只带入 `reports/css/style.css` + `reauth.css`
+  （reauth 样式仅存在于 src，bundle 路径因此有存在必要）
+- 漂移的 8 个模块挪入 `src/_unused/styles/`（含上述令牌修复），不再参与构建
+- 重建后 app.css = style.css 忠实副本 + reauth；与预览壳渲染逐节点一致（浏览器实测对比）
+
+验证：tsc / vite build / design-tokens-check（115 令牌 0 失败）/ node --check app.js 全过；
+生产加载顺序（tokens→app→ui）下探针确认新令牌与 1.48 字号值生效。
+phpunit 与 sanity 需在有 docker 的 fnOS 上补跑 `scripts/test.sh`。
