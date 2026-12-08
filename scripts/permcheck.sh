@@ -246,6 +246,10 @@ def run(case, route, want_fn, call, soft=False, after=None):
         if want is None:
             continue
         code, js = call(me, C[col])
+        # 敏感操作需要二次认证（1.35.4 起）：先验密码，再重试一次
+        if code == 403 and isinstance(js, dict) and js.get("error") == "reauth-required" and want != 403:
+            C[col].reauth()
+            code, js = call(me, C[col])
         note = ""
         if isinstance(js, dict):
             note = str(js.get("error", "") or "")

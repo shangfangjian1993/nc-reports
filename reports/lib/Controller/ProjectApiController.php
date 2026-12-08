@@ -401,9 +401,10 @@ class ProjectApiController extends BaseApiController {
 		$project->setDeletedAt(0);
 		$project->setDeletedBy('');
 		$project->setUpdatedAt(time());
-		$this->transactional(function () use ($project, $id): void {
-			$this->projectMapper->update($project);
+		$saved = $this->transactional(function () use ($project, $id) {
+			$saved = $this->projectMapper->update($project);
 			$this->audit(Audit::ENTITY_PROJECT, $id, Audit::ACTION_RESTORE, (string)$project->getName());
+			return $saved;
 		});
 		return new JSONResponse(['ok' => true, 'project' => $saved->toApi()]);
 	}

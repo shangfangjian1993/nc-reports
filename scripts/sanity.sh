@@ -180,6 +180,11 @@ for p in glob.glob(os.path.join(app, 'lib', 'Controller', '*ApiController.php'))
     defined[os.path.basename(p)] = set(re.findall(r'function (\w+)\(', s))
 base_path = os.path.join(app, 'lib', 'Controller', 'BaseApiController.php')
 base_methods = set(re.findall(r'function (\w+)\(', open(base_path, 'rb').read().decode('utf-8')))
+# trait 里的方法（如 Transactional::transactional）也是各控制器共用的
+for tp in glob.glob(os.path.join(app, 'lib', 'Controller', '*.php')):
+    src = open(tp, 'rb').read().decode('utf-8')
+    if re.search(r'^trait \w+', src, re.M):
+        base_methods |= set(re.findall(r'function (\w+)\(', src))
 bad = []
 for name, own in defined.items():
     s = open(os.path.join(app, 'lib', 'Controller', name), 'rb').read().decode('utf-8')

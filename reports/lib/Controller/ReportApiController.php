@@ -437,6 +437,17 @@ class ReportApiController extends BaseApiController {
 		$this->rateLimit('rl:report:save:' . $this->uid(), 30, 60);
 		$this->rateLimit('rl:global:' . $this->getClientIp(), 200, 60);
 
+		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		// 只有客户经理、业务主管需要写周报
+		if (!Role::mustReport($this->me())) {
+			return new JSONResponse([
+				'error' => 'no-report-duty',
+				'message' => '你的岗位不需要填写周报（只有客户经理、业务主管需要）。',
+			], Http::STATUS_FORBIDDEN);
+		}
+
 		// 统一入参校验（失败返回 400，而不是把异常抛成 500）
 		$data = $this->validated([
 			'weekKey'        => 'required|regex:/^\d{4}-W\d{2}$/',
@@ -464,17 +475,6 @@ class ReportApiController extends BaseApiController {
 		);
 		if ($data instanceof JSONResponse) {
 			return $data;
-		}
-
-		if (!$this->isStaff()) {
-			return $this->denied();
-		}
-		// 只有客户经理、业务主管需要写周报
-		if (!Role::mustReport($this->me())) {
-			return new JSONResponse([
-				'error' => 'no-report-duty',
-				'message' => '你的岗位不需要填写周报（只有客户经理、业务主管需要）。',
-			], Http::STATUS_FORBIDDEN);
 		}
 
 		$weekKey = $data['weekKey'];

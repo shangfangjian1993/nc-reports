@@ -48,7 +48,7 @@ Util::addStyle('reports', 'ui');
 Util::addScript('reports', $appJs);
 
 // 安全相关：CSP nonce、Sentry DSN 注入
-$config = Server::getContainer()->query(IConfig::class);
+$config = Server::get(IConfig::class);
 $cspNonce = base64_encode(random_bytes(16));
 $_['cspNonce'] = $cspNonce;
 $_['sentryDsn'] = $config->getAppValue('reports', 'sentry_dsn', '');

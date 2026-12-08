@@ -123,6 +123,17 @@ class Client:
         code, _, raw = self._send("GET", self.base + path, accept="text/html")
         return code, raw
 
+    def reauth(self):
+        """敏感操作要二次认证：用登录密码换一次 15 分钟窗口（1.35.4 起的行为）。
+
+        接口有 10 次/300 秒的限流，所以每个会话成功一次后就复用。
+        """
+        if getattr(self, "_reauth_ok", False):
+            return True
+        code, _ = self.api("POST", "/api/v1/reauth", {"password": password_for(self.uid)})
+        self._reauth_ok = code == 200
+        return self._reauth_ok
+
     def must(self, method, path, body=None):
         code, js = self.api(method, path, body)
         if code != 200:

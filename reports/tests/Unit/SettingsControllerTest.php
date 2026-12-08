@@ -73,12 +73,15 @@ final class SettingsControllerTest extends BaseTestCase {
 
 		$um = $this->createStub(IUserManager::class);
 		$um->method('get')->willReturnCallback(fn ($uid): ?IUser => isset($users[(string)$uid]) ? $mkUser((string)$uid) : null);
+		$um->method('checkPassword')->willReturnCallback(
+			static fn ($uid, $pw): ?IUser => ((string)$pw === 'good-password' && isset($users[(string)$uid])) ? $mkUser((string)$uid) : null
+		);
 
 		$request = $this->createStub(IRequest::class);
 		$request->method('getParams')->willReturn($params);
 
 		$membership = new Membership($gm, $um, $this->createStub(IConfig::class), $this->store, $this->createStub(AuditMapper::class));
-		return new SettingsController('reports', $request, $session, $gm, $this->createStub(ProjectMapper::class), $membership, $this->store, $this->createStub(AuditMapper::class));
+		return new SettingsController('reports', $request, $session, $gm, $this->createStub(ProjectMapper::class), $membership, $this->store, $this->createStub(AuditMapper::class), $um);
 	}
 
 	public function testOnlySysadminCanAddRole(): void {
@@ -180,5 +183,22 @@ final class SettingsControllerTest extends BaseTestCase {
 		$session->set(\OCA\MsflReport\Service\Reauth::SESSION_KEY, time());
 		$res2 = $c->save();
 		$this->assertNotSame('reauth-required', $res2->getData()['error'] ?? '');
+	}
+
+	/**
+	 * 二次认证：密码对才放行，错了返回 401；成功后会话里记下时间。
+	 *
+	 * 注意：这里必须用 IUserManager::checkPassword（NC 35 的 IUser 没有这个方法），
+	 * 以前的实现调 $user->checkPassword()，单测用桩掩盖了它在真实环境里是 500。
+	 */
+	public function testReauthChecksPasswordThroughUserManager(): void {
+		// 基类默认「刚刚验证过」，这里先清掉才能验证密码错不放行
+		$this->session->remove(\OCA\MsflReport\Service\Reauth::SESSION_KEY);
+		$this->assertSame(401, $this->controller('gm', ['password' => 'wrong'])->reauth()->getStatus());
+		$this->assertFalse(\OCA\MsflReport\Service\Reauth::isFresh($this->session), '密码错不能打开窗口');
+
+		$res = $this->controller('gm', ['password' => 'good-password'])->reauth();
+		$this->assertSame(200, $res->getStatus());
+		$this->assertTrue(\OCA\MsflReport\Service\Reauth::isFresh($this->session), '密码对要记下时间');
 	}
 }

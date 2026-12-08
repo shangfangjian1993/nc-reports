@@ -2685,3 +2685,25 @@ Error: Call to undefined method OC\Migration\SimpleOutput::writeln()
 
 代价：bundle 113 kB → 206 kB（gzip 38 → 70 kB）。
 
+
+## 52. 1.38.3 staging 验收：权限回归 1603/1603（2026-12-08）
+
+用 staging（挂载当前仓库、库升级到 1.38.2）跑 `scripts/permcheck.sh`，16 个账号 × 全部路由。
+**首轮 108 个 500 + 44 个 403 + 10 个 400，最后 1603/1603 全过（退出码 0）。**
+
+验收中发现并修掉的真 bug（单测都没抓到）：
+
+1. **所有页面 500**：`templates/main.php` 调用了 `OCP\Server::getContainer()`，而 NC 35 的
+   `OCP\Server` 只有 `get()`。改成 `Server::get(IConfig::class)`。
+2. **`restoreProject` 500**：事务改造时把 `update()` 包进闭包却没返回，
+   外面仍然 `$saved->toApi()` → 对 null 调方法。
+3. **二次认证永远 500**：`reauth()` 调 `IUser::checkPassword()`，NC 35 已没有这个方法；
+   而且 `SettingsController` 继承的是 `OCP\Controller`，根本没有 `IUserManager`。
+   改为构造器注入 `IUserManager`，用 `IUserManager::checkPassword()`。
+   单测里 `IUser` 是桩、带 `checkPassword`，所以一直是绿的。
+4. **`saveReport` 先校验后鉴权**：无权限用户拿到 400 而不是 403。把 isStaff / mustReport 守卫提到校验之前。
+5. **`transactional()` 放错了层**：只写在 `BaseApiController` 里，而 `SettingsController` 不继承它 →
+   调 `reset` / `sentry-dsn` 时 500。提取成 `Controller\Transactional` trait，两边共用。
+
+`scripts/permcheck.sh` / `staging_lib.py` 也补了二次认证支持（`Client.reauth()`，成功一次即复用，
+避免撞 10 次/300 秒限流）。

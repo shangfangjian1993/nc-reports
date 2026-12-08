@@ -20,6 +20,7 @@ use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IGroupManager;
+use OCP\IUserManager;
 use OCP\IRequest;
 use OCP\IUserSession;
 
@@ -33,6 +34,8 @@ use OCP\IUserSession;
  */
 class SettingsController extends Controller {
 
+	use Transactional;
+
 	public function __construct(
 		string $appName,
 		IRequest $request,
@@ -42,6 +45,7 @@ class SettingsController extends Controller {
 		private Membership $membership,
 		private RoleStore $roleStore,
 		private AuditMapper $auditMapper,
+		private IUserManager $userManager,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -536,7 +540,9 @@ class SettingsController extends Controller {
 		if ($password === '') {
 			return new JSONResponse(['error' => 'missing-password', 'message' => '请提供密码'], Http::STATUS_BAD_REQUEST);
 		}
-		if (!$user->checkPassword($password)) {
+		// NC 35 里 IUser 没有 checkPassword()，密码校验走 IUserManager
+		// （它会带上暴力破解保护；单测里的 IUser 桩掩盖过这个问题）
+		if (!$this->userManager->checkPassword($user->getUID(), $password)) {
 			$this->audit('reauth', '密码验证失败');
 			return new JSONResponse(['error' => 'invalid-password', 'message' => '密码错误'], Http::STATUS_UNAUTHORIZED);
 		}
