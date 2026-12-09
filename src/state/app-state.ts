@@ -22,20 +22,37 @@ export interface AppState {
 	teamWeek?: string;
 }
 
-export function initAppState(root: HTMLElement) {
-		const state: AppState = {
-			page: root.dataset.page || 'dashboard',
-			projectId: root.dataset.projectId || '',
-			manager: root.dataset.manager === '1',
-			uid: root.dataset.uid || '',
-			projectFormOpen: false,
-			taskFormOpen: false,
-			deptFilter: 'all',
-			dept3Filter: '',
-			projQuery: '',
-			projSort: 'updated',
-			projPage: 1
+export function initAppState(root: HTMLElement | null) {
+	if (!root) {
+		const empty: AppState = {
+			page: 'dashboard', projectId: '', manager: false, uid: '',
+		projectFormOpen: false, taskFormOpen: false, deptFilter: 'all',
+		dept3Filter: '', projQuery: '', projSort: 'updated', projPage: 1
 		};
+		const noop = () => '';
+		return {
+			state: empty, ORG: {}, ORG_ROOT: '', LEAVES: {}, DEPT2: [], MY_DEPT3: '', MY_DEPT2: '', MY_DEPT_LABEL: '',
+			ME: { can: {} }, MY_ROLES: [], MULTI: false, SEES_ALL: false, AREA_L2: {}, AREA_L3: {}, SELF_DEPT: '', HAS_SELF: false,
+			SCOPE_RANK: { none: 0, self: 1, dept3: 2, dept2: 3, root: 4 }, SCOPE: 'none', IS_SYSADMIN: false,
+			CAN: { team: false, create: false, edit: 'none', del: false, configure: false, manage: false },
+			MUST_REPORT: false, ROLES: [],
+			leafNameOf: noop, dept2OfLeaf: noop, deptLabelOf: noop, dept2Name: noop, myDeptPath: noop
+		};
+	}
+
+	const state: AppState = {
+		page: root.dataset.page || 'dashboard',
+		projectId: root.dataset.projectId || '',
+		manager: root.dataset.manager === '1',
+		uid: root.dataset.uid || '',
+		projectFormOpen: false,
+		taskFormOpen: false,
+		deptFilter: 'all',
+		dept3Filter: '',
+		projQuery: '',
+		projSort: 'updated',
+		projPage: 1
+	};
 
 		/* ---------- 组织架构 ---------- */
 

@@ -1,37 +1,27 @@
-// @ts-nocheck
-
-
-
-
-import { num } from '../utils/format';
 import { esc } from '../utils/helpers';
 import { url } from '../utils/url';
 import { kpiNum } from '../utils/ui';
 import { view } from './01-shell';
 
 export { url, kpiNum };
-import { start } from './17-boot';
-export function setToolbar(title?: any, meta?: any, actionLabel?: any, metaText?: any, midHtml?: any) {
-	var start = document.getElementById('mrf-tb-start') as HTMLElement;
-	var mid = document.getElementById('mrf-tb-mid') as HTMLElement;
-	var end = document.getElementById('mrf-tb-end') as HTMLElement;
-	var bar = document.getElementById('mrf-toolbar') as HTMLElement;
-	if (!start || !end) {
+
+const API_BASE = '/apps/reports';
+
+export function setToolbar(title?: string, meta?: string, actionLabel?: string, metaText?: string, midHtml?: string): void {
+	var tbStart = document.getElementById('mrf-tb-start') as HTMLElement | null;
+	var mid = document.getElementById('mrf-tb-mid') as HTMLElement | null;
+	var end = document.getElementById('mrf-tb-end') as HTMLElement | null;
+	var bar = document.getElementById('mrf-toolbar') as HTMLElement | null;
+	if (!tbStart || !end) {
 		return;
 	}
-	// 页面自带工具栏时（如设置页的 .mrf-sethead）传空，
-	// 整个工具栏隐藏，避免叠两层。
-	// actionLabel / metaText 为纯文本，内部自动 esc()；
-	// midHtml 为工具栏中间的搜索/筛选控件，仅允许已转义的静态片段。
 	if (bar) {
 		bar.classList.toggle('is-empty',
 			!title && !meta && !actionLabel && !metaText && !midHtml);
 	}
-	// 1.33.6：手机上导航收进抽屉，标题栏得一直告诉用户「现在在哪页」——页面自己不给标题时（设置页），
-	// 用左栏当前项的名字补一个，只在窄屏显示（宽屏这行仍按原样隐藏，外观不变）
-	var navCur = document.querySelector('#mrf-nav .mrf-nav-nav .mrf-nav-link.is-active .app-navigation-entry__name') as HTMLElement;
-	var fallback = !title && navCur ? navCur.textContent.trim() : '';
-	start.innerHTML = (title
+	var navCur = document.querySelector('#mrf-nav .mrf-nav-nav .mrf-nav-link.is-active .app-navigation-entry__name') as HTMLElement | null;
+	var fallback = !title && navCur ? (navCur.textContent || '').trim() : '';
+	tbStart.innerHTML = (title
 		? '<span class="mrf-toolbar-title">' + esc(title) + '</span>'
 		: (fallback ? '<span class="mrf-toolbar-title mrf-only-narrow">' + esc(fallback) + '</span>' : ''))
 		+ (meta ? '<span class="mrf-toolbar-meta">' + esc(meta) + '</span>' : '')
@@ -43,28 +33,31 @@ export function setToolbar(title?: any, meta?: any, actionLabel?: any, metaText?
 		? '<button type="button" class="mrf-btn sm" data-toolbar-action>' + esc(actionLabel) + '</button>'
 		: '');
 }
-export function api(path?: any, method?: any, body?: any, retried?: any) {
-	var opts = {
+
+export function api(path: string, method?: string, body?: Record<string, unknown> | null, retried?: boolean): Promise<any> {
+	if (typeof OC === 'undefined' || !OC.requestToken) {
+		return Promise.reject(new Error('Nextcloud 框架未加载，请刷新页面'));
+	}
+	var opts: RequestInit = {
 		method: method || 'GET',
 		credentials: 'same-origin',
-		headers: { requesttoken: OC.requestToken }
+		headers: { requesttoken: OC.requestToken as string }
 	};
 	if (body) {
-		(opts.headers as any)['Content-Type'] = 'application/json';
+		(opts.headers as Record<string, string>)['Content-Type'] = 'application/json';
 		opts.body = JSON.stringify(body);
 	}
-	return fetch(OC.generateUrl('/apps/reports' + path), opts).then(function (res?: any) {
-		return res.text().then(function (text?: any) {
-			var data = null;
+	return fetch(OC.generateUrl(API_BASE + path), opts).then(function (res) {
+		return res.text().then(function (text) {
+			var data: any = null;
 			try {
 				data = text ? JSON.parse(text) : null;
 			} catch (e) {
 				data = null;
 			}
 			if (!res.ok) {
-				// 敏感操作需要重新验证密码：弹框 → 验证 → 自动重试一次
 				if (res.status === 403 && data && data.error === 'reauth-required' && !retried) {
-					return askPassword().then(function (ok?: any) {
+					return askPassword().then(function (ok) {
 						if (!ok) {
 							throw new Error('已取消');
 						}
@@ -80,8 +73,9 @@ export function api(path?: any, method?: any, body?: any, retried?: any) {
 		});
 	});
 }
-function askPassword() {
-	return new Promise(function (resolve?: any) {
+
+function askPassword(): Promise<boolean> {
+	return new Promise(function (resolve) {
 		var back = document.createElement('div');
 		back.className = 'mrf-dialog-back';
 		back.innerHTML = '<form class="mrf-dialog" role="dialog" aria-modal="true">'
@@ -94,9 +88,9 @@ function askPassword() {
 			+ '<button type="submit" class="mrf-btn">确认</button>'
 			+ '</div></form>';
 		document.body.appendChild(back);
-		var form = back.querySelector('form') as HTMLElement;
+		var form = back.querySelector('form') as HTMLFormElement;
 		var msg = back.querySelector('[data-msg]') as HTMLElement;
-		function close(v?: any) {
+		function close(v: boolean) {
 			back.classList.add('is-out');
 			document.removeEventListener('keydown', onKey);
 			window.setTimeout(function () {
@@ -104,42 +98,41 @@ function askPassword() {
 			}, 160);
 			resolve(v);
 		}
-		back!.querySelector('[data-cancel]').addEventListener('click', function () {
+		back.querySelector('[data-cancel]')!.addEventListener('click', function () {
 			close(false);
 		});
-		back.addEventListener('click', function (e?: any) {
+		back.addEventListener('click', function (e) {
 			if (e.target === back) {
 				close(false);
 			}
 		});
-		form.addEventListener('submit', function (e?: any) {
+		form.addEventListener('submit', function (e) {
 			e.preventDefault();
-			var btn = form.querySelector('button[type="submit"]') as HTMLElement;
-			var pwd = form.password.value;
+			var btn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+			var pwd = (form.elements.namedItem('password') as HTMLInputElement).value;
 			if (!pwd) {
 				return;
 			}
 			btn.disabled = true;
 			msg.textContent = '正在验证…';
-			fetch(OC.generateUrl('/apps/reports/api/v1/reauth'), {
+			fetch(OC.generateUrl(API_BASE + '/api/v1/reauth'), {
 				method: 'POST',
 				credentials: 'same-origin',
-				headers: { requesttoken: OC.requestToken, 'Content-Type': 'application/json' },
+				headers: { requesttoken: OC.requestToken as string, 'Content-Type': 'application/json' },
 				body: JSON.stringify({ password: pwd })
-			}).then(function (res?: any) {
-				return res.json().then(function (data?: any) {
+			}).then(function (res) {
+				return res.json().then(function (data: any) {
 					if (!res.ok) {
 						throw new Error((data && data.message) || ('HTTP ' + res.status));
 					}
 					close(true);
 				});
-			}).catch(function (err?: any) {
+			}).catch(function (err: Error) {
 				btn.disabled = false;
 				msg.textContent = err.message || '验证失败';
 			});
 		});
-		// Escape 关闭 + Tab 焦点陷阱（与 confirmDialog 一致）
-		function onKey(e?: any) {
+		function onKey(e: KeyboardEvent) {
 			if (e.key === 'Escape') {
 				close(false);
 				return;
@@ -147,8 +140,8 @@ function askPassword() {
 			if (e.key === 'Tab') {
 				var focusables = Array.prototype.filter.call(
 					form.querySelectorAll('button, input, [href], [tabindex]:not([tabindex="-1"])'),
-					function (el?: any) { return !el.disabled && el.offsetParent !== null; }
-				);
+					function (el: HTMLElement) { return !(el as HTMLButtonElement).disabled && el.offsetParent !== null; }
+				) as HTMLElement[];
 				if (!focusables.length) {
 					return;
 				}
@@ -166,30 +159,28 @@ function askPassword() {
 		}
 		document.addEventListener('keydown', onKey);
 		window.setTimeout(function () {
-			var inp = form.password;
+			var inp = form.elements.namedItem('password') as HTMLInputElement | null;
 			if (inp) {
 				inp.focus();
 			}
 		}, 30);
 	});
 }
-/**
- * 页面级加载失败：给一句原因 + 「重试」按钮。
- * 网络抖一下时用户不用手动刷新整个浏览器。
- */
-export function loadError(err?: any, retry?: any) {
-	var msg = String((err && err.message) || err || '未知错误');
+
+export function loadError(err: unknown, retry?: () => void): void {
+	var msg = String((err instanceof Error && err.message) || err || '未知错误');
+	if (!view) { return; }
 	view.innerHTML = '<div class="mrf-empty mrf-loadfail">'
 		+ '<p>加载失败：' + esc(msg) + '</p>'
 		+ '<button type="button" class="mrf-btn" data-retry>重试</button>'
 		+ '</div>';
-	var btn = view.querySelector('[data-retry]') as HTMLElement;
+	var btn = view.querySelector('[data-retry]') as HTMLElement | null;
 	if (btn && typeof retry === 'function') {
 		btn.addEventListener('click', retry);
 	}
 }
-export function toast(message?: any, isError?: any) {
-	// 1.33.5：Nextcloud 原生提示条（OCP.Toast = @nextcloud/dialogs 的 showSuccess / showError）
+
+export function toast(message: string, isError?: boolean): void {
 	if (window.OCP && window.OCP.Toast) {
 		try {
 			if (isError) {

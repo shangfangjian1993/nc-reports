@@ -1,20 +1,3 @@
-// @ts-nocheck
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 import { shared } from '../state/shared';
 import { fmtDate, ymd } from '../utils/datetime';
 import { amt, num, numUnit } from '../utils/format';
@@ -401,7 +384,7 @@ function previewRowsHtml(name?: any, text?: any) {
 	return html + '</tbody></table>';
 }
 function previewMetricHtml(label?: any, value?: any) {
-	return '<div class="mrf-preview-metric"><span>' + esc(label) + '</span><b>' + value + '</b></div>';
+	return '<div class="mrf-preview-metric"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>';
 }
 function previewTextHtml(label?: any, value?: any) {
 	return '<div class="mrf-preview-text"><span>' + esc(label) + '</span><p>'
@@ -1145,8 +1128,9 @@ export function loadHistory() {
 				toast('已回填 ' + target.label + ' 的内容，修改后请重新保存');
 			});
 		});
-	}).catch(function () {
+	}).catch(function (err?: any) {
 		box.innerHTML = '<span class="mrf-muted">加载失败</span>';
+		if (window.Sentry) { window.Sentry.captureException(err); }
 	});
 }
 function syncWeekUrl(key?: any, isCurrent?: any) {

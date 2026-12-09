@@ -1,21 +1,3 @@
-// @ts-nocheck
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 import { fmtDate, isOverdue } from '../utils/datetime';
 import { num } from '../utils/format';
 import { esc } from '../utils/helpers';
@@ -44,8 +26,9 @@ export function renderProject(id?: any) {
 					cnt.textContent = String(data.mentions.length);
 				}
 			}
-		}).catch(function () {
-			/* 拉不到就当没有 */
+		}).catch(function (err?: any) {
+			/* 拉不到就当没有；上报以便排查 */
+			if (window.Sentry) { window.Sentry.captureException(err); }
 		});
 		var html = '';
 
@@ -132,7 +115,7 @@ export function renderProject(id?: any) {
 	});
 }
 function fact(label?: any, value?: any) {
-	return '<div class="mrf-fact"><span>' + label + '</span><b>' + esc(value) + '</b></div>';
+	return '<div class="mrf-fact"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>';
 }
 function stageBar(current?: any, editable?: any) {
 	var idx = STAGE_INDEX[current] || 0;

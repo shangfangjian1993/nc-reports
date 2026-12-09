@@ -10,3 +10,8 @@ declare const OC: {
 	requestToken?: string;
 	[key: string]: unknown;
 };
+
+interface Window {
+	Sentry?: { captureException(err: unknown): void };
+	OCP?: { Toast?: { success(msg: string): void; error(msg: string): void } };
+}

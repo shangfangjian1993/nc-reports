@@ -1,61 +1,92 @@
-// @ts-nocheck
-
-
-
-
-
-
-
 import { num } from '../utils/format';
 import { esc } from '../utils/helpers';
 import { emptyState } from '../utils/ui';
-import { ROLES, roleLevelName, roleName, root, view } from './01-shell';
+import { ROLES, roleLevelName, view } from './01-shell';
 import { api, setToolbar, url, loadError } from './04-utils';
 import { CAN_CONFIGURE } from './14-settings';
-function canText(can?: any) {
+
+interface CanBits {
+	team?: boolean;
+	create?: boolean;
+	edit?: string;
+	delete?: boolean;
+	configure?: boolean;
+}
+
+interface Person {
+	uid?: string;
+	name?: string;
+	roleName?: string;
+}
+
+interface OrgLeaf {
+	name?: string;
+	supervisors?: Person[];
+	members?: Person[];
+}
+
+interface OrgDept {
+	name?: string;
+	directors?: Person[];
+	members?: Person[];
+	children?: OrgLeaf[];
+}
+
+interface RoleDef {
+	name?: string;
+	level?: number;
+	duty?: string;
+	scope?: string;
+	can?: CanBits;
+}
+
+const EDIT_LABELS: Record<string, string> = {
+	all: '改全辖项目', dept2: '改本省项目', dept3: '改本部门项目', own: '改本人项目', none: '不改项目'
+};
+
+const SCOPE_LABELS: Record<string, string> = {
+	root: '全辖', dept2: '本省', dept3: '本部门', self: '本人', none: '无'
+};
+
+function canText(can?: CanBits): string {
 	can = can || {};
-	var out = [];
-	if (can.team) {
-		out.push('看团队汇报');
-	}
-	if (can.create) {
-		out.push('新建项目');
-	}
-	var edit = { all: '改全辖项目', dept2: '改本省项目', dept3: '改本部门项目', own: '改本人项目', none: '不改项目' }[can.edit];
-	if (edit) {
-		out.push(edit);
-	}
-	if (can.delete) {
-		out.push('删项目');
-	}
-	if (can.configure) {
-		out.push('改配置');
-	}
+	var out: string[] = [];
+	if (can.team) { out.push('看团队汇报'); }
+	if (can.create) { out.push('新建项目'); }
+	var edit = EDIT_LABELS[can.edit || ''];
+	if (edit) { out.push(edit); }
+	if (can.delete) { out.push('删项目'); }
+	if (can.configure) { out.push('改配置'); }
 	return out.join(' · ');
 }
-function scopeText(scope?: any) {
-	return { root: '全辖', dept2: '本省', dept3: '本部门', self: '本人', none: '无' }[scope] || '无';
+
+function scopeText(scope?: string): string {
+	return SCOPE_LABELS[scope || ''] || '无';
 }
-function distinctCount(lists?: any) {
-	var seen = {};
+
+function distinctCount(lists: (Person[] | undefined)[]): number {
+	var seen: Record<string, boolean> = {};
 	var n = 0;
-	lists.forEach(function (list?: any) {
-		(list || []).forEach(function (p?: any) {
-			var k = p.uid || p.name;
-			if (!(seen as any)[k]) {
-				(seen as any)[k] = true;
+	lists.forEach(function (list) {
+		(list || []).forEach(function (p) {
+			var k = p.uid || p.name || '';
+			if (!seen[k]) {
+				seen[k] = true;
 				n++;
 			}
 		});
 	});
 	return n;
 }
-function personCard(p?: any) {
+
+function personCard(p: Person): string {
 	return '<span class="mrf-person"><b>' + esc(p.name) + '</b><em>' + esc(p.roleName) + '</em></span>';
 }
-export function renderTeam() {
+
+export function renderTeam(): void {
+	if (!view) { return; }
 	view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
-	api('/api/v1/org').then(function (data?: any) {
+	api('/api/v1/org').then(function (data: any) {
 		var html = '<div class="mrf-cols is-org">';
 
 		html += '<section class="mrf-panel">';
@@ -65,7 +96,6 @@ export function renderTeam() {
 			+ '</span></div>';
 		html += '<div class="mrf-panel-body mrf-orgbody">';
 
-		// 人数按人去重（1.32.4）：兼岗的人在几个岗位位置上都出现，但只算一个人
 		html += '<div class="mrf-orglv">一级 · 本部<em>' + distinctCount([data.hq]) + ' 人</em></div>';
 		html += '<div class="mrf-orgrow">' + (data.hq.length
 			? data.hq.map(personCard).join('')
@@ -75,30 +105,30 @@ export function renderTeam() {
 				CAN_CONFIGURE ? '去设置' : ''
 			)) + '</div>';
 
-		(data.depts || []).forEach(function (d?: any) {
-			var lists = [d.directors, d.members];
-			(d.children || []).forEach(function (c?: any) {
+		(data.depts || [] as OrgDept[]).forEach(function (d: OrgDept) {
+			var lists: (Person[] | undefined)[] = [d.directors, d.members];
+			(d.children || []).forEach(function (c: OrgLeaf) {
 				lists.push(c.supervisors, c.members);
 			});
 			var count = distinctCount(lists);
 			html += '<div class="mrf-orgdept">';
 			html += '<div class="mrf-orgdept-head"><b>' + esc(d.name) + '</b><span>' + count + ' 人</span></div>';
 			html += '<div class="mrf-orgrow">' + ((d.directors || []).length
-				? d.directors.map(personCard).join('')
+				? (d.directors || []).map(personCard).join('')
 				: '<span class="mrf-muted is-warn">未配区域总监</span>') + '</div>';
 
-			(d.children || []).forEach(function (c?: any) {
+			(d.children || []).forEach(function (c: OrgLeaf) {
 				html += '<div class="mrf-orgleaf">';
 				html += '<div class="mrf-orgleaf-head"><b>' + esc(c.name) + '</b>';
 				html += (c.supervisors || []).length
-					? '<em>' + c.supervisors.map(function (s?: any) {
+					? '<em>' + (c.supervisors || []).map(function (s: Person) {
 						return esc(s.name);
 					}).join('、') + ' · 业务主管</em>'
 					: '<em class="is-warn">未配业务主管</em>';
 				html += '<span>' + (c.members || []).length + ' 名客户经理</span></div>';
 				if ((c.members || []).length) {
 					html += '<div class="mrf-chips">';
-					c.members.forEach(function (m?: any) {
+					(c.members || []).forEach(function (m: Person) {
 						html += '<span class="mrf-chip">' + esc(m.name) + '</span>';
 					});
 					html += '</div>';
@@ -107,7 +137,7 @@ export function renderTeam() {
 			});
 
 			if ((d.members || []).length) {
-				html += '<p class="mrf-hint">省部直属：' + d.members.map(function (m?: any) {
+				html += '<p class="mrf-hint">省部直属：' + (d.members || []).map(function (m: Person) {
 					return esc(m.name);
 				}).join('、') + '</p>';
 			}
@@ -117,7 +147,7 @@ export function renderTeam() {
 		if ((data.unassigned || []).length) {
 			html += '<div class="mrf-orgdept is-void">';
 			html += '<div class="mrf-orgdept-head"><b>未配置部门 / 角色</b><span>' + data.unassigned.length + ' 人</span></div>';
-			html += '<div class="mrf-orgrow">' + data.unassigned.map(function (p?: any) {
+			html += '<div class="mrf-orgrow">' + (data.unassigned as Person[]).map(function (p: Person) {
 				return '<span class="mrf-person is-void"><b>' + esc(p.name) + '</b><em>' + esc(p.roleName) + '</em></span>';
 			}).join('') + '</div>';
 			html += '<p class="mrf-hint">把他们归到部门（部门组）后，才会进入上面的架构和各自的数据范围；岗位由系统管理员添加。'
@@ -132,7 +162,7 @@ export function renderTeam() {
 		html += '<section class="mrf-panel">';
 		html += '<div class="mrf-panel-head"><h2>岗位与权限</h2><span class="mrf-scopetag">' + ROLES.length + ' 个岗位</span></div>';
 		html += '<div class="mrf-panel-body"><div class="mrf-rolecards">';
-		ROLES.forEach(function (r?: any) {
+		(ROLES as RoleDef[]).forEach(function (r: RoleDef) {
 			html += '<div class="mrf-rolecard">';
 			html += '<div class="mrf-rolecard-head"><b>' + esc(r.name) + '</b><em>' + esc(roleLevelName(r.level)) + '</em></div>';
 			html += '<p>' + esc(r.duty) + '</p>';
@@ -141,19 +171,16 @@ export function renderTeam() {
 			html += '</div>';
 		});
 		html += '</div></div></section>';
-
-		// 「组名对照」去掉（1.32.4）：面向配置人员、1.32 起已无岗位组，缺哪些部门组看设置页的配置体检
 		html += '</aside></div>';
 		setToolbar('组织', num(data.total) + ' 人');
 		view.innerHTML = html;
-		// 组织页空状态「去设置」按钮（emptyState 已 esc 文本，此处绑定跳转）
-		var emptyOrgAct = view.querySelector('[data-empty-action]') as HTMLElement;
+		var emptyOrgAct = view.querySelector('[data-empty-action]') as HTMLElement | null;
 		if (emptyOrgAct) {
 			emptyOrgAct.addEventListener('click', function () {
 				window.location.href = url('/settings') + '?tab=members';
 			});
 		}
-	}).catch(function (err?: any) {
+	}).catch(function (err: unknown) {
 		loadError(err, renderTeam);
 	});
 }

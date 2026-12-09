@@ -1,15 +1,3 @@
-// @ts-nocheck
-
-
-
-
-
-
-
-
-
-
-
 import { shared } from '../state/shared';
 import { num } from '../utils/format';
 import { esc } from '../utils/helpers';

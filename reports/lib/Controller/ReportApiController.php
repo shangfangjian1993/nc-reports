@@ -132,8 +132,6 @@ class ReportApiController extends BaseApiController {
 			new OA\Response(response: 403, description: '权限不足'),
 		]
 	)]
-	#[NoAdminRequired]
-	#[NoCSRFRequired]
 	public function dashboard(): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -497,7 +495,6 @@ class ReportApiController extends BaseApiController {
 			new OA\Response(response: 429, description: '请求过于频繁'),
 		]
 	)]
-	#[NoAdminRequired]
 	public function saveReport(): JSONResponse {
 		// 限流：30 次/分钟/用户 + 200 次/分钟/客户端IP
 		$this->rateLimit('rl:report:save:' . $this->uid(), 30, 60);
@@ -723,8 +720,6 @@ class ReportApiController extends BaseApiController {
 			new OA\Response(response: 403, description: '权限不足'),
 		]
 	)]
-	#[NoAdminRequired]
-	#[NoCSRFRequired]
 	public function myReports(int $limit = 12, int $offset = 0): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -789,8 +784,6 @@ class ReportApiController extends BaseApiController {
 			new OA\Response(response: 403, description: '权限不足'),
 		]
 	)]
-	#[NoAdminRequired]
-	#[NoCSRFRequired]
 	public function teamWeek(string $weekKey = ''): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();

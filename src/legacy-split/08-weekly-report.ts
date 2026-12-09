@@ -1,12 +1,3 @@
-// @ts-nocheck
-
-
-
-
-
-
-
-
 import { timeAgo } from '../utils/datetime';
 import { shared } from '../state/shared';
 import { num } from '../utils/format';
@@ -354,8 +345,9 @@ function loadHistoryReadonly() {
 				}
 			});
 		});
-	}).catch(function () {
-		// 历史只是附带信息，读不到就不显示
+	}).catch(function (err?: any) {
+		// 历史只是附带信息，读不到就不显示；但上报以便排查
+		if (window.Sentry) { window.Sentry.captureException(err); }
 	});
 }
 function bindHistoryRecycle() {
@@ -369,14 +361,14 @@ function bindHistoryRecycle() {
 	});
 }
 export function metric(name?: any, label?: any, value?: any, unit?: any, step?: any) {
-	return '<label class="mrf-metric" for="f-' + name + '">'
-		+ '<span class="mrf-metric-label">' + label + '</span>'
-		+ '<span class="mrf-metric-input"><input type="number" min="0" step="' + step + '" id="f-' + name
-		+ '" name="' + name + '" value="' + (parseInt(value, 10) || 0) + '"><em>' + unit + '</em></span>'
+	return '<label class="mrf-metric" for="f-' + esc(name) + '">'
+		+ '<span class="mrf-metric-label">' + esc(label) + '</span>'
+		+ '<span class="mrf-metric-input"><input type="number" min="0" step="' + esc(step) + '" id="f-' + esc(name)
+		+ '" name="' + esc(name) + '" value="' + (parseInt(value, 10) || 0) + '"><em>' + esc(unit) + '</em></span>'
 		+ '</label>';
 }
 export function field(name?: any, label?: any, value?: any, tip?: any, size?: any) {
-	return '<div class="mrf-field"><label for="f-' + name + '">' + label
-		+ (tip ? '<span class="mrf-tip">' + tip + '</span>' : '') + '</label>'
-		+ '<textarea class="' + (size || '') + '" id="f-' + name + '" name="' + name + '">' + esc(value) + '</textarea></div>';
+	return '<div class="mrf-field"><label for="f-' + esc(name) + '">' + esc(label)
+		+ (tip ? '<span class="mrf-tip">' + esc(tip) + '</span>' : '') + '</label>'
+		+ '<textarea class="' + esc(size || '') + '" id="f-' + esc(name) + '" name="' + esc(name) + '">' + esc(value) + '</textarea></div>';
 }

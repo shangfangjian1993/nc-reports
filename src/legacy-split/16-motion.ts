@@ -1,35 +1,31 @@
-// @ts-nocheck
-
-
-
-
 import { num } from '../utils/format';
 import { view } from './01-shell';
-import { start } from './17-boot';
-export var REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-function countUp(el?: any) {
-	var node = el.firstChild;
+
+export const REDUCE: boolean = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+function countUp(el: Element): void {
+	const node = el.firstChild;
 	if (!node || node.nodeType !== 3) {
 		return;
 	}
-	var raw = node.nodeValue;
-	var m = /^(\s*)([\d,]+)([\s\S]*)$/.exec(raw);
+	const raw = node.nodeValue || '';
+	const m = /^(\s*)([\d,]+)([\s\S]*)$/.exec(raw);
 	if (!m) {
 		return;
 	}
-	var target = parseInt(m![2].replace(/,/g, ''), 10);
+	const target = parseInt(m[2].replace(/,/g, ''), 10);
 	if (!isFinite(target) || target < 100) {
 		return;
 	}
-	var start = 0;
-	var dur = 520;
+	let startTime = 0;
+	const dur = 520;
 	node.nodeValue = m[1] + '0' + m[3];
-	function frame(now?: any) {
-		if (!start) {
-			start = now;
+	function frame(now: number): void {
+		if (!startTime) {
+			startTime = now;
 		}
-		var p = Math.min(1, (now - start) / dur);
-		var eased = 1 - Math.pow(1 - p, 3);
+		const p = Math.min(1, (now - startTime) / dur);
+		const eased = 1 - Math.pow(1 - p, 3);
 		node.nodeValue = m![1] + num(Math.round(target * eased)) + m![3];
 		if (p < 1) {
 			window.requestAnimationFrame(frame);
@@ -39,19 +35,20 @@ function countUp(el?: any) {
 	}
 	window.requestAnimationFrame(frame);
 }
-export function decorateView() {
-	if (REDUCE) {
+
+export function decorateView(): void {
+	if (REDUCE || !view) {
 		return;
 	}
-	Array.prototype.forEach.call(view.children, function (el?: any, i?: any) {
+	Array.prototype.forEach.call(view.children, function (el: HTMLElement, i: number) {
 		el.style.setProperty('--i', String(Math.min(i, 6)));
 	});
 	view.classList.add('is-enter');
 
 	view.querySelectorAll('.mrf-kpi > b, .mrf-setstats b, .mrf-sumbar b').forEach(countUp);
 
-	view.querySelectorAll('.mrf-bar i').forEach(function (bar?: any) {
-		var target = bar.style.width;
+	view.querySelectorAll<HTMLElement>('.mrf-bar i').forEach(function (bar) {
+		const target = bar.style.width;
 		if (!target) {
 			return;
 		}
@@ -63,7 +60,6 @@ export function decorateView() {
 		});
 	});
 
-	// 动画结束后摘掉标记，后续局部重绘不再整页闪一下
 	window.setTimeout(function () {
 		view.classList.remove('is-enter');
 	}, 900);

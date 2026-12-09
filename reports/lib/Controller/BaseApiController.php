@@ -241,6 +241,26 @@ abstract class BaseApiController extends Controller {
 		}
 		$out = [];
 		$seen = [];
+
+		// 性能优化：预先加载排除组和管理员集合，避免逐人调用 getUserGroupIds
+		$excludedUids = [];
+		$creditGroup = Settings::creditDept();
+		if ($creditGroup !== '') {
+			$cg = $this->groupManager->get($creditGroup);
+			if ($cg !== null) {
+				foreach ($cg->getUsers() as $u) {
+					$excludedUids[$u->getUID()] = true;
+				}
+			}
+		}
+		$adminGroup = $this->groupManager->get('admin');
+		$adminUids = [];
+		if ($adminGroup !== null) {
+			foreach ($adminGroup->getUsers() as $u) {
+				$adminUids[$u->getUID()] = true;
+			}
+		}
+
 		foreach (Settings::staffGroups() as $groupName) {
 			$group = $this->groupManager->get($groupName);
 			if ($group === null) {
@@ -252,6 +272,10 @@ abstract class BaseApiController extends Controller {
 					continue;
 				}
 				$seen[$uid] = true;
+				// 快速排除：信审组成员和管理员不需要查 getUserGroupIds
+				if (isset($excludedUids[$uid]) || isset($adminUids[$uid])) {
+					continue;
+				}
 				$groups = $this->groupManager->getUserGroupIds($user);
 				if (Role::isExcluded($groups) || $this->groupManager->isAdmin($uid)) {
 					continue;
