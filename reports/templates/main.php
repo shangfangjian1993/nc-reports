@@ -63,11 +63,14 @@ $tabs = [
 	'dashboard' => '概览',
 	'reports' => '每周汇报',
 	'projects' => '项目',
-	'team' => '组织',
 ];
 // 1.32.1：只有客户经理、业务主管写周报；其他岗位这一页只看团队提交
 if (empty($role['mustReport']) && !empty($_['canTeam'])) {
 	$tabs['reports'] = '团队周报';
+}
+// 组织页全收管理视角（canViewTeam）：普通员工不再看到这个入口，直连 URL 也会被 303 回概览
+if (!empty($_['canTeam'])) {
+	$tabs['team'] = '组织';
 }
 if (!empty($_['canConfigure'])) {
 	$tabs['settings'] = '设置';

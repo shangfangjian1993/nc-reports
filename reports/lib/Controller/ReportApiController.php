@@ -183,7 +183,8 @@ class ReportApiController extends BaseApiController {
 			'submitted' => $tally['submitted'],
 			'pending' => $tally['pending'],
 		];
-		if (!Policy::canViewTeam($me)) {
+		$isManager = Policy::canViewTeam($me);
+		if (!$isManager) {
 			// 没有管理幅度的人只看自己的提交状态，看不到名单
 			$team['pending'] = [];
 		}
@@ -226,10 +227,11 @@ class ReportApiController extends BaseApiController {
 			'myTasks' => $myTasks,
 			'doneThisWeek' => $doneThisWeek,
 			'projects' => $projects,
-			'isManager' => !!Policy::canViewTeam($me),
+			'isManager' => $isManager,
 			'myDept' => $this->myDept(),
 			'me' => $me,
-			'roleCounts' => Role::countByRole($members),
+			// 岗位构成全收管理视角：非管理者的响应里不再携带（前端面板本来也只对 CAN.team 渲染）
+			'roleCounts' => $isManager ? Role::countByRole($members) : [],
 		]);
 	}
 

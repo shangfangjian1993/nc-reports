@@ -89,7 +89,8 @@ class PageController extends Controller {
 			'myDept2' => $role['dept2'],
 			'myDeptLabel' => $role['deptLabel'],
 			'myRole' => $role,
-			'roles' => Role::catalog(),
+			// 岗位目录（含权限位明细）只随管理视角下发；普通员工页面不再携带 data-roles
+			'roles' => !empty($role['can']['team']) ? Role::catalog() : [],
 			'canTeam' => !empty($role['can']['team']),
 			'canCreate' => !empty($role['can']['create']),
 			'canConfigure' => !empty($role['can']['configure']),
@@ -135,11 +136,16 @@ class PageController extends Controller {
 
 	/**
 	 * 组织与角色：本部 → 省 → 省内部。
+	 * 只收管理视角（canViewTeam），其他人 303 回概览——组织架构在 Nextcloud 用户管理里另可查询。
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function team(): TemplateResponse {
-		return new TemplateResponse(Application::APP_ID, 'main', $this->baseParams('team'));
+	public function team(): TemplateResponse|RedirectResponse {
+		$params = $this->baseParams('team');
+		if (empty($params['canTeam'])) {
+			return new RedirectResponse($this->urlGenerator->linkToRoute('reports.page.overview'));
+		}
+		return new TemplateResponse(Application::APP_ID, 'main', $params);
 	}
 
 	/**

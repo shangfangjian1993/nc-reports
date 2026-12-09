@@ -67,11 +67,15 @@ class OrgApiController extends BaseApiController {
 	/**
 	 * 组织架构：一级本部、各省（含三级部门）、未配置人员。
 	 * 信审组不是业务岗位，不在这里出现。
+	 * 全收管理视角（canViewTeam）：组织架构与岗位构成不再对普通员工开放。
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function orgChart(): JSONResponse {
 		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		if (!Policy::canViewTeam($this->me())) {
 			return $this->denied();
 		}
 		$members = $this->staffMembers();
@@ -167,6 +171,11 @@ class OrgApiController extends BaseApiController {
 	#[NoCSRFRequired]
 	public function members(): JSONResponse {
 		if (!$this->isStaff()) {
+			return $this->denied();
+		}
+		// 全量成员名单（含岗位与部门归属）属于组织数据，同收管理视角。
+		// 任务指派的候选名单走项目详情的 assignableMembers，不受此影响。
+		if (!Policy::canViewTeam($this->me())) {
 			return $this->denied();
 		}
 		return new JSONResponse(['members' => $this->staffMembers()]);
