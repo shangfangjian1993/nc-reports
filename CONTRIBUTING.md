@@ -1,0 +1,74 @@
+# 参与开发
+
+## 1. 开发机器：飞牛 NAS（fnOS）
+
+**所有源代码都在飞牛 NAS 上，本地不保存副本。**
+
+| 项 | 值 |
+|---|---|
+| 主机 | 飞牛 NAS（fnOS），局域网 `10.0.0.8` 所在网段 |
+| 工作目录 | `/vol2/1000/Projects/nc-reports` |
+| 代码托管（内部） | `/vol2/@appshare/fn-deepseek-harness/projects/reports`（裸仓库，remote 名 `deepseek`） |
+| 需要写文件的命令 | 通过容器 `opencode`：`docker exec opencode sh -c 'cd /workspace/nc-reports && …'` |
+
+仓库里不少文件属主不是当前用户，直接 `chmod` / `git` 会失败。需要时：
+`docker exec opencode chmod 644 /workspace/nc-reports/<path>`。
+
+## 2. 工具链
+
+| 工具 | 用途 | 怎么跑 |
+|---|---|---|
+| PHP 8.5 | 后端语法检查、PHPUnit | `docker run --rm -v $PWD:/app:ro php:8.5-cli` |
+| Node 22 + npm | 前端构建（Vite）、预览 | 本机 `npm` |
+| Chromium | 预览页渲染、UX 测量、宽度回归 | `/usr/bin/chromium --headless=new` |
+| Docker | 测试容器、staging 容器 `ncr-staging-app-1` | `docker exec …` |
+
+## 3. 常用命令
+
+```bash
+npm run build                 # 前端构建（vite → reports/js/app.js）
+npm run typecheck             # tsc
+bash scripts/test.sh          # PHPUnit + php -l + 设计令牌检查
+bash scripts/sanity.sh        # 静态自检（路由、短类名、双层初始化…）
+PORT=8895 bash preview/regress.sh gm   # 宽度回归（320→1440 无溢出）
+bash scripts/permcheck.sh     # 权限回归（16 账号 × 全部路由，需要 staging）
+bash scripts/deploy.sh --dry-run       # 部署演练（只读）
+bash scripts/deploy.sh                # 部署到生产
+bash scripts/deploy.sh --rollback <时间戳>  # 回滚
+```
+
+`sanity.sh` 需要 `STAGING_DIR`（读取 staging 的配置做真实校验）：
+`STAGING_DIR=/vol1/1000/shangfangjian/ncr-staging bash scripts/sanity.sh`
+
+## 4. 分支与提交流程（GitHub）
+
+- `main` 始终可部署；功能/修复开分支：`feat/xxx`、`fix/xxx`、`style/xxx`。
+- 提交信息：`type(scope): 说明`（feat / fix / style / perf / refactor / docs / test / chore）。
+- 开 PR → CI 必须全绿 → squash 合并。
+- CI（`.github/workflows/ci.yml`）：composer/npm 安装 → tsc → vite 构建 + 产物一致性 →
+  php -l → 设计令牌 → sanity → OpenAPI 漂移 → PHPUnit（8.4/8.5）→ composer audit + Trivy。
+- 版本号在 `reports/appinfo/info.xml` 的 `<version>`；部署脚本要求它**严格大于**生产版本。
+
+## 5. 部署链条
+
+见 `docs/DEPLOY.md`。一句话：本地门禁全绿 → `deploy.sh`（打包 → SSH 上传 → 原子换目录 →
+`occ upgrade` → 重启容器 → md5 逐文件核对 → 保留 3 份备份）。
+
+## 6. 代码结构
+
+```
+reports/            Nextcloud 应用（PHP 后端 + 已构建的前端资源）
+  lib/Controller/   接口层（BaseApiController 公共逻辑）
+  lib/Service/      业务逻辑（Policy 是权限唯一出口）
+  lib/Db/           Mapper 与实体
+  css/              样式（tokens → style → ui，加载顺序不能变）
+  tests/            PHPUnit
+src/                前端 TypeScript（入口 src/app.ts）
+  legacy-split/     拆分自原单文件应用（17 个模块，带 @ts-nocheck）
+  utils/ views/ state/ 手写的严格类型模块
+  _unused/          未接入的重写版（不要 import）
+scripts/            构建、测试、部署、校验脚本
+preview/            无后端预览壳（直接链 css/，用于 UX 测量）
+docs/               架构、API、数据库、设计、部署、运维文档
+.dsh/skills/        项目级 AI 技能（ui-ux 等）
+```

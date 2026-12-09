@@ -4,6 +4,38 @@
 
 ---
 
+## 0. 本项目的真实部署链条（先看这个）
+
+生产环境：QNAP NAS 上的 Nextcloud 容器（`nextcloud`），应用目录
+`/share/Container/nextcloud/nextcloud/html/custom_apps/reports`。
+部署从飞牛 NAS 上的仓库执行，脚本 `scripts/deploy.sh` 通过 SSH 操作 QNAP。
+
+```
+开发（飞牛 NAS 仓库）
+   │  ① 门禁：test.sh / sanity.sh / permcheck.sh / regress.sh
+   ▼
+scripts/deploy.sh
+   │  ② 打包 reports/（排除 tests、清单外的构建产物）
+   │  ③ SSH 上传 tar.gz → 校验 md5
+   │  ④ 解到暂存目录，核对 MANIFEST.md5、属主/ACL
+   │  ⑤ 原子换目录：reports → reports.bak.<时间戳>，暂存 → reports
+   │  ⑥ occ upgrade（数据库迁移）+ 重启 nextcloud 容器
+   │  ⑦ 逐文件 md5 核对，残留备份只保留最近 3 份
+   ▼
+生产 1.xx.x
+```
+
+- **前置条件**：SSH 免密到 QNAP（`~/.ssh/config` 里的 `qnap` 别名，或 `NAS_SSH=user@host`）。
+- **版本门禁**：`reports/appinfo/info.xml` 的 `<version>` 必须严格大于生产版本。
+- **回滚**：`scripts/deploy.sh --rollback <时间戳>`（备份在
+  `/share/Container/nextcloud/backup/reports/`）。
+- **部署后验证**：`scripts/verify.sh`（版本、md5、应用状态共 17 项）。
+- **演练**：`scripts/deploy.sh --dry-run` 打印全部远端命令，不改生产。
+
+> 注意：容器重启会让生产应用中断数十秒；`occ upgrade` 期间处于维护模式。
+
+---
+
 ## 1. 环境要求
 
 | 项 | 要求 | 说明 |
