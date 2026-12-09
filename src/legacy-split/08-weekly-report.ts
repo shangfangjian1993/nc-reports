@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { timeAgo } from '../utils/datetime';
 import { shared } from '../state/shared';
 import { num } from '../utils/format';
@@ -8,7 +7,9 @@ import { api, setToolbar, toast, url, loadError } from './04-utils';
 import { pill } from './05-constants';
 import { bindDoneTasks, bindPlanActions, bindPrevPlan, bindReportForm, bindRows, block, fillRows, loadHistory, loadTeam, nextWeekActions, reportStepsHtml, rowsField } from './09-row-editor';
 export function renderReports() {
-	view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
+	const v = view;
+	if (!v) { return; }
+	v.innerHTML = '<div class="mrf-loading">正在加载…</div>';
 	api('/api/v1/dashboard').then(function (data?: any) {
 		if (!MUST_REPORT) {
 			renderTeamReports(data);
@@ -158,7 +159,7 @@ export function renderReports() {
 
 		// 周次只写在表单标题上（1.32.4），工具栏不重复
 		setToolbar('每周汇报', '');
-		view.innerHTML = html;
+		v.innerHTML = html;
 		bindRows();
 		bindReportForm(week.key, data.myLock, report, week);
 		bindDoneTasks(done);
@@ -173,6 +174,8 @@ export function renderReports() {
 	});
 }
 function renderTeamReports(data?: any) {
+	const v = view;
+	if (!v) { return; }
 	var week = data.week;
 	var html = '<div class="mrf-cols">';
 	html += '<div class="mrf-teamrep">';
@@ -201,7 +204,7 @@ function renderTeamReports(data?: any) {
 
 	// 周次以「团队提交」面板里的周次下拉为准，工具栏不重复（1.32.4）
 	setToolbar(CAN.team ? '团队周报' : '每周汇报', CAN.team ? '' : (week ? week.label : ''));
-	view.innerHTML = html;
+	v.innerHTML = html;
 	if (CAN.team) {
 		loadTeam();
 	}
@@ -242,7 +245,7 @@ export function bindHistPager(box?: any, kind?: any, reload?: any) {
 	});
 }
 function loadHistoryReadonly() {
-	var showDeleted = (document.getElementById('mrf-show-deleted') as HTMLElement)?.checked;
+	var showDeleted = (document.getElementById('mrf-show-deleted') as HTMLInputElement | null)?.checked;
 	var st = HIST.ro;
 	var url = (showDeleted ? '/api/v1/report/deleted' : '/api/v1/reports')
 		+ '?limit=' + st.size + '&offset=' + (st.page - 1) * st.size;
@@ -313,7 +316,7 @@ function loadHistoryReadonly() {
 						+ '<button type="button" class="mrf-btn" data-restore="' + esc(r.id) + '">恢复</button>'
 						+ '</div>';
 					out.innerHTML = body;
-					out!.querySelector('[data-restore]').addEventListener('click', function () {
+					out!.querySelector('[data-restore]')!.addEventListener('click', function () {
 						api('/api/v1/report/restore', 'POST', { id: r.id }).then(function () {
 							toast('已恢复');
 							loadHistoryReadonly();
@@ -323,7 +326,7 @@ function loadHistoryReadonly() {
 					});
 				} else {
 					// 正常模式：回填表单
-					var form = document.getElementById('mrf-report-form') as HTMLElement;
+					var form = document.getElementById('mrf-report-form') as HTMLFormElement;
 					if (!form) {
 						return;
 					}

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { gapsOf } from '../utils/gaps';
 import { stageSummary } from '../views/stage-summary';
 
@@ -13,7 +12,9 @@ import { DASH_PROJECTS, PROJ_SORT } from './03-project-tools';
 import { api, kpiNum, setToolbar, url, loadError } from './04-utils';
 import { BIZ_TYPES, projectTitle } from './05-constants';
 export function renderDashboard() {
-	view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
+	const v = view;
+	if (!v) { return; }
+	v.innerHTML = '<div class="mrf-loading">正在加载…</div>';
 	// 下一步动作（逾期 / 7 天内到期）：与概览数据并行取，失败不影响主面板
 	Promise.all([
 		api('/api/v1/dashboard'),
@@ -159,7 +160,7 @@ export function renderDashboard() {
 
 		html += '<section class="mrf-panel">';
 		// 概览只列最近更新的 8 个（1.32.4）：原来把可见项目全部再列一遍，与项目页完全重复
-		var recent = projects.slice().sort(PROJ_SORT.updated.cmp).slice(0, DASH_PROJECTS);
+		var recent = projects.slice().sort(PROJ_SORT.updated!.cmp).slice(0, DASH_PROJECTS);
 		html += '<div class="mrf-panel-head"><h2>' + (projects.length > DASH_PROJECTS ? '最近更新的项目' : (mine ? '我的租赁项目' : '租赁项目'))
 			+ '</h2><a href="' + url('/projects') + '">全部项目（' + projects.length + '）</a></div>';
 		html += '<div class="mrf-panel-body">';
@@ -183,10 +184,10 @@ export function renderDashboard() {
 		html += '</aside></div>';
 
 		setToolbar('概览', data.week ? data.week.label : '');
-		view.innerHTML = html;
+		v.innerHTML = html;
 		bindProjectRows();
 		// 概览页的「新建项目」：跳到项目页并自动打开新建表单（emptyState 按钮已 esc，此处绑定点击）
-		var dashNew = view.querySelector('[data-empty-action]') as HTMLElement;
+		var dashNew = v.querySelector('[data-empty-action]') as HTMLElement;
 		if (dashNew) {
 			dashNew.addEventListener('click', function () {
 				window.location.href = url('/projects') + '?new=1';
@@ -470,7 +471,9 @@ export function projectList(projects?: any) {
 	return html + '</ul>';
 }
 export function bindProjectRows() {
-	view.querySelectorAll('[data-project]').forEach(function (el?: any) {
+	const v = view;
+	if (!v) { return; }
+	v.querySelectorAll('[data-project]').forEach(function (el?: any) {
 		var go = function () {
 			window.location.href = url('/projects/' + el.dataset.project);
 		};

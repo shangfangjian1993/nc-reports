@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { shared } from '../state/shared';
 import { num } from '../utils/format';
 import { esc } from '../utils/helpers';
@@ -267,6 +266,7 @@ function bulkBar() {
 		+ '</div>';
 }
 export function refreshMem() {
+	if (!view) { return; }
 	var body = document.getElementById('mem-body') as HTMLElement;
 	if (!body) {
 		return;
@@ -293,7 +293,7 @@ export function refreshMem() {
 			em.hidden = !n;
 		}
 	});
-	var all = document.getElementById('mem-all') as HTMLElement;
+	var all = document.getElementById('mem-all') as HTMLInputElement;
 	if (all) {
 		var list = ((shared.ROSTER && shared.ROSTER.members) || []).filter(memMatch);
 		all.checked = list.length > 0 && list.every(function (m?: any) {
@@ -303,6 +303,7 @@ export function refreshMem() {
 	syncBulk();
 }
 function syncBulk() {
+	if (!view) { return; }
 	var bar = view.querySelector('.mrf-bulkbar') as HTMLElement;
 	if (!bar) {
 		return;
@@ -311,7 +312,7 @@ function syncBulk() {
 	bar.hidden = n === 0;
 	var el = document.getElementById('bulk-n') as HTMLElement;
 	if (el) {
-		el.textContent = n;
+		el.textContent = String(n);
 	}
 }
 function memMsg(text?: any) {
@@ -322,7 +323,7 @@ function memMsg(text?: any) {
 	}
 }
 function assignMembers(uids?: any, roleId?: any, dept?: any) {
-	var body = {uids: uids};
+	var body: Record<string, any> = {uids: uids};
 	if (roleId !== null) {
 		body.roleId = roleId;
 	}
@@ -354,7 +355,9 @@ function closeEdit() {
 	refreshMem();
 }
 export function bindMembers() {
-	var q = document.getElementById('mem-q') as HTMLElement;
+	const v = view;
+	if (!v) { return; }
+	var q = document.getElementById('mem-q') as HTMLInputElement;
 	if (q) {
 		q.addEventListener('input', function () {
 			MEM.q = q.value.trim();
@@ -363,12 +366,12 @@ export function bindMembers() {
 		});
 	}
 
-	view.querySelectorAll('.mrf-memchip').forEach(function (btn?: any) {
+	v.querySelectorAll('.mrf-memchip').forEach(function (btn?: any) {
 		btn.addEventListener('click', function () {
 			MEM.filter = btn.dataset.f || 'all';
 			// 筛选变了要回到第一页，否则会停在一个空页上
 			MEM.page = 1;
-			view.querySelectorAll('.mrf-memchip').forEach(function (b?: any) {
+			v.querySelectorAll('.mrf-memchip').forEach(function (b?: any) {
 				b.classList.toggle('is-active', b === btn);
 			});
 			refreshMem();
@@ -401,7 +404,7 @@ export function bindMembers() {
 		});
 	}
 
-	var all = document.getElementById('mem-all') as HTMLElement;
+	var all = document.getElementById('mem-all') as HTMLInputElement;
 	if (all) {
 		all.addEventListener('change', function () {
 			var list = ((shared.ROSTER && shared.ROSTER.members) || []).filter(function (m?: any) {
@@ -443,7 +446,7 @@ export function bindMembers() {
 				return;
 			}
 			var tr = e.target.closest('tr');
-			var scopeSel = tr ? tr.querySelector('[data-newscope]') as HTMLElement : null;
+			var scopeSel = tr ? tr.querySelector('[data-newscope]') as HTMLSelectElement : null;
 			if (!scopeSel) {
 				return;
 			}
@@ -467,7 +470,7 @@ export function bindMembers() {
 			if (e.target.hasAttribute('data-edit')) {
 				MEM.editing = uid;
 				refreshMem();
-				var sel = view.querySelector('tr[data-uid="' + uid + '"] [data-dept]') as HTMLElement;
+				var sel = v.querySelector('tr[data-uid="' + uid + '"] [data-dept]') as HTMLElement;
 				if (sel) {
 					sel.focus();
 				}
@@ -478,8 +481,8 @@ export function bindMembers() {
 				return;
 			}
 			if (e.target.hasAttribute('data-addrole')) {
-				var nr = tr.querySelector('[data-newrole]') as HTMLElement;
-				var ns = tr.querySelector('[data-newscope]') as HTMLElement;
+				var nr = tr.querySelector('[data-newrole]') as HTMLSelectElement;
+				var ns = tr.querySelector('[data-newscope]') as HTMLSelectElement;
 				e.target.disabled = true;
 				api('/api/v1/member/role', 'POST', {uid: uid, roleId: nr ? nr.value : '', dept: ns ? ns.value : ''}).then(function (res?: any) {
 					applyRoster(res);
@@ -523,7 +526,7 @@ export function bindMembers() {
 			if (!e.target.hasAttribute('data-save')) {
 				return;
 			}
-			var deptSel = tr.querySelector('[data-dept]') as HTMLElement;
+			var deptSel = tr.querySelector('[data-dept]') as HTMLSelectElement;
 			var dept = deptSel ? deptSel.value : '';
 			e.target.disabled = true;
 			assignMembers([uid], null, dept).then(function (out?: any) {
@@ -550,10 +553,10 @@ export function bindMembers() {
 		});
 	}
 
-	var apply = document.getElementById('bulk-apply') as HTMLElement;
+	var apply = document.getElementById('bulk-apply') as HTMLButtonElement;
 	if (apply) {
 		apply.addEventListener('click', function () {
-			var deptSel = document.getElementById('bulk-dept') as HTMLElement;
+			var deptSel = document.getElementById('bulk-dept') as HTMLSelectElement;
 			var dept = deptSel ? deptSel.value : '__keep';
 			if (dept === '__keep') {
 				toast('先选部门', true);
@@ -603,9 +606,9 @@ export function bindMembers() {
 	}
 }
 function roleScope(id?: any) {
-	for (var i = 0; i < ROLES.length; i++) {
-		if (ROLES![i].id === id) {
-			return ROLES![i].scope;
+	for (const r of ROLES) {
+		if (r.id === id) {
+			return r.scope;
 		}
 	}
 	return '';
@@ -635,8 +638,9 @@ export function l2Row(l2?: any, i?: any, total?: any) {
 	html += '</div></div>';
 	return html;
 }
+const SCOPE_WORDS_JS: Record<string, string> = {root: '全辖', dept2: '本省', dept3: '本部门', self: '本人', none: '无'};
 function scopeWordJs(scope?: any) {
-	return {root: '全辖', dept2: '本省', dept3: '本部门', self: '本人', none: '无'}[scope] || '无';
+	return SCOPE_WORDS_JS[scope] || '无';
 }
 export function targetRow(id?: any, name?: any, level?: any, parent?: any, value?: any, readonly?: any) {
 	var cur = value === undefined || value === null ? '' : value;
@@ -681,18 +685,19 @@ export function impactHtml(imp?: any) {
 	return html;
 }
 function collectSettings() {
-	var cfg = {
+	var cfg: Record<string, any> = {
 		root: '',
 		creditDept: '',
 		staffGroups: [],
 		tree: [],
 		targets: {}
 	};
-	var rootInput = view.querySelector('#set-root') as HTMLElement;
+	if (!view) { return cfg; }
+	var rootInput = view.querySelector('#set-root') as HTMLInputElement;
 	if (rootInput) {
 		cfg.root = rootInput.value.trim();
 	}
-	var creditInput = view.querySelector('#set-credit') as HTMLElement;
+	var creditInput = view.querySelector('#set-credit') as HTMLInputElement;
 	if (creditInput) {
 		cfg.creditDept = creditInput.value.trim();
 	}
@@ -704,7 +709,7 @@ view.querySelectorAll('.mrf-l2').forEach(function (n?: any) {
 		var l2 = {
 			id: n.dataset.id || '',
 			name: (n.querySelector('.mrf-l2-name').value || '').trim(),
-			children: []
+			children: [] as any[]
 		};
 		n.querySelectorAll('.mrf-l3').forEach(function (m?: any) {
 			l2.children.push({
@@ -716,7 +721,7 @@ view.querySelectorAll('.mrf-l2').forEach(function (n?: any) {
 	});
 	// 周目标：空值表示这个部门不设目标，不提交这一项
 	view.querySelectorAll('.mrf-targetrow').forEach(function (n?: any) {
-		var input = n.querySelector('.mrf-target-input') as HTMLElement;
+		var input = n.querySelector('.mrf-target-input') as HTMLInputElement;
 		var v = input ? input.value.trim() : '';
 		if (v === '' || Number(v) <= 0) {
 			return;
@@ -770,6 +775,7 @@ function setMsg(text?: any, isError?: any) {
 	el.className = 'mrf-setmsg' + (isError ? ' is-error' : (text ? ' is-ok' : ''));
 }
 export function syncSetHead() {
+	if (!view) { return; }
 	var head = view.querySelector('.mrf-sethead') as HTMLElement;
 	if (!head) {
 		return;
@@ -777,6 +783,7 @@ export function syncSetHead() {
 	view.style.setProperty('--mrf-sethead-h', (head.offsetHeight + 8) + 'px');
 }
 export function bindSettings() {
+	if (!view) { return; }
 	var addL2 = document.getElementById('set-add-l2') as HTMLElement;
 	if (addL2) {
 		addL2.addEventListener('click', function () {
@@ -875,7 +882,7 @@ export function bindSettings() {
 	});
 
 	view.querySelectorAll('.mrf-tags').forEach(function (box?: any) {
-		var input = box.querySelector('.mrf-taginput') as HTMLElement;
+		var input = box.querySelector('.mrf-taginput') as HTMLInputElement;
 		if (input) {
 			input.addEventListener('keydown', function (e?: any) {
 				if (e.key === 'Enter' || e.key === ',' || e.key === '，') {
@@ -910,7 +917,7 @@ export function bindSettings() {
 		});
 	});
 
-	var save = document.getElementById('set-save') as HTMLElement;
+	var save = document.getElementById('set-save') as HTMLButtonElement;
 	if (save) {
 		save.addEventListener('click', function () {
 			var cfg = collectSettings();

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { numUnit } from '../utils/format';
 import { esc } from '../utils/helpers';
 import { STAGES } from '../utils/stage';
@@ -12,7 +11,9 @@ import { renderRecycle } from './07-audit-recycle';
 import { field } from './08-weekly-report';
 import { start } from './17-boot';
 export function renderProjects() {
-	view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
+	const v = view;
+	if (!v) { return; }
+	v.innerHTML = '<div class="mrf-loading">正在加载…</div>';
 	api('/api/v1/dashboard').then(function (data?: any) {
 		var projects = data.projects || [];
 		var port = data.portfolio || {};
@@ -99,7 +100,7 @@ export function renderProjects() {
 		html += '<div class="mrf-panel-body" id="mrf-proj-wrap"></div>';
 		html += '</section>';
 
-		view.innerHTML = html;
+		v.innerHTML = html;
 
 		// 概览页的空状态点「新建项目」跳过来时（?new=1），直接把新建表单打开
 		if (state.projectFormOpen && CAN.create) {
@@ -161,13 +162,13 @@ export function renderProjects() {
 		}
 
 		function bindPager() {
-			view.querySelectorAll('[data-page-no]').forEach(function (btn?: any) {
+			v!.querySelectorAll('[data-page-no]').forEach(function (btn?: any) {
 				btn.addEventListener('click', function () {
 					state.projPage = parseInt(btn.dataset.pageNo, 10) || 1;
 					paintList();
 				});
 			});
-			var emptyNew = view.querySelector('#mrf-proj-wrap [data-empty-action]') as HTMLElement;
+			var emptyNew = v!.querySelector('#mrf-proj-wrap [data-empty-action]') as HTMLElement;
 			if (emptyNew) {
 				emptyNew.addEventListener('click', function () {
 					// 「清空搜索」：把搜索框清掉重新列；其余空状态的动作是「新建」
@@ -193,7 +194,7 @@ export function renderProjects() {
 		 * 这里只负责把 state 同步回控件，并绑定变更事件。
 		 */
 		function bindToolbarFilters() {
-			var qEl = document.getElementById('mrf-proj-q') as HTMLElement;
+			var qEl = document.getElementById('mrf-proj-q') as HTMLInputElement;
 			if (qEl) {
 				qEl.addEventListener('input', function () {
 					state.projQuery = qEl.value;
@@ -201,7 +202,7 @@ export function renderProjects() {
 					paintList();
 				});
 			}
-			var dEl = document.getElementById('mrf-proj-dept') as HTMLElement;
+			var dEl = document.getElementById('mrf-proj-dept') as HTMLSelectElement;
 			if (dEl) {
 				// 当前筛选值回填（可能来自 ?dept= 参数）
 				if (state.deptFilter && dEl.querySelector('option[value="' + state.deptFilter + '"]') as HTMLElement) {
@@ -214,7 +215,7 @@ export function renderProjects() {
 					paintList();
 				});
 			}
-			var sEl = document.getElementById('mrf-proj-sort') as HTMLElement;
+			var sEl = document.getElementById('mrf-proj-sort') as HTMLSelectElement;
 			if (sEl) {
 				sEl.addEventListener('change', function () {
 					state.projSort = sEl.value;
@@ -230,7 +231,7 @@ export function renderProjects() {
 		paintList();
 
 
-		var recycleWrap = document.getElementById('mrf-recycle-wrap') as HTMLElement;
+		var recycleWrap = document.getElementById('mrf-recycle-wrap') as HTMLDetailsElement;
 		if (recycleWrap) {
 			var recycleLoaded = false;
 			recycleWrap.addEventListener('toggle', function () {
@@ -282,8 +283,8 @@ function matchDept(p?: any) {
  */
 function projectListByClient(items?: any) {
 	var html = '';
-	var last = null;
-	var buf = [];
+	var last: string | null = null;
+	var buf: any[] = [];
 	function flush() {
 		if (buf.length) {
 			html += projectList(buf);
@@ -316,7 +317,7 @@ function validateProjectForm(form?: any): boolean {
 		nextAction: { max: 190, label: '下一步动作' },
 		description: { max: 65535, label: '备注' }
 	};
-	var firstBad: HTMLInputElement | null = null;
+	var firstBad = null as HTMLInputElement | null;
 	Object.keys(rules).forEach(function (name?: any) {
 		var rule = rules[name];
 		var el = form.querySelector('[name="' + name + '"]') as HTMLInputElement;
@@ -378,7 +379,7 @@ export function renderProjectForm(container?: any, project?: any) {
 	html += '</form></div>';
 	container.innerHTML = html;
 
-	var form = document.getElementById('mrf-project-edit') as HTMLElement;
+	var form = document.getElementById('mrf-project-edit') as HTMLFormElement;
 	// 改对了就清红色：输入时去掉 is-bad
 	form.addEventListener('input', function (e?: any) {
 		var el = e.target;
@@ -386,7 +387,7 @@ export function renderProjectForm(container?: any, project?: any) {
 			el.classList.remove('is-bad');
 		}
 	});
-	document!.getElementById('mrf-project-cancel').addEventListener('click', function () {
+	document.getElementById('mrf-project-cancel')!.addEventListener('click', function () {
 		container.innerHTML = '';
 		state.projectFormOpen = false;
 	});
@@ -396,8 +397,8 @@ export function renderProjectForm(container?: any, project?: any) {
 		if (!validateProjectForm(form)) {
 			return;
 		}
-		var payload = {
-			name: form!.querySelector('[name="name"]').value,
+		var payload: Record<string, any> = {
+			name: (form!.querySelector('[name="name"]') as HTMLInputElement).value,
 			clientName: form.clientName.value,
 			bizType: form.bizType.value,
 			deptId: form.deptId.value,
@@ -493,8 +494,8 @@ function deptSelect(current?: any) {
 	// 只有一个可选部门：固定显示
 	if (!all && !allowNone && leafIds.length === 1) {
 		return '<div class="mrf-field"><label>归属部门</label>'
-			+ '<input type="text" value="' + esc(leafNameOf(leafIds[0])) + '" disabled>'
-			+ '<input type="hidden" name="deptId" value="' + esc(leafIds[0]) + '"></div>';
+			+ '<input type="text" value="' + esc(leafNameOf(leafIds[0]!)) + '" disabled>'
+			+ '<input type="hidden" name="deptId" value="' + esc(leafIds[0]!) + '"></div>';
 	}
 	var allowed = DEPT2.map(function (l2?: any) {
 		return {id: l2.id, name: l2.name, children: (l2.children || []).filter(function (l3?: any) {

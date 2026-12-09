@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { shared } from '../state/shared';
 import { fmtDate, ymd } from '../utils/datetime';
 import { amt, num, numUnit } from '../utils/format';
@@ -72,7 +71,7 @@ function addRow(box?: any, cells?: any) {
 	var body = box.querySelector('.mrf-rows-body') as HTMLElement;
 	var tmp = document.createElement('div');
 	tmp.innerHTML = rowHtml(cols, cells);
-	var row = tmp.firstChild;
+	var row = tmp.firstChild as HTMLElement;
 	body.appendChild(row);
 	if (!REDUCE) {
 		row!.classList.add('is-new');
@@ -123,7 +122,7 @@ function updateRowFoot(box?: any) {
 	}
 }
 function setMetric(name?: any, value?: any) {
-	var el = document.getElementById('f-' + name) as HTMLElement;
+	var el = document.getElementById('f-' + name) as HTMLInputElement;
 	if (el) {
 		el.value = value;
 	}
@@ -172,7 +171,7 @@ export function fillRows(name?: any, text?: any) {
 	if (!rows.length) {
 		rows = [[]];
 	}
-	box!.querySelector('.mrf-rows-body').innerHTML = rows.map(function (cells?: any) {
+	box!.querySelector('.mrf-rows-body')!.innerHTML = rows.map(function (cells?: any) {
 		return rowHtml(cols, cells);
 	}).join('');
 	updateRowFoot(box);
@@ -184,8 +183,8 @@ function bindRowPaste(box?: any) {
 		if (!target || !target.classList || !target.classList.contains('mrf-cell')) {
 			return;
 		}
-		var text = (e.clipboardData || window.clipboardData || {}).getData
-			? (e.clipboardData || window.clipboardData).getData('text/plain')
+		var text = (e.clipboardData || (window as any).clipboardData || {}).getData
+			? (e.clipboardData || (window as any).clipboardData).getData('text/plain')
 			: '';
 		if (!text || text.indexOf('\n') < 0) {
 			return;
@@ -225,21 +224,21 @@ function bindRowPaste(box?: any) {
 			for (var ci = 0; ci < inputs.length; ci++) {
 				// 粘贴起点之前的列保持原值，之后的列按粘贴内容填
 				if (ci >= colIdx) {
-					inputs![ci].value = parts[ci - colIdx] || '';
+					(inputs![ci] as HTMLInputElement).value = parts[ci - colIdx] || '';
 				}
 			}
 		});
 		// 多余的旧行删掉
 		var all = body.querySelectorAll('.mrf-row');
 		for (var k = at + lines.length; k < all.length; k++) {
-			all![k].remove();
+			all[k]!.remove();
 		}
 		updateRowFoot(box);
 		toast('已粘贴 ' + lines.length + ' 行');
 	});
 }
 export function bindRows() {
-	var form = document.getElementById('mrf-report-form') as HTMLElement;
+	var form = document.getElementById('mrf-report-form') as HTMLFormElement;
 	if (!form) {
 		return;
 	}
@@ -263,7 +262,7 @@ export function bindRows() {
 			var box2 = del.closest('.mrf-rows');
 			var row = del.closest('.mrf-row');
 			var done = function () {
-				if (!box2.querySelector('.mrf-rows-body .mrf-row') as HTMLElement) {
+				if (!box2.querySelector('.mrf-rows-body .mrf-row')) {
 					addRow(box2, []);
 				}
 				updateRowFoot(box2);
@@ -514,6 +513,7 @@ function nextWeekRange() {
 	return {from: ymd(monday), to: ymd(sunday)};
 }
 export function bindPlanActions(actions?: any) {
+	if (!view) { return; }
 	var all = document.getElementById('mrf-plan-pull-all') as HTMLElement;
 	if (all) {
 		all.addEventListener('click', function () {
@@ -537,6 +537,7 @@ export function bindPlanActions(actions?: any) {
  * 上周计划 → 本周「其他推进」：点一下把那一行（事项 + 要做的事）加进 doneText。
  */
 export function bindPrevPlan(lines?: any) {
+	if (!view) { return; }
 	view.querySelectorAll('[data-plan-done]').forEach(function (btn?: any) {
 		btn.addEventListener('click', function () {
 			var line = lines && lines[parseInt(btn.dataset.planDone, 10)];
@@ -557,6 +558,7 @@ export function bindPrevPlan(lines?: any) {
 	});
 }
 export function bindDoneTasks(tasks?: any) {
+	if (!view) { return; }
 	var all = document.getElementById('mrf-pull-all') as HTMLElement;
 	if (all) {
 		all.addEventListener('click', function () {
@@ -593,7 +595,7 @@ function reportInitialStep(lock?: any, report?: any) {
 	return 1;
 }
 export function bindReportForm(weekKey?: any, lock?: any, report?: any, week?: any) {
-	var form = document.getElementById('mrf-report-form') as HTMLElement;
+	var form = document.getElementById('mrf-report-form') as HTMLFormElement;
 	if (!form) {
 		return;
 	}
@@ -601,8 +603,8 @@ export function bindReportForm(weekKey?: any, lock?: any, report?: any, week?: a
 	report = report || {};
 	var state = { step: 1, lock: lock };
 	var hint = document.getElementById('mrf-save-hint') as HTMLElement;
-	var saveBtn = form.querySelector('button[data-submit="0"]') as HTMLElement;
-	var submitBtn = form.querySelector('button[data-submit="1"]') as HTMLElement;
+	var saveBtn = form.querySelector('button[data-submit="0"]') as HTMLButtonElement;
+	var submitBtn = form.querySelector('button[data-submit="1"]') as HTMLButtonElement;
 	var prevBtn = form.querySelector('[data-step-prev]') as HTMLElement;
 	var nextBtn = form.querySelector('[data-step-next]') as HTMLElement;
 	var autoBox = document.getElementById('mrf-autosave') as HTMLElement;
@@ -804,7 +806,7 @@ export function bindReportForm(weekKey?: any, lock?: any, report?: any, week?: a
 			btn.disabled = true;
 			btn.textContent = isSubmit ? '提交中…' : '保存中…';
 		}
-		var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]') as HTMLElement;
+		var other = form.querySelector('button[data-submit="' + (isSubmit ? '0' : '1') + '"]') as HTMLButtonElement;
 		if (other) {
 			other.disabled = true;
 		}
@@ -1107,7 +1109,7 @@ export function loadHistory() {
 				if (!target) {
 					return;
 				}
-				var form = document.getElementById('mrf-report-form') as HTMLElement;
+				var form = document.getElementById('mrf-report-form') as HTMLFormElement;
 				if (!form) {
 					return;
 				}
@@ -1177,7 +1179,7 @@ function renderRiskPanel(rows?: any, isCurrent?: any) {
 	if (!panel || !body) {
 		return;
 	}
-	var items = [];
+	var items: any[] = [];
 	(rows || []).forEach(function (r?: any) {
 		var rep = r.report;
 		if (!rep || !r.submitted) {
@@ -1355,7 +1357,7 @@ export function loadTeam(weekKey?: any) {
 				}
 			});
 		});
-		var wkSel = document.getElementById('mrf-team-week') as HTMLElement;
+		var wkSel = document.getElementById('mrf-team-week') as HTMLSelectElement;
 		if (wkSel) {
 			wkSel.addEventListener('change', function () {
 				wkSel.disabled = true;

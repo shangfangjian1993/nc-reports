@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { fmtDate, isOverdue } from '../utils/datetime';
 import { num } from '../utils/format';
 import { esc } from '../utils/helpers';
@@ -12,7 +11,9 @@ import { auditListHtml, timelineHtml } from './07-audit-recycle';
 import { renderProjectForm, renderProjects } from './10-project-list';
 import { mentionsHtml } from './13-wizard';
 export function renderProject(id?: any) {
-	view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
+	const v = view;
+	if (!v) { return; }
+	v.innerHTML = '<div class="mrf-loading">正在加载…</div>';
 	api('/api/v1/project/' + id).then(function (data?: any) {
 		var p = data.project;
 		var tasks = data.tasks || [];
@@ -107,7 +108,7 @@ export function renderProject(id?: any) {
 
 		// 项目名在页头（手机上工具栏标题隐藏，页头是唯一位置），工具栏只写页面名（1.32.4）
 		setToolbar('项目详情', '');
-		view.innerHTML = html;
+		v.innerHTML = html;
 		renderTaskList(tasks);
 		bindProjectActions(p, data);
 		bindStageBar(p, data.canEdit);
@@ -132,7 +133,11 @@ function bindStageBar(project?: any, editable?: any) {
 	if (!editable) {
 		return;
 	}
-	view.querySelectorAll('[data-stage]').forEach(function (btn?: any) {
+	const v = view;
+	if (!v) {
+		return;
+	}
+	v.querySelectorAll('[data-stage]').forEach(function (btn?: any) {
 		btn.addEventListener('click', function () {
 			var stage = btn.dataset.stage;
 			if (stage === project.stage) {
@@ -349,11 +354,11 @@ function renderTaskForm(container?: any, projectId?: any, members?: any) {
 	html += '</form>';
 	container.innerHTML = html;
 
-	document!.getElementById('mrf-task-cancel').addEventListener('click', function () {
+	document.getElementById('mrf-task-cancel')!.addEventListener('click', function () {
 		container.innerHTML = '';
 		state.taskFormOpen = false;
 	});
-	var form = document.getElementById('mrf-task-edit') as HTMLElement;
+	var form = document.getElementById('mrf-task-edit') as HTMLFormElement;
 	var titleInput = form!.querySelector('input[name="title"]') as HTMLInputElement;
 	titleInput.addEventListener('input', function () {
 		titleInput.classList.remove('is-bad');
@@ -380,7 +385,8 @@ function renderTaskForm(container?: any, projectId?: any, members?: any) {
 		}
 		api('/api/v1/task', 'POST', {
 			projectId: projectId,
-			title: form.title.value,
+			// form.title 会被 HTMLElement.title(string) 遮蔽，命名控件走 elements.namedItem
+			title: (form.elements.namedItem('title') as HTMLInputElement).value,
 			assigneeId: form.assigneeId.value,
 			priority: parseInt(form.priority.value, 10),
 			dueDate: form.dueDate.value,
