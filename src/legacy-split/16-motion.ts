@@ -13,7 +13,7 @@ function countUp(el: Element): void {
 	if (!m) {
 		return;
 	}
-	const target = parseInt(m[2].replace(/,/g, ''), 10);
+	const target = parseInt(m[2]!.replace(/,/g, ''), 10);
 	if (!isFinite(target) || target < 100) {
 		return;
 	}
@@ -26,28 +26,29 @@ function countUp(el: Element): void {
 		}
 		const p = Math.min(1, (now - startTime) / dur);
 		const eased = 1 - Math.pow(1 - p, 3);
-		node.nodeValue = m![1] + num(Math.round(target * eased)) + m![3];
+		node!.nodeValue = m![1] + num(Math.round(target * eased)) + m![3];
 		if (p < 1) {
 			window.requestAnimationFrame(frame);
 		} else {
-			node.nodeValue = raw;
+			node!.nodeValue = raw;
 		}
 	}
 	window.requestAnimationFrame(frame);
 }
 
 export function decorateView(): void {
-	if (REDUCE || !view) {
+	const v = view;
+	if (REDUCE || !v) {
 		return;
 	}
-	Array.prototype.forEach.call(view.children, function (el: HTMLElement, i: number) {
+	Array.prototype.forEach.call(v.children, function (el: HTMLElement, i: number) {
 		el.style.setProperty('--i', String(Math.min(i, 6)));
 	});
-	view.classList.add('is-enter');
+	v.classList.add('is-enter');
 
-	view.querySelectorAll('.mrf-kpi > b, .mrf-setstats b, .mrf-sumbar b').forEach(countUp);
+	v.querySelectorAll('.mrf-kpi > b, .mrf-setstats b, .mrf-sumbar b').forEach(countUp);
 
-	view.querySelectorAll<HTMLElement>('.mrf-bar i').forEach(function (bar) {
+	v.querySelectorAll<HTMLElement>('.mrf-bar i').forEach(function (bar) {
 		const target = bar.style.width;
 		if (!target) {
 			return;
@@ -61,6 +62,6 @@ export function decorateView(): void {
 	});
 
 	window.setTimeout(function () {
-		view.classList.remove('is-enter');
+		v.classList.remove('is-enter');
 	}, 900);
 }

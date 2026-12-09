@@ -145,8 +145,8 @@ function askPassword(): Promise<boolean> {
 				if (!focusables.length) {
 					return;
 				}
-				var first = focusables[0];
-				var last = focusables[focusables.length - 1];
+				var first = focusables[0]!;
+				var last = focusables[focusables.length - 1]!;
 				var active = document.activeElement;
 				if (e.shiftKey && active === first) {
 					e.preventDefault();

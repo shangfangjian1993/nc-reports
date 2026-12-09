@@ -91,16 +91,16 @@ export function initNavDrawer(): void {
 			sx = null;
 			return;
 		}
-		sx = e.touches[0].clientX;
-		sy = e.touches[0].clientY;
+		sx = e.touches[0]!.clientX;
+		sy = e.touches[0]!.clientY;
 		sScroll = inXScroll(e.target as HTMLElement | null);
 	}, { passive: true });
 	document.addEventListener('touchend', function (e: TouchEvent) {
 		if (sx === null || !e.changedTouches.length) {
 			return;
 		}
-		var dx = e.changedTouches[0].clientX - sx;
-		var dy = e.changedTouches[0].clientY - sy;
+		var dx = e.changedTouches[0]!.clientX - sx;
+		var dy = e.changedTouches[0]!.clientY - sy;
 		var startX = sx;
 		sx = null;
 		if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy)) {

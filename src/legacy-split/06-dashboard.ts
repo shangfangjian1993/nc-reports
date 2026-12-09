@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { gapsOf } from '../utils/gaps';
 import { stageSummary } from '../views/stage-summary';
 

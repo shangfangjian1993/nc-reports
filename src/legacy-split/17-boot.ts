@@ -12,7 +12,8 @@ export function init(): void {
 	if (!root) {
 		return;
 	}
-	if (!view) {
+	const v = view;
+	if (!v) {
 		return;
 	}
 	state.manager = CAN.team;
@@ -28,13 +29,13 @@ export function init(): void {
 	if (window.MutationObserver) {
 		var entered = false;
 		var observer = new MutationObserver(function () {
-			if (entered || view.querySelector('.mrf-loading')) {
+			if (entered || v.querySelector('.mrf-loading')) {
 				return;
 			}
 			entered = true;
 			decorateView();
 		});
-		observer.observe(view, { childList: true });
+		observer.observe(v, { childList: true });
 	}
 	start();
 }

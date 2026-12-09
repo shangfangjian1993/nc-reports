@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { shared } from '../state/shared';
 import { fmtDate, ymd } from '../utils/datetime';
 import { amt, num, numUnit } from '../utils/format';

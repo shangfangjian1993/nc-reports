@@ -25,9 +25,9 @@ export function roleNames(ME: Record<string, any>): string {
 }
 
 export function roleName(id: string, ROLES: Array<Record<string, any>>): string {
-	for (var i = 0; i < ROLES.length; i++) {
-		if (ROLES[i].id === id) {
-			return ROLES[i].name;
+	for (const r of ROLES) {
+		if (r.id === id) {
+			return r.name;
 		}
 	}
 	return '';

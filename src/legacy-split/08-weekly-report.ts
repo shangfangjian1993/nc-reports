@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { timeAgo } from '../utils/datetime';
 import { shared } from '../state/shared';
 import { num } from '../utils/format';

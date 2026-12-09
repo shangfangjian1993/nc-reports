@@ -84,8 +84,9 @@ function personCard(p: Person): string {
 }
 
 export function renderTeam(): void {
-	if (!view) { return; }
-	view.innerHTML = '<div class="mrf-loading">正在加载…</div>';
+	const v = view;
+	if (!v) { return; }
+	v.innerHTML = '<div class="mrf-loading">正在加载…</div>';
 	api('/api/v1/org').then(function (data: any) {
 		var html = '<div class="mrf-cols is-org">';
 
@@ -164,7 +165,7 @@ export function renderTeam(): void {
 		html += '<div class="mrf-panel-body"><div class="mrf-rolecards">';
 		(ROLES as RoleDef[]).forEach(function (r: RoleDef) {
 			html += '<div class="mrf-rolecard">';
-			html += '<div class="mrf-rolecard-head"><b>' + esc(r.name) + '</b><em>' + esc(roleLevelName(r.level)) + '</em></div>';
+			html += '<div class="mrf-rolecard-head"><b>' + esc(r.name) + '</b><em>' + esc(roleLevelName(r.level || 0)) + '</em></div>';
 			html += '<p>' + esc(r.duty) + '</p>';
 			html += '<div class="mrf-rolecard-foot"><span>' + esc(scopeText(r.scope)) + '</span>'
 				+ '<span>' + esc(canText(r.can)) + '</span></div>';
@@ -173,8 +174,8 @@ export function renderTeam(): void {
 		html += '</div></div></section>';
 		html += '</aside></div>';
 		setToolbar('组织', num(data.total) + ' 人');
-		view.innerHTML = html;
-		var emptyOrgAct = view.querySelector('[data-empty-action]') as HTMLElement | null;
+		v.innerHTML = html;
+		var emptyOrgAct = v.querySelector('[data-empty-action]') as HTMLElement | null;
 		if (emptyOrgAct) {
 			emptyOrgAct.addEventListener('click', function () {
 				window.location.href = url('/settings') + '?tab=members';

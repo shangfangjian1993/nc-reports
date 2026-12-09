@@ -75,8 +75,8 @@ export function confirmDialog(opt?: DialogOptions): Promise<false | true | Recor
 				if (!focusables.length) {
 					return;
 				}
-				var first = focusables[0];
-				var last = focusables[focusables.length - 1];
+				var first = focusables[0]!;
+				var last = focusables[focusables.length - 1]!;
 				var active = document.activeElement;
 				if (e.shiftKey && (active === first || !back.contains(active))) {
 					e.preventDefault();
@@ -185,7 +185,7 @@ export function toastAction(message: string, opt?: ToastActionOptions): () => vo
 		});
 		el.appendChild(btn);
 	}
-	var timer: ReturnType<typeof setTimeout>;
+	var timer: number;
 	function dismiss() {
 		window.clearTimeout(timer);
 		el.classList.add('is-out');

@@ -115,7 +115,7 @@ export function renderRecycle(): void {
 			box!.innerHTML = emptyState('回收站是空的', '删掉的项目会放到这里，随时可以恢复。');
 			return;
 		}
-		var sort = RECYCLE_SORT[RECYCLE.sort] || RECYCLE_SORT.newest;
+		var sort = RECYCLE_SORT[RECYCLE.sort] || RECYCLE_SORT.newest!;
 		list = list.slice().sort(sort.cmp);
 		var total = list.length;
 		var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));

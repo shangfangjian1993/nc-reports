@@ -98,8 +98,6 @@ class ReportApiController extends BaseApiController {
 	 *   urls: array
 	 * }
 	 */
-	#[NoAdminRequired]
-	#[NoCSRFRequired]
 	#[OA\Get(
 		path: '/api/dashboard',
 		summary: '获取仪表盘数据',
@@ -132,6 +130,8 @@ class ReportApiController extends BaseApiController {
 			new OA\Response(response: 403, description: '权限不足'),
 		]
 	)]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function dashboard(): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -445,7 +445,6 @@ class ReportApiController extends BaseApiController {
 	 * @param int $expectedAt 乐观锁版本号
 	 * @return array{ok: bool, report: object, lock: object, updatedAt: int}
 	 */
-	#[NoAdminRequired]
 	#[OA\Post(
 		path: '/api/report',
 		summary: '保存或提交周报',
@@ -497,6 +496,7 @@ class ReportApiController extends BaseApiController {
 			new OA\Response(response: 429, description: '请求过于频繁'),
 		]
 	)]
+	#[NoAdminRequired]
 	public function saveReport(): JSONResponse {
 		// 限流：30 次/分钟/用户 + 200 次/分钟/客户端IP
 		$this->rateLimit('rl:report:save:' . $this->uid(), 30, 60);
@@ -692,8 +692,6 @@ class ReportApiController extends BaseApiController {
 	 * @param int $limit 返回数量限制 (1-60)
 	 * @return array{reports: array, current: string}
 	 */
-	#[NoAdminRequired]
-	#[NoCSRFRequired]
 	#[OA\Get(
 		path: '/api/reports',
 		summary: '获取当前用户的历史周报列表',
@@ -722,6 +720,8 @@ class ReportApiController extends BaseApiController {
 			new OA\Response(response: 403, description: '权限不足'),
 		]
 	)]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function myReports(int $limit = 12, int $offset = 0): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
@@ -748,8 +748,6 @@ class ReportApiController extends BaseApiController {
 	 * @param string $weekKey 周次键 (格式: 2026-W48)
 	 * @return array{week: object, nav: object, rows: array, weekStats: object, total: int, submitted: int, scope: string, scopeLabel: string, areaLabel: string}
 	 */
-	#[NoAdminRequired]
-	#[NoCSRFRequired]
 	#[OA\Get(
 		path: '/api/team',
 		summary: '获取团队周报统计',
@@ -786,6 +784,8 @@ class ReportApiController extends BaseApiController {
 			new OA\Response(response: 403, description: '权限不足'),
 		]
 	)]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function teamWeek(string $weekKey = ''): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();

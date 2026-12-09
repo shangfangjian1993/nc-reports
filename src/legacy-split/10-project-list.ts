@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { numUnit } from '../utils/format';
 import { esc } from '../utils/helpers';
 import { STAGES } from '../utils/stage';

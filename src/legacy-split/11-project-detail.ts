@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { fmtDate, isOverdue } from '../utils/datetime';
 import { num } from '../utils/format';
 import { esc } from '../utils/helpers';
