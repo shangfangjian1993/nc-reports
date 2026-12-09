@@ -16,10 +16,14 @@ use OCP\AppFramework\Http\TooManyRequestsException;
  * NC 35 移除了 OC\Server::getRedisFactory()，改用 DI 容器取 RedisFactory。
  * deprecated alias 仍注册着（Server.php:587），所以 \OCP\Server::get(\OC\RedisFactory::class) 可用。
  *
- * Redis 不可用（未配置、连接断开）时静默放行，不阻断业务。
+ * Redis 不可用（未配置、连接断开）时放行不阻断业务，但会记一条 warning：
+ * 静默失效等于没有限流，出事故时必须能在日志里查到「限流从什么时候起没生效」。
  * TooManyRequestsException 是唯一向上抛的异常。
  */
 class RateLimiter {
+
+	/** Redis 失效是否已记过日志（每进程一次，避免每个请求都刷一条） */
+	private static bool $downLogged = false;
 
 	/**
 	 * @throws TooManyRequestsException
@@ -43,8 +47,19 @@ class RateLimiter {
 			$redis->expire($key, $windowSec + 1);
 		} catch (TooManyRequestsException $e) {
 			throw $e;
-		} catch (\Throwable) {
-			// Redis 不可用时不阻断业务
+		} catch (\Throwable $e) {
+			// Redis 不可用时不阻断业务，但要留痕（每进程只记一次）
+			if (!self::$downLogged) {
+				self::$downLogged = true;
+				try {
+					\OCP\Server::get(\OCP\Log\LoggerInterface::class)->warning(
+						'RateLimiter: Redis 不可用，限流已放行',
+						['app' => 'reports', 'exception' => $e]
+					);
+				} catch (\Throwable) {
+					// 连日志器都拿不到（如单测独立模式），只能作罢
+				}
+			}
 		}
 	}
 }
