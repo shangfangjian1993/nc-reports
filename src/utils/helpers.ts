@@ -1,13 +1,37 @@
 /** 工具函数 - 从 app.js 迁移并类型化 */
 
-/** HTML 转义 */
+/** HTML 转义。
+ *
+ * 单趟 charCode 扫描：绝大多数字符串不含特殊字符，走零分配快速路径直接原样返回；
+ * 需要转义时按块拼接（比 5 次链式 replace 快约 2~3.6 倍，见 code_optimization/report.md）。
+ */
 export function esc(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+  const s = value == null ? '' : String(value);
+  const n = s.length;
+  let i = 0;
+  // &=38 <=60 >=62 "=34 '=39
+  for (; i < n; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 38 || c === 60 || c === 62 || c === 34 || c === 39) break;
+  }
+  if (i === n) return s;
+  let out = '';
+  let last = 0;
+  for (; i < n; i++) {
+    const c = s.charCodeAt(i);
+    let rep: string;
+    switch (c) {
+      case 38: rep = '&amp;'; break;
+      case 60: rep = '&lt;'; break;
+      case 62: rep = '&gt;'; break;
+      case 34: rep = '&quot;'; break;
+      case 39: rep = '&#039;'; break;
+      default: continue;
+    }
+    out += s.slice(last, i) + rep;
+    last = i + 1;
+  }
+  return out + s.slice(last);
 }
 
 // 数字格式化只有一个实现（format.ts）：0 与空值都显示「—」，这是全站口径。
