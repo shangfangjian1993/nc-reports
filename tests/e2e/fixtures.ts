@@ -134,8 +134,12 @@ class TeamPage {
   constructor(private page: any) {}
 
   async goto() {
-    await this.page.goto('/apps/reports/team');
-    await this.page.waitForSelector('#mrf-team');
+    // 团队提交面板（#mrf-team）由 loadTeam() 渲染在「每周汇报 / 团队周报」页（/report），
+    // /team 是组织架构图页（1.50 起已收管理视角），上面没有这些元素。
+    // 等 .mrf-team-num 而不是空容器 #mrf-team：后者带「加载中…」占位先出现，
+    // 直接读 .mrf-team-num b 会与 loadTeam 的异步填充竞态。
+    await this.page.goto('/apps/reports/report');
+    await this.page.waitForSelector('#mrf-team .mrf-team-num');
   }
 
   async getSubmittedCount() {
