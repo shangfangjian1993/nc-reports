@@ -557,6 +557,42 @@ export function bindPrevPlan(lines?: any) {
 		});
 	});
 }
+/**
+ * 本周阶段推进 → 「其他推进」：一条一行「项目名 / 阶段：从 → 到」。
+ */
+export function bindStageChanges(changes?: any) {
+	function push(c?: any) {
+		var box = document.querySelector('.mrf-rows[data-rows="doneText"]') as HTMLElement;
+		if (!box) {
+			return;
+		}
+		addRow(box, [c.projectName || '', '阶段：' + stageText(c.from) + ' → ' + stageText(c.to) + (c.note ? '（' + c.note + '）' : '')]);
+		updateRowFoot(box);
+	}
+	function stageText(k?: any) {
+		var map: any = {reserve: '储备', initiate: '立项', dd: '尽调', risk: '风审', approve: '审批', sign: '签约', fund: '起租', post: '租后'};
+		return map[k] || k || '';
+	}
+	var all = document.getElementById('mrf-stage-pull-all') as HTMLElement;
+	if (all) {
+		all.addEventListener('click', function () {
+			(changes || []).forEach(push);
+			toast('已带入 ' + (changes || []).length + ' 条，记得保存');
+		});
+	}
+	view!.querySelectorAll('[data-stage-pull]').forEach(function (btn?: any) {
+		btn.addEventListener('click', function () {
+			var c = changes && changes[parseInt(btn.dataset.stagePull, 10)];
+			if (c) {
+				push(c);
+				btn.disabled = true;
+				btn.classList.add('is-used');
+				toast('已带入一条');
+			}
+		});
+	});
+}
+
 export function bindDoneTasks(tasks?: any) {
 	if (!view) { return; }
 	var all = document.getElementById('mrf-pull-all') as HTMLElement;

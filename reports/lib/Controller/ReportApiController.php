@@ -116,6 +116,8 @@ class ReportApiController extends BaseApiController {
 						new OA\Property(property: 'myReport', type: 'object', nullable: true),
 						new OA\Property(property: 'prevPlan', type: 'array', items: new OA\Items(type: 'string'),
 							description: '上周周报的「计划事项」每行一条，供本周「其他推进」带入'),
+						new OA\Property(property: 'stageChanges', type: 'array', items: new OA\Items(type: 'object'),
+							description: '本周可见项目的阶段推进，供周报「其他推进」带入'),
 						new OA\Property(property: 'hasAnyReport', type: 'boolean',
 							description: '这个人历史上交过周报吗（首次填写时给引导）'),
 						new OA\Property(property: 'myLock', type: 'object'),
@@ -177,6 +179,24 @@ class ReportApiController extends BaseApiController {
 		foreach ($this->taskMapper->findDoneBetween($uid, $weekStart->getTimestamp(), $weekEnd->getTimestamp()) as $t) {
 			$doneThisWeek[] = $t->toApi() + ['projectName' => $projectNames[$t->getProjectId()] ?? ''];
 		}
+		// 本周阶段推进（我可见的项目）：填周报时可一键带入「其他推进」，
+		// 不用再去项目页翻「这周到底推进了什么」。
+		$stageChanges = [];
+		foreach ($this->stageLogMapper->findBetween($weekStart->getTimestamp(), $weekEnd->getTimestamp()) as $l) {
+			$pid = (int)$l->getProjectId();
+			if (!isset($projectNames[$pid])) {
+				continue;
+			}
+			$stageChanges[] = [
+				'projectId' => $pid,
+				'projectName' => $projectNames[$pid],
+				'from' => (string)$l->getFromStage(),
+				'to' => (string)$l->getToStage(),
+				'note' => (string)$l->getNote(),
+				'actorName' => (string)$l->getActorName(),
+				'at' => (int)$l->getCreatedAt(),
+			];
+		}
 
 		$team = [
 			'total' => $tally['total'],
@@ -226,6 +246,8 @@ class ReportApiController extends BaseApiController {
 			'target' => Target::rateFor($me, $orgDepts),
 			'myTasks' => $myTasks,
 			'doneThisWeek' => $doneThisWeek,
+			// 本周阶段推进（可带入周报）
+			'stageChanges' => $stageChanges,
 			'projects' => $projects,
 			'isManager' => $isManager,
 			'myDept' => $this->myDept(),

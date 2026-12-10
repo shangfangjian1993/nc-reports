@@ -5,7 +5,18 @@ import { esc } from '../utils/helpers';
 import { CAN, ME, MULTI, MUST_REPORT, MY_DEPT_LABEL, myDeptPath, roleNames, scopeTag, view } from './01-shell';
 import { api, setToolbar, toast, url, loadError } from './04-utils';
 import { pill } from './05-constants';
-import { bindDoneTasks, bindPlanActions, bindPrevPlan, bindReportForm, bindRows, block, fillRows, loadHistory, loadTeam, nextWeekActions, reportStepsHtml, rowsField } from './09-row-editor';
+import { STAGES } from '../utils/stage';
+import { bindDoneTasks, bindPlanActions, bindPrevPlan, bindReportForm, bindRows, bindStageChanges, block, fillRows, loadHistory, loadTeam, nextWeekActions, reportStepsHtml, rowsField } from './09-row-editor';
+/** 阶段 key → 中文名（认不出就原样显示） */
+export function stageLabel(key?: any) {
+	for (var i = 0; i < STAGES.length; i++) {
+		if (STAGES[i]!.key === key) {
+			return STAGES[i]!.label;
+		}
+	}
+	return key || '';
+}
+
 export function renderReports() {
 	const v = view;
 	if (!v) { return; }
@@ -75,6 +86,20 @@ export function renderReports() {
 				var cells = String(line).split('	');
 				var label = (cells[0] || '') + (cells[1] ? '：' + cells[1] : '');
 				leaseBody += '<button type="button" class="mrf-chip as-btn" data-plan-done="' + i + '">' + esc(label) + '</button>';
+			});
+			leaseBody += '</div></div>';
+		}
+		// 本周阶段推进：从项目里带出来，省得再去项目页翻「这周到底推进了什么」
+		var stageChanges = data.stageChanges || [];
+		if (stageChanges.length) {
+			leaseBody += '<div class="mrf-pullbar is-stage"><span>本周项目有 <b>' + stageChanges.length + '</b> 个进展，可带入「其他推进」</span>';
+			leaseBody += '<button type="button" class="mrf-btn ghost sm" id="mrf-stage-pull-all">全部带入</button>';
+			leaseBody += '<div class="mrf-chips">';
+			stageChanges.forEach(function (c?: any, i?: any) {
+				var from = stageLabel(c.from);
+				var to = stageLabel(c.to);
+				leaseBody += '<button type="button" class="mrf-chip as-btn" data-stage-pull="' + i + '" title="' + esc(c.projectName) + '">'
+					+ esc(c.projectName.slice(0, 12)) + ' ' + esc(from) + '→' + esc(to) + '</button>';
 			});
 			leaseBody += '</div></div>';
 		}
@@ -163,6 +188,7 @@ export function renderReports() {
 		bindRows();
 		bindReportForm(week.key, data.myLock, report, week);
 		bindDoneTasks(done);
+		bindStageChanges(data.stageChanges || []);
 		bindPrevPlan(data.prevPlan || []);
 		bindPlanActions(nextActs);
 		loadHistory();
