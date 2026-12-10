@@ -39,8 +39,9 @@ jobs:
       - name: 工作副本必须是干净的 main
         run: |
           cd "$REPO_DIR"
-          # 显式检查 git 的退出码：仓库读不了时要失败，而不是当成「干净」
-          if ! out=$(git status --porcelain); then
+          # 显式检查 git 的退出码：仓库读不了时要失败，而不是当成「干净」。
+          # docs/RELEASES.md 例外：上次部署会自动追加一行发布记录，等下次 PR 一起提交。
+          if ! out=$(git status --porcelain -- . ':(exclude)docs/RELEASES.md'); then
             echo "git 读不了仓库（权限/属主问题）"; exit 1
           fi
           if [ -n "$out" ]; then
