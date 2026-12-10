@@ -1,4 +1,4 @@
-import { fmtDate, isOverdue } from '../utils/datetime';
+import { fmtDate, isOverdue, isoWeekRange } from '../utils/datetime';
 import { num } from '../utils/format';
 import { esc } from '../utils/helpers';
 import { STAGES, STAGE_INDEX, stageIndex, stageLabel } from '../utils/stage';
@@ -75,6 +75,9 @@ export function renderProject(id?: any) {
 
 		html += '<div id="mrf-project-edit-slot"></div>';
 		html += '</section>';
+
+		// 本周进展：阶段推进 + 完成任务 + 被周报提到，三样合成一屏（原来分散在三个面板里翻）
+		html += weekProgressHtml(data, p);
 
 		html += '<section class="mrf-panel">';
 		html += '<div class="mrf-panel-head"><h2>被写进周报<span class="mrf-count" id="mrf-mentions-count">'
@@ -175,6 +178,50 @@ function bindStageBar(project?: any, editable?: any) {
 		});
 	});
 }
+/**
+ * 本周进展卡片：这一周这个项目发生了什么。
+ * 数据都在详情接口里（timeline / tasks / mentions），纯前端汇总。
+ */
+function weekProgressHtml(data?: any, p?: any) {
+	var rootEl = document.getElementById('mrf');
+	var weekKey = (rootEl && rootEl.dataset.week) || '';
+	var range = isoWeekRange(weekKey);
+	if (!range) {
+		return '';
+	}
+	var inWeek = function (ts?: any) {
+		var t = Number(ts) || 0;
+		return t >= range!.from && t <= range!.to;
+	};
+	var stages = (data.timeline || []).filter(function (l?: any) { return inWeek(l.createdAt); });
+	var doneTasks = (data.tasks || []).filter(function (t?: any) { return t.status === 'done' && inWeek(t.updatedAt); });
+	var mentioned = (data.mentions || []).filter(function (m?: any) { return m.weekKey === weekKey; });
+	if (!stages.length && !doneTasks.length && !mentioned.length) {
+		return '';
+	}
+	var html = '<section class="mrf-panel mrf-weekprogress">';
+	html += '<div class="mrf-panel-head"><h2>本周进展<span class="mrf-count">' + esc(weekKey) + '</span></h2></div>';
+	html += '<div class="mrf-panel-body"><div class="mrf-simple">';
+	stages.forEach(function (l?: any) {
+		html += '<div class="mrf-simple-item"><div class="t"><b>阶段 ' + esc(stageLabel(l.fromStage))
+			+ ' → ' + esc(stageLabel(l.toStage)) + '</b>'
+			+ (l.note ? '<span>' + esc(l.note) + '</span>' : '')
+			+ '</div><div class="when">' + esc(l.actorName || '') + '</div></div>';
+	});
+	doneTasks.forEach(function (t?: any) {
+		html += '<div class="mrf-simple-item"><div class="t"><b>' + esc(t.title) + '</b>'
+			+ '<span>任务完成</span></div>'
+			+ '<div class="when">' + esc(t.assigneeName || '') + '</div></div>';
+	});
+	mentioned.forEach(function (m?: any) {
+		html += '<div class="mrf-simple-item"><div class="t"><b>周报提到</b>'
+			+ '<span>' + esc(m.userName || '') + ' · ' + esc(m.fieldLabel || '') + '</span></div>'
+			+ '<div class="when">' + esc(m.weekLabel || '') + '</div></div>';
+	});
+	html += '</div></div></section>';
+	return html;
+}
+
 function renderTaskList(tasks?: any) {
 	var box = document.getElementById('mrf-tasks') as HTMLElement;
 	if (!box) {

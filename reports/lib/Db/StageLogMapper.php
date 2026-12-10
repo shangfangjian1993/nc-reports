@@ -49,6 +49,32 @@ class StageLogMapper extends QBMapper {
 	}
 
 	/**
+	 * 某段时间内的全部阶段推进（新的在前），用于「本周项目进展」。
+	 *
+	 * @return StageLog[]
+	 */
+	public function findBetween(int $from, int $to, int $limit = 500): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->gte('created_at', $qb->createNamedParameter($from, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->lte('created_at', $qb->createNamedParameter($to, IQueryBuilder::PARAM_INT)))
+			->orderBy('created_at', 'DESC')
+			->setMaxResults($limit);
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * 删除早于 $before 的阶段日志（数据保留策略），返回行数。
+	 */
+	public function deleteOlderThan(int $before): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->lt('created_at', $qb->createNamedParameter($before, IQueryBuilder::PARAM_INT)));
+		return $qb->executeStatement();
+	}
+
+	/**
 	 * 某个项目的阶段时间线（新的在前）。
 	 *
 	 * @return StageLog[]

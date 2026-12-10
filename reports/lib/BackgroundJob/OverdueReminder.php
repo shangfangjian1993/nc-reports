@@ -8,6 +8,7 @@ use DateTime;
 use DateTimeZone;
 use OCA\MsflReport\AppInfo\Application;
 use OCA\MsflReport\Db\ProjectMapper;
+use OCA\MsflReport\Service\NotificationPrefs;
 use OCA\MsflReport\Service\Week;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
@@ -73,6 +74,10 @@ class OverdueReminder extends TimedJob {
 		}
 		$sent = 0;
 		foreach ($byOwner as $uid => $projects) {
+			// 用户关掉了这类通知就不发
+			if (!NotificationPrefs::wants($this->config, (string)$uid, NotificationPrefs::OVERDUE)) {
+				continue;
+			}
 			$names = array_slice(array_map(static fn ($p): string => (string)$p->getName(), $projects), 0, 3);
 			$more = count($projects) > 3 ? ' 等 ' . count($projects) . ' 个' : '';
 			$notification = $this->notificationManager->createNotification();

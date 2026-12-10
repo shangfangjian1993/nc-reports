@@ -75,12 +75,31 @@ export function paintSettings(): void {
 	var html = '<div class="mrf-cols is-settings"><div class="mrf-set-main">';
 
 	html += '<section class="mrf-panel">';
+	var missingGroups = (shared as any).SET.missingGroups || [];
 	html += '<div class="mrf-panel-head"><h2>部门结构<span class="mrf-count">'
 		+ cfg.tree.length + ' 个二级 / ' + leafTotal(cfg.tree) + ' 个三级</span></h2>'
-		+ '<span class="mrf-scopetag">' + ((shared as any).SET.custom ? '已自定义' : '出厂默认') + '</span></div>';
+		+ '<span class="mrf-ph-right">'
+		+ (missingGroups.length
+			? '<button type="button" class="mrf-btn sm" id="set-syncgroups" title="按上面的部门结构在 Nextcloud 里补建缺失的组">创建缺失的组（' + missingGroups.length + '）</button>'
+			: '')
+		+ ((shared.HEALTH && (shared.HEALTH.emptyGroups || []).length)
+			? '<button type="button" class="mrf-btn ghost sm" id="set-prunegroups" title="删除没有任何成员的部门组">删除空部门组（' + shared.HEALTH.emptyGroups.length + '）</button>'
+			: '')
+		+ '<span class="mrf-scopetag">' + ((shared as any).SET.custom ? '已自定义' : '出厂默认') + '</span></span></div>';
 	html += '<div class="mrf-panel-body">';
 	html += '<div class="mrf-field"><label for="set-root">一级部门名称</label>'
 		+ '<input type="text" id="set-root" value="' + esc(cfg.root) + '" maxlength="40" placeholder="例如：华中业务部"></div>';
+	html += '<section class="mrf-panel">';
+	html += '<div class="mrf-panel-head"><h2>数据保留<span class="mrf-count">每天自动清理</span></h2></div>';
+	html += '<div class="mrf-panel-body">';
+	html += '<p class="mrf-hint">填 0 表示永久保留。清理只删过期的数据，不碰未删除的业务记录。</p>';
+	var ret = cfg.retention || {};
+	html += '<div class="mrf-three">';
+	html += '<label class="mrf-field"><span>审计日志（天）</span><input type="number" min="0" max="3650" step="1" id="set-ret-audit" value="' + esc(String(ret.auditDays ?? 730)) + '"></label>';
+	html += '<label class="mrf-field"><span>回收站（天）</span><input type="number" min="0" max="3650" step="1" id="set-ret-deleted" value="' + esc(String(ret.deletedDays ?? 90)) + '"></label>';
+	html += '<label class="mrf-field"><span>阶段日志（天）</span><input type="number" min="0" max="3650" step="1" id="set-ret-stage" value="' + esc(String(ret.stageLogDays ?? 0)) + '"></label>';
+	html += '</div></div></section>';
+
 	html += '<div class="mrf-l2list">';
 	cfg.tree.forEach(function (l2: any, i: number) {
 		html += l2Row(l2, i, cfg.tree.length);

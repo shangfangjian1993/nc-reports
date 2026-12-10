@@ -199,7 +199,9 @@ export function healthHtml(h?: any) {
 		['scopeMismatch', '岗位范围与部门组不一致（兼岗时属正常，请核对）', function (x?: any) { return x.name + '：' + x.role + ' / 部门组 ' + x.deptLabel; }],
 		['badRoles', '失效的岗位记录（账号不存在或范围已失效）', function (x?: any) { return x.uid + '：' + x.role + '（' + x.reason + '）'; }],
 		['disabledAccounts', '已停用的账号（离职）：名下的项目与周报需要交接', function (x?: any) { return x.name + '（' + x.uid + '）' + (x.roleLabel ? ' · ' + x.roleLabel : ''); }],
-		['strayRoles', '有岗位记录但已不在成员池（权限已失效，建议删除岗位）', function (x?: any) { return x.uid + '：' + x.rows + ' 条 · ' + x.label; }]
+		['strayRoles', '有岗位记录但已不在成员池（权限已失效，建议删除岗位）', function (x?: any) { return x.uid + '：' + x.rows + ' 条 · ' + x.label; }],
+		['multiDeptGroups', '属于多个部门组（归属不确定，只保留一个）', function (x?: any) { return x.name + '：' + x.groups; }],
+		['emptyGroups', '空的部门组（没有任何成员）', function (x?: any) { return x.group + '（' + x.kind + '）'; }]
 	];
 	var html = '<div class="mrf-health">';
 	blocks.forEach(function (b?: any) {
@@ -767,6 +769,16 @@ function collectSettings() {
 	if (staffBox) {
 		cfg.staffGroups = tagsOf(staffBox);
 	}
+	var retAudit = view.querySelector('#set-ret-audit') as HTMLInputElement;
+	var retDel = view.querySelector('#set-ret-deleted') as HTMLInputElement;
+	var retStage = view.querySelector('#set-ret-stage') as HTMLInputElement;
+	if (retAudit) {
+		cfg.retention = {
+			auditDays: parseInt(retAudit.value, 10) || 0,
+			deletedDays: parseInt(retDel ? retDel.value : '0', 10) || 0,
+			stageLogDays: parseInt(retStage ? retStage.value : '0', 10) || 0
+		};
+	}
 view.querySelectorAll('.mrf-l2').forEach(function (n?: any) {
 		var l2 = {
 			id: n.dataset.id || '',
@@ -979,7 +991,51 @@ export function bindSettings() {
 		});
 	});
 
-	var save = document.getElementById('set-save') as HTMLButtonElement;
+	// 一键补建缺失的部门组：建完后刷新页面，体检和下拉都会跟着更新
+	var syncGroups = document.getElementById('set-syncgroups') as HTMLButtonElement;
+	if (syncGroups) {
+		syncGroups.addEventListener('click', function () {
+			syncGroups.disabled = true;
+			syncGroups.textContent = '正在创建…';
+			api('/api/v1/groups/sync', 'POST', {}).then(function (res?: any) {
+				var n = (res.created || []).length;
+				toast(n ? '已创建 ' + n + ' 个部门组' : '没有需要创建的组');
+				renderSettings();
+			}).catch(function (err?: any) {
+				syncGroups.disabled = false;
+				syncGroups.textContent = '创建缺失的组';
+				toast(err.message, true);
+			});
+		});
+	}
+
+	// 删除空的部门组：确认后调用，完成后刷新
+	var pruneGroups = document.getElementById('set-prunegroups') as HTMLButtonElement;
+	if (pruneGroups) {
+		pruneGroups.addEventListener('click', function () {
+			confirmDialog({
+				title: '删除空的部门组',
+				body: '这些组在组织树里存在，但一个成员都没有。删除后如果以后有人要用，可以再点「创建缺失的组」建回来。',
+				okText: '删除',
+				danger: true
+			}).then(function (ok?: any) {
+				if (!ok) {
+					return;
+				}
+				pruneGroups.disabled = true;
+				api('/api/v1/groups/prune-empty', 'POST', {}).then(function (res?: any) {
+					var n = (res.removed || []).length;
+					toast(n ? '已删除 ' + n + ' 个空组' : '没有可删除的空组');
+					renderSettings();
+				}).catch(function (err?: any) {
+					pruneGroups.disabled = false;
+					toast(err.message, true);
+				});
+			});
+		});
+	}
+
+	var save = document.getElementById('set-save') as HTMLButtonElement;	var save = document.getElementById('set-save') as HTMLButtonElement;
 	if (save) {
 		save.addEventListener('click', function () {
 			var cfg = collectSettings();

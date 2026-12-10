@@ -17,6 +17,7 @@ use OCA\MsflReport\Service\DataMasker;
 use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\ReportLock;
+use OCA\MsflReport\Service\ReportRows;
 use OCA\MsflReport\Service\Role;
 use OCA\MsflReport\Service\RoleStore;
 use OCA\MsflReport\Service\Settings;
@@ -466,25 +467,18 @@ class ProjectApiController extends BaseApiController {
 		if ($uids === []) {
 			$uids = [$this->uid()];
 		}
-		$needle = "\t" . $id;
 		$out = [];
 		foreach ($this->reportMapper->findRecentByUsers($uids, 12) as $r) {
-			foreach (['visitText' => '本周拜访', 'leaseText' => '本周起租', 'nextLeaseText' => '下周起租'] as $field => $label) {
-				$text = (string)$r->getVisitText();
-				if ($field === 'leaseText') {
-					$text = (string)$r->getLeaseText();
-				} elseif ($field === 'nextLeaseText') {
-					$text = (string)$r->getNextLeaseText();
-				}
-				if ($text === '') {
-					continue;
-				}
-				foreach (preg_split('/\r?\n/', $text) as $line) {
-					if ($line === '' || substr($line, -strlen($needle)) !== $needle) {
+			foreach (ReportRows::PROJECT_FIELDS as $field => $label) {
+				$text = match ($field) {
+					'leaseText' => (string)$r->getLeaseText(),
+					'nextLeaseText' => (string)$r->getNextLeaseText(),
+					default => (string)$r->getVisitText(),
+				};
+				foreach (ReportRows::lines($text) as $line) {
+					if (ReportRows::projectIdOfRow($line) !== $id) {
 						continue;
 					}
-					$cells = explode("\t", $line);
-					array_pop($cells);
 					$out[] = [
 						'weekKey' => (string)$r->getWeekKey(),
 						'weekLabel' => Week::label((string)$r->getWeekKey()),
@@ -492,7 +486,7 @@ class ProjectApiController extends BaseApiController {
 						'userName' => $this->nameOf((string)$r->getUserId()),
 						'field' => $field,
 						'fieldLabel' => $label,
-						'text' => implode(' · ', $cells),
+						'text' => implode(' · ', ReportRows::contentCells($line)),
 					];
 				}
 			}

@@ -68,3 +68,26 @@ export function timeAgo(ts?: number | null): string {
 	}
 	return new Date(ts * 1000).toLocaleDateString();
 }
+
+/**
+ * ISO 周次的起止时间（Unix 秒）：'2026-W49' → 周一 00:00 到周日 23:59:59（本地时区）。
+ * 格式不对返回 null。
+ */
+export function isoWeekRange(key?: string | null): { from: number; to: number } | null {
+	var m = /^(\d{4})-W(\d{2})$/.exec(String(key || ''));
+	if (!m) {
+		return null;
+	}
+	var year = parseInt(m[1]!, 10);
+	var week = parseInt(m[2]!, 10);
+	if (week < 1 || week > 53) {
+		return null;
+	}
+	// ISO 周：第 1 周是包含 1 月 4 日的那一周
+	var jan4 = new Date(year, 0, 4);
+	var dow = (jan4.getDay() + 6) % 7; // 周一=0
+	var monday = new Date(year, 0, 4 - dow + (week - 1) * 7);
+	monday.setHours(0, 0, 0, 0);
+	var from = Math.floor(monday.getTime() / 1000);
+	return { from: from, to: from + 7 * 86400 - 1 };
+}

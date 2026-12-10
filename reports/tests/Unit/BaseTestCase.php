@@ -28,6 +28,9 @@ abstract class BaseTestCase extends TestCase {
 	/** 独立模式的内存 appconfig：[app][key] => value，整个测试进程共用 */
 	protected static array $appValues = [];
 
+	/** 内存用户配置：[uid][app][key] => value */
+	protected static array $userValues = [];
+
 	protected function setUp(): void {
 		parent::setUp();
 		// 敏感操作要二次认证：测试默认「刚刚验证过」，需要测门禁的用例自己清掉
@@ -71,6 +74,16 @@ abstract class BaseTestCase extends TestCase {
 		);
 		$cfg->method('getAppKeys')->willReturnCallback(
 			static fn (string $app): array => array_keys(self::$appValues[$app] ?? [])
+		);
+		// 用户级配置（通知偏好等）：[uid][app][key] => value
+		$cfg->method('getUserValue')->willReturnCallback(
+			static fn (string $uid, string $app, string $key, $default = ''): string =>
+				(string)(self::$userValues[$uid][$app][$key] ?? $default)
+		);
+		$cfg->method('setUserValue')->willReturnCallback(
+			static function (string $uid, string $app, string $key, $value): void {
+				self::$userValues[$uid][$app][$key] = (string)$value;
+			}
 		);
 		return $cfg;
 	}

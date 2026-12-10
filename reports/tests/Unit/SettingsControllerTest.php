@@ -85,6 +85,22 @@ final class SettingsControllerTest extends BaseTestCase {
 	}
 
 	/**
+	 * 补建部门组：只有可配置者能调。
+	 */
+	public function testSyncGroupsRequiresConfigure(): void {
+		$this->assertSame(403, $this->controller('sup', [])->syncGroups()->getStatus());
+		$this->assertSame(403, $this->controller('am', [])->syncGroups()->getStatus());
+	}
+
+	/**
+	 * 删除空部门组：只有可配置者能调。
+	 */
+	public function testPruneEmptyGroupsRequiresConfigure(): void {
+		$this->assertSame(403, $this->controller('sup', [])->pruneEmptyGroups()->getStatus());
+		$this->assertSame(403, $this->controller('am', [])->pruneEmptyGroups()->getStatus());
+	}
+
+	/**
 	 * 人员交接：参数校验与权限。真实的项目/任务转移需要数据库，靠 staging 集成验证。
 	 */
 	public function testHandoverValidatesPayload(): void {

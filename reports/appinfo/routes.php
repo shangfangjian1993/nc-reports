@@ -63,6 +63,11 @@ return [
 		['name' => 'settings#roster', 'url' => '/api/v1/roster', 'verb' => 'GET'],
 		['name' => 'settings#assign', 'url' => '/api/v1/member/assign', 'verb' => 'POST'],
 		['name' => 'settings#handover', 'url' => '/api/v1/member/handover', 'verb' => 'POST'],
+		['name' => 'settings#syncGroups', 'url' => '/api/v1/groups/sync', 'verb' => 'POST'],
+		['name' => 'settings#pruneEmptyGroups', 'url' => '/api/v1/groups/prune-empty', 'verb' => 'POST'],
+
+		// 我的通知偏好（每用户）
+		['name' => 'settings#notificationPrefs', 'url' => '/api/v1/notif-prefs', 'verb' => 'POST'],
 
 		// 岗位（岗位表，可兼岗；仅系统管理员）
 		['name' => 'settings#addRole', 'url' => '/api/v1/member/role', 'verb' => 'POST'],

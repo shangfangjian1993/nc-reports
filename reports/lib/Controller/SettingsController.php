@@ -7,6 +7,7 @@ namespace OCA\MsflReport\Controller;
 use OCA\MsflReport\Db\AuditMapper;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Service\Membership;
+use OCA\MsflReport\Service\NotificationPrefs;
 use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\RateLimiter;
@@ -598,6 +599,132 @@ class SettingsController extends Controller {
 			'error' => 'reauth-required',
 			'message' => '这个操作需要重新确认密码。',
 		], Http::STATUS_FORBIDDEN);
+	}
+
+	/**
+	 * 我的通知偏好（每用户，和配置权限无关）。
+	 *
+	 * body: { weekly?: bool, overdue?: bool }，只改传了的项。
+	 */
+	#[NoAdminRequired]
+	public function notificationPrefs(): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'unauthorized'], Http::STATUS_UNAUTHORIZED);
+		}
+		$uid = $user->getUID();
+		$config = \OCP\Server::get(\OCP\IConfig::class);
+		$payload = $this->payload();
+		if (array_key_exists('weekly', $payload) || array_key_exists('overdue', $payload)) {
+			RateLimiter::hit('rl:notifpref:' . $uid, 30, 60);
+			if (array_key_exists('weekly', $payload)) {
+				NotificationPrefs::set($config, $uid, NotificationPrefs::WEEKLY, (bool)$payload['weekly']);
+			}
+			if (array_key_exists('overdue', $payload)) {
+				NotificationPrefs::set($config, $uid, NotificationPrefs::OVERDUE, (bool)$payload['overdue']);
+			}
+		}
+		$prefs = NotificationPrefs::all($config, $uid);
+		return new JSONResponse([
+			'weekly' => $prefs[NotificationPrefs::WEEKLY],
+			'overdue' => $prefs[NotificationPrefs::OVERDUE],
+		]);
+	}
+
+	/**
+	 * 按组织树补建缺失的 Nextcloud 部门组（省 + 三级部门）。
+	 *
+	 * 部门组是部门归属的唯一来源；缺组的人会落到「未分配」，部门统计就不准。
+	 * 只建缺失的，不删不改已有的组。
+	 *
+	 * @return array{created: string[], existed: int}
+	 */
+	#[NoAdminRequired]
+	public function syncGroups(): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
+		if (!$this->canConfigure()) {
+			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+		}
+		RateLimiter::hit('rl:groupsync:' . ($this->userSession->getUser()?->getUID() ?? 'anon'), 10, 60);
+		$created = [];
+		$existed = 0;
+		$failed = [];
+		foreach (Role::groupPlan() as $row) {
+			$name = (string)$row['group'];
+			if ($name === '') {
+				continue;
+			}
+			if ($this->groupManager->get($name) !== null) {
+				$existed++;
+				continue;
+			}
+			try {
+				$this->groupManager->createGroup($name);
+				$created[] = $name;
+			} catch (\Throwable $e) {
+				$failed[] = $name . '：' . $e->getMessage();
+			}
+		}
+		if ($created !== []) {
+			$this->audit('sync-groups', '新建 ' . count($created) . ' 个部门组：' . implode('、', $created));
+		}
+		return new JSONResponse([
+			'ok' => $failed === [],
+			'created' => $created,
+			'existed' => $existed,
+			'failed' => $failed,
+		]);
+	}
+
+	/**
+	 * 删除空的部门组。
+	 *
+	 * 只删「组织树里有、但一个成员都没有」的组；成员池组、信审组、管理员组永远不碰。
+	 * 有人的组一律跳过（防止误删）。
+	 *
+	 * @return array{removed: string[], skipped: int}
+	 */
+	#[NoAdminRequired]
+	public function pruneEmptyGroups(): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
+		if (!$this->canConfigure()) {
+			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+		}
+		RateLimiter::hit('rl:groupprune:' . ($this->userSession->getUser()?->getUID() ?? 'anon'), 10, 60);
+		$protected = array_map([Settings::class, 'norm'], array_merge(
+			Settings::staffGroups(),
+			Settings::creditDept() !== '' ? [Settings::creditDept()] : [],
+			['admin']
+		));
+		$removed = [];
+		$skipped = 0;
+		foreach (Role::groupPlan() as $row) {
+			$name = (string)$row['group'];
+			if ($name === '' || in_array(Settings::norm($name), $protected, true)) {
+				continue;
+			}
+			$g = $this->groupManager->get($name);
+			if ($g === null || count($g->getUsers()) > 0) {
+				if ($g !== null) {
+					$skipped++;
+				}
+				continue;
+			}
+			try {
+				$g->delete();
+				$removed[] = $name;
+			} catch (\Throwable $e) {
+				$this->audit('prune-groups', '删除「' . $name . '」失败：' . $e->getMessage());
+			}
+		}
+		if ($removed !== []) {
+			$this->audit('prune-groups', '删除空部门组 ' . count($removed) . ' 个：' . implode('、', $removed));
+		}
+		return new JSONResponse(['ok' => true, 'removed' => $removed, 'skipped' => $skipped]);
 	}
 
 	/**

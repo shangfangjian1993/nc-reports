@@ -100,6 +100,9 @@ class ReportApiController extends BaseApiController {
 	 */
 	#[OA\Get(
 		path: '/api/dashboard',
+		parameters: [
+			new OA\Parameter(name: 'weekKey', in: 'query', description: '看/补交哪一周（2026-W48），省略为本周；未来周忽略', required: false, schema: new OA\Schema(type: 'string')),
+		],
 		summary: '获取仪表盘数据',
 		description: '返回当前用户的仪表盘数据，包括个人周报、团队统计、项目列表、任务列表等',
 		tags: ['周报'],
@@ -116,6 +119,8 @@ class ReportApiController extends BaseApiController {
 						new OA\Property(property: 'myReport', type: 'object', nullable: true),
 						new OA\Property(property: 'prevPlan', type: 'array', items: new OA\Items(type: 'string'),
 							description: '上周周报的「计划事项」每行一条，供本周「其他推进」带入'),
+						new OA\Property(property: 'stageChanges', type: 'array', items: new OA\Items(type: 'object'),
+							description: '本周可见项目的阶段推进，供周报「其他推进」带入'),
 						new OA\Property(property: 'hasAnyReport', type: 'boolean',
 							description: '这个人历史上交过周报吗（首次填写时给引导）'),
 						new OA\Property(property: 'myLock', type: 'object'),
@@ -132,13 +137,17 @@ class ReportApiController extends BaseApiController {
 	)]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function dashboard(): JSONResponse {
+	public function dashboard(string $weekKey = ''): JSONResponse {
 		if (!$this->isStaff()) {
 			return $this->denied();
 		}
 		$me = $this->me();
 		$uid = $this->uid();
+		// ?weekKey= 用于查看 / 补交历史周；非法或未来周一律回到本周
 		$week = Week::current();
+		if ($weekKey !== '' && Week::isValid($weekKey) && !Week::isFuture($weekKey)) {
+			$week = $weekKey;
+		}
 		$report = $this->reportMapper->findByUserAndWeek($uid, $week);
 
 		$allMembers = $this->staffMembers();
@@ -177,6 +186,24 @@ class ReportApiController extends BaseApiController {
 		foreach ($this->taskMapper->findDoneBetween($uid, $weekStart->getTimestamp(), $weekEnd->getTimestamp()) as $t) {
 			$doneThisWeek[] = $t->toApi() + ['projectName' => $projectNames[$t->getProjectId()] ?? ''];
 		}
+		// 本周阶段推进（我可见的项目）：填周报时可一键带入「其他推进」，
+		// 不用再去项目页翻「这周到底推进了什么」。
+		$stageChanges = [];
+		foreach ($this->stageLogMapper->findBetween($weekStart->getTimestamp(), $weekEnd->getTimestamp()) as $l) {
+			$pid = (int)$l->getProjectId();
+			if (!isset($projectNames[$pid])) {
+				continue;
+			}
+			$stageChanges[] = [
+				'projectId' => $pid,
+				'projectName' => $projectNames[$pid],
+				'from' => (string)$l->getFromStage(),
+				'to' => (string)$l->getToStage(),
+				'note' => (string)$l->getNote(),
+				'actorName' => (string)$l->getActorName(),
+				'at' => (int)$l->getCreatedAt(),
+			];
+		}
 
 		$team = [
 			'total' => $tally['total'],
@@ -210,6 +237,8 @@ class ReportApiController extends BaseApiController {
 			'myReport' => $report?->toApi(),
 			// 上周的「计划事项」按行拆开：本周填「其他推进」时可以一键带入（上周说要做的，这周做了没）
 			'prevPlan' => $this->prevPlanLines($uid, $prevWeek),
+			// 最近 8 周的填报状态：缺的可以补交（第 3 项为 hasReport）
+			'recentWeeks' => $this->recentWeeks($uid),
 			// 引导用：这个人历史上交过周报吗（null = 连草稿都没有，概览页给 3 步引导）
 			'hasAnyReport' => $this->hasAnyReport($uid),
 			'myLock' => ReportLock::describe($report, $me),
@@ -226,6 +255,8 @@ class ReportApiController extends BaseApiController {
 			'target' => Target::rateFor($me, $orgDepts),
 			'myTasks' => $myTasks,
 			'doneThisWeek' => $doneThisWeek,
+			// 本周阶段推进（可带入周报）
+			'stageChanges' => $stageChanges,
 			'projects' => $projects,
 			'isManager' => $isManager,
 			'myDept' => $this->myDept(),
@@ -233,6 +264,27 @@ class ReportApiController extends BaseApiController {
 			// 岗位构成全收管理视角：非管理者的响应里不再携带（前端面板本来也只对 CAN.team 渲染）
 			'roleCounts' => $isManager ? Role::countByRole($members) : [],
 		]);
+	}
+
+	/**
+	 * 最近 8 周的填报状态：key / label / hasReport（有没有记录，含草稿）/ submitted。
+	 *
+	 * @return array<int, array{key: string, label: string, hasReport: bool, submitted: bool}>
+	 */
+	protected function recentWeeks(string $uid): array {
+		$out = [];
+		$cur = Week::current();
+		foreach (Week::recent(8, $cur) as $w) {
+			$r = $this->reportMapper->findByUserAndWeek($uid, $w['key']);
+			$out[] = [
+				'key' => $w['key'],
+				'label' => $w['label'],
+				'hasReport' => $r !== null,
+				'submitted' => $r !== null && ReportLock::isHandedIn($r),
+				'isCurrent' => $w['key'] === $cur,
+			];
+		}
+		return $out;
 	}
 
 	/**
@@ -839,7 +891,8 @@ class ReportApiController extends BaseApiController {
 			];
 		}
 		$current = Week::current();
-		$weeks = Week::recent(26, $current);
+		// 52 周 = 保留一整年可查（原来 26 周，年底总结时 1 月的周报翻不到）
+		$weeks = Week::recent(52, $current);
 		if (!in_array($weekKey, array_column($weeks, 'key'), true)) {
 			$weeks[] = ['key' => $weekKey, 'label' => Week::label($weekKey)];
 		}
