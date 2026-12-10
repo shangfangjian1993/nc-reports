@@ -45,6 +45,16 @@ class AuditMapper extends QBMapper {
 	}
 
 	/**
+	 * 删除早于 $before 的留痕（数据保留策略），返回行数。
+	 */
+	public function deleteOlderThan(int $before): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->lt('created_at', $qb->createNamedParameter($before, IQueryBuilder::PARAM_INT)));
+		return $qb->executeStatement();
+	}
+
+	/**
 	 * 某条记录的操作历史（新的在前）。
 	 *
 	 * @return Audit[]

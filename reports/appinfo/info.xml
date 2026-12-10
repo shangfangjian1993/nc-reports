@@ -25,5 +25,6 @@
 	<background-jobs>
 		<job>OCA\MsflReport\BackgroundJob\WeeklyReminder</job>
 		<job>OCA\MsflReport\BackgroundJob\OverdueReminder</job>
+		<job>OCA\MsflReport\BackgroundJob\RetentionPruner</job>
 	</background-jobs>
 </info>

@@ -344,4 +344,42 @@ final class SettingsTest extends BaseTestCase {
 		$this->assertFalse($out['ok']);
 		$this->assertSame($before, Settings::config()['root'], '校验失败不该改动配置');
 	}
+
+	public function testRetentionDefaults(): void {
+		$this->useConfig();
+		$r = \OCA\MsflReport\Service\Settings::retention();
+		$this->assertSame(730, $r['auditDays'], '审计默认两年');
+		$this->assertSame(90, $r['deletedDays'], '回收站默认 90 天');
+		$this->assertSame(0, $r['stageLogDays'], '阶段日志默认永久');
+	}
+
+	public function testRetentionSaved(): void {
+		$this->useConfig();
+		$res = \OCA\MsflReport\Service\Settings::save([
+			'tree' => [['id' => 'hb', 'name' => '湖北业务部', 'children' => []]],
+			'retention' => ['auditDays' => 365, 'deletedDays' => 30, 'stageLogDays' => 0],
+		]);
+		$this->assertTrue($res['ok'], implode('；', $res['errors']));
+		\OCA\MsflReport\Service\Settings::flush();
+		$r = \OCA\MsflReport\Service\Settings::retention();
+		$this->assertSame(365, $r['auditDays']);
+		$this->assertSame(30, $r['deletedDays']);
+	}
+
+	public function testRetentionRejectsTooShort(): void {
+		$this->useConfig();
+		$res = \OCA\MsflReport\Service\Settings::save([
+			'tree' => [['id' => 'hb', 'name' => '湖北业务部', 'children' => []]],
+			'retention' => ['auditDays' => 7, 'deletedDays' => 90, 'stageLogDays' => 0],
+		]);
+		$this->assertFalse($res['ok'], '7 天太短（刚记就删）');
+		$this->assertStringContainsString('至少 30 天', implode('；', $res['errors']));
+	}
+
+	public function testRetentionClampsToRange(): void {
+		$r = \OCA\MsflReport\Service\Settings::cleanRetention(['auditDays' => -5, 'deletedDays' => 99999, 'stageLogDays' => 'abc']);
+		$this->assertSame(0, $r['auditDays'], '负数变 0');
+		$this->assertSame(3650, $r['deletedDays'], '上限 10 年');
+		$this->assertSame(0, $r['stageLogDays'], '非数字变 0');
+	}
 }

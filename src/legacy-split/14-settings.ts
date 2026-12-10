@@ -89,6 +89,17 @@ export function paintSettings(): void {
 	html += '<div class="mrf-panel-body">';
 	html += '<div class="mrf-field"><label for="set-root">一级部门名称</label>'
 		+ '<input type="text" id="set-root" value="' + esc(cfg.root) + '" maxlength="40" placeholder="例如：华中业务部"></div>';
+	html += '<section class="mrf-panel">';
+	html += '<div class="mrf-panel-head"><h2>数据保留<span class="mrf-count">每天自动清理</span></h2></div>';
+	html += '<div class="mrf-panel-body">';
+	html += '<p class="mrf-hint">填 0 表示永久保留。清理只删过期的数据，不碰未删除的业务记录。</p>';
+	var ret = cfg.retention || {};
+	html += '<div class="mrf-three">';
+	html += '<label class="mrf-field"><span>审计日志（天）</span><input type="number" min="0" max="3650" step="1" id="set-ret-audit" value="' + esc(String(ret.auditDays ?? 730)) + '"></label>';
+	html += '<label class="mrf-field"><span>回收站（天）</span><input type="number" min="0" max="3650" step="1" id="set-ret-deleted" value="' + esc(String(ret.deletedDays ?? 90)) + '"></label>';
+	html += '<label class="mrf-field"><span>阶段日志（天）</span><input type="number" min="0" max="3650" step="1" id="set-ret-stage" value="' + esc(String(ret.stageLogDays ?? 0)) + '"></label>';
+	html += '</div></div></section>';
+
 	html += '<div class="mrf-l2list">';
 	cfg.tree.forEach(function (l2: any, i: number) {
 		html += l2Row(l2, i, cfg.tree.length);

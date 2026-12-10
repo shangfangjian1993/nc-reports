@@ -216,6 +216,17 @@ class ReportMapper extends QBMapper {
 	}
 
 	/**
+	 * 彻底删除软删除时间早于 $before 的周报（回收站保留期），返回行数。
+	 */
+	public function purgeDeletedBefore(int $before): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->gt('deleted_at', $qb->createNamedParameter(0)))
+			->andWhere($qb->expr()->lt('deleted_at', $qb->createNamedParameter($before, IQueryBuilder::PARAM_INT)));
+		return $qb->executeStatement();
+	}
+
+	/**
 	 * 彻底删除（仅管理员，谨慎使用）
 	 */
 	public function hardDelete(int $id): void {

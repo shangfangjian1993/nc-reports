@@ -65,6 +65,16 @@ class StageLogMapper extends QBMapper {
 	}
 
 	/**
+	 * 删除早于 $before 的阶段日志（数据保留策略），返回行数。
+	 */
+	public function deleteOlderThan(int $before): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->lt('created_at', $qb->createNamedParameter($before, IQueryBuilder::PARAM_INT)));
+		return $qb->executeStatement();
+	}
+
+	/**
 	 * 某个项目的阶段时间线（新的在前）。
 	 *
 	 * @return StageLog[]

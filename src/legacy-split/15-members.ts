@@ -769,6 +769,16 @@ function collectSettings() {
 	if (staffBox) {
 		cfg.staffGroups = tagsOf(staffBox);
 	}
+	var retAudit = view.querySelector('#set-ret-audit') as HTMLInputElement;
+	var retDel = view.querySelector('#set-ret-deleted') as HTMLInputElement;
+	var retStage = view.querySelector('#set-ret-stage') as HTMLInputElement;
+	if (retAudit) {
+		cfg.retention = {
+			auditDays: parseInt(retAudit.value, 10) || 0,
+			deletedDays: parseInt(retDel ? retDel.value : '0', 10) || 0,
+			stageLogDays: parseInt(retStage ? retStage.value : '0', 10) || 0
+		};
+	}
 view.querySelectorAll('.mrf-l2').forEach(function (n?: any) {
 		var l2 = {
 			id: n.dataset.id || '',

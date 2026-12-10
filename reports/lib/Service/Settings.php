@@ -79,6 +79,13 @@ class Settings {
 			// 会话时长 / 并发数不在这里配：那是 Nextcloud 自己的 config.php 管的，
 			// 应用里以前存了三个值但没人读，等于假配置，1.52.0 删掉。
 			'reauthForSensitive' => true,
+			// 数据保留（天，0 = 永久保留）：由后台任务每天清理一次，见 Retention。
+			// 默认保守：审计两年、回收站 90 天、阶段日志永久。
+			'retention' => [
+				'auditDays' => 730,
+				'deletedDays' => 90,
+				'stageLogDays' => 0,
+			],
 		];
 	}
 
@@ -120,6 +127,9 @@ class Settings {
 		if (isset($saved['targets']) && is_array($saved['targets'])) {
 			$out['targets'] = self::cleanTargets($saved['targets']);
 		}
+		if (isset($saved['retention']) && is_array($saved['retention'])) {
+			$out['retention'] = self::cleanRetention($saved['retention']);
+		}
 		if (isset($saved['reauthForSensitive']) && is_bool($saved['reauthForSensitive'])) {
 			$out['reauthForSensitive'] = $saved['reauthForSensitive'];
 		}
@@ -134,6 +144,15 @@ class Settings {
 	 */
 	public static function targets(): array {
 		return self::config()['targets'];
+	}
+
+	/**
+	 * 数据保留期（天，0 = 永久保留）。
+	 *
+	 * @return array{auditDays: int, deletedDays: int, stageLogDays: int}
+	 */
+	public static function retention(): array {
+		return self::config()['retention'];
 	}
 
 	public static function reauthForSensitive(): bool {
@@ -177,6 +196,21 @@ class Settings {
 				continue;
 			}
 			$out[$id] = $amount;
+		}
+		return $out;
+	}
+
+	/**
+	 * 保留期清洗：非负整数，上限 3650 天（10 年）。
+	 *
+	 * @param array<mixed> $in
+	 * @return array{auditDays: int, deletedDays: int, stageLogDays: int}
+	 */
+	public static function cleanRetention(array $in): array {
+		$out = [];
+		foreach (['auditDays', 'deletedDays', 'stageLogDays'] as $k) {
+			$v = (int)($in[$k] ?? 0);
+			$out[$k] = max(0, min(3650, $v));
 		}
 		return $out;
 	}
@@ -254,6 +288,7 @@ class Settings {
 			'staffGroups' => self::cleanList($in['staffGroups'] ?? $defaults['staffGroups']),
 			'tree' => self::normalizeTree(is_array($in['tree'] ?? null) ? $in['tree'] : $defaults['tree']),
 			'targets' => self::cleanTargets(is_array($in['targets'] ?? null) ? $in['targets'] : [], false),
+			'retention' => self::cleanRetention(is_array($in['retention'] ?? null) ? $in['retention'] : $defaults['retention']),
 			'reauthForSensitive' => isset($in['reauthForSensitive']) && is_bool($in['reauthForSensitive'])
 				? $in['reauthForSensitive'] : $defaults['reauthForSensitive'],
 		];
@@ -424,6 +459,14 @@ class Settings {
 			}
 			if ($amount > 1000000) {
 				$errors[] = '「' . self::deptLabelOfId($id, $tree) . '」的周目标太大了（上限 1000000 万元）。';
+			}
+		}
+
+		// 数据保留：不允许 1-29 天这种「刚记就删」，0 表示永久
+		foreach (['auditDays' => '审计日志', 'deletedDays' => '回收站', 'stageLogDays' => '阶段日志'] as $k => $label) {
+			$v = (int)($clean['retention'][$k] ?? 0);
+			if ($v > 0 && $v < 30) {
+				$errors[] = $label . '的保留期至少 30 天（填 0 表示永久保留）。';
 			}
 		}
 
