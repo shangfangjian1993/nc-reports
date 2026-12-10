@@ -19,6 +19,7 @@
 #   6. occ upgrade → docker restart（opcache 不校验时间戳，必须重启）→ 等待 occ status 恢复
 #   7. 按 MANIFEST.md5 逐文件核对 md5，并确认生产没有清单外的文件（旧文件不会残留）
 #   8. occ app:list 确认版本；只保留最近 $KEEP 份 reports.bak.*
+#   9. 发布记录：追加 docs/RELEASES.md，打 git tag v<版本>（失败不阻断部署）
 #
 # 回滚：当前目录 mv 成 reports.bak.<now>（可再「回滚」回来），备份 mv 回 reports；
 #   备份版本低于数据库 installed_version 时执行
@@ -372,6 +373,29 @@ fi
 log "8/8 occ app:list；只保留最近 $KEEP 份备份"
 ro "$OCC app:list" | grep -i 'reports:' | sed 's/^/  当前 /' || true
 rw "清理旧备份" "for old in \$(ls -1d $BK_ROOT/reports.bak.* 2>/dev/null | grep -E '$BAK_RE' | sort -r | tail -n +$((KEEP + 1))); do rm -rf \"\$old\"; echo \"  清理旧备份 \$old\"; done"
+
+# ---------------------------------------------------------------- 9. 发布记录 + git tag
+# 都不阻断部署：这步失败只影响可追溯性，不影响已经在跑的生产。
+if [ "$DRY" = 0 ]; then
+	log "9/9 发布记录 + git tag"
+	REL_AT="$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M')"
+	REL_SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?')"
+	REL_FILE="$ROOT/docs/RELEASES.md"
+	if [ -f "$REL_FILE" ]; then
+		printf '| %s | %s | %s | %s |\n' "$LOCAL_VER" "$REL_AT" "$REL_SHA" "$TS" >>"$REL_FILE" \
+			&& echo "  已追加到 docs/RELEASES.md（记得提交）" \
+			|| echo "  [警告] 写发布记录失败" >&2
+	else
+		echo "  [警告] $REL_FILE 不存在，跳过记录" >&2
+	fi
+	if git -C "$ROOT" rev-parse -q --verify "refs/tags/v$LOCAL_VER" >/dev/null 2>&1; then
+		echo "  tag v$LOCAL_VER 已存在，跳过"
+	elif git -C "$ROOT" tag -a "v$LOCAL_VER" -m "部署 $LOCAL_VER（$REL_AT，备份 $TS）" 2>/dev/null; then
+		echo "  已打 tag v$LOCAL_VER（发布：git push origin v$LOCAL_VER）"
+	else
+		echo "  [警告] 打 tag 失败（仓库权限），不影响部署" >&2
+	fi
+fi
 
 if [ "$DRY" = 1 ]; then
 	if [ "$VERSION_OK" = 0 ]; then
