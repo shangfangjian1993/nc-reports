@@ -126,7 +126,8 @@ function memberRow(m?: any) {
 		? '<button type="button" class="mrf-btn sm" data-save title="只保存部门；岗位增删即时生效">保存部门</button>'
 		+ '<button type="button" class="mrf-icon" data-cancel title="取消">×</button>'
 		: (fixed ? '<span class="mrf-muted" title="岗位由 Nextcloud 管理员身份决定">固定</span>'
-			: '<button type="button" class="mrf-btn ghost sm" data-edit>调整</button>')) + '</td>';
+			: '<button type="button" class="mrf-btn ghost sm" data-edit>调整</button>'
+				+ '<button type="button" class="mrf-btn ghost sm" data-handover title="把他名下的项目与未完成任务转给别人">交接</button>')) + '</td>';
 	return html + '</tr>';
 }
 function explicitRoles(m?: any) {
@@ -268,6 +269,60 @@ function bulkBar() {
 		+ '<button type="button" class="mrf-btn ghost sm" id="bulk-clear">取消选择</button>'
 		+ '</div>';
 }
+/**
+ * 人员交接对话框：选接手人 → 调 /api/v1/member/handover。
+ * 接手人只能是成员池里、非信审、非管理员的在职账号。
+ */
+function handoverDialog(fromUid?: any) {
+	var all = (shared.ROSTER && shared.ROSTER.members) || [];
+	var from = all.filter(function (m?: any) { return m.uid === fromUid; })[0] || { name: fromUid };
+	var options = all.filter(function (m?: any) {
+		return m.uid !== fromUid && !m.isAdmin && m.inPool && m.isEnabled !== false;
+	}).map(function (m?: any) {
+		return '<option value="' + esc(m.uid) + '">' + esc(m.name) + (m.deptLabel ? ' · ' + esc(m.deptLabel) : '') + '</option>';
+	}).join('');
+	if (!options) {
+		toast('没有可选的接手人（需要成员池里的在职账号）', true);
+		return;
+	}
+	var back = document.createElement('div');
+	back.className = 'mrf-dialog-back';
+	back.innerHTML = '<div class="mrf-dialog" role="dialog" aria-modal="true">'
+		+ '<h2 class="mrf-dialog-title">交接 ' + esc(from.name) + ' 的工作</h2>'
+		+ '<div class="mrf-dialog-body">'
+		+ '<p class="mrf-dialog-text">他名下的项目负责人、以及未完成任务的指派人，会转给下面这个人。周报历史不转移。</p>'
+		+ '<label class="mrf-dialog-field"><span>接手人</span>'
+		+ '<select data-to>' + options + '</select></label>'
+		+ '<p class="mrf-hint" data-msg></p></div>'
+		+ '<div class="mrf-dialog-foot">'
+		+ '<button type="button" class="mrf-btn ghost" data-cancel>取消</button>'
+		+ '<button type="button" class="mrf-btn" data-ok>确认交接</button>'
+		+ '</div></div>';
+	document.body.appendChild(back);
+	function close() {
+		back.remove();
+	}
+	(back.querySelector('[data-cancel]') as HTMLElement).addEventListener('click', close);
+	back.addEventListener('click', function (e?: any) {
+		if (e.target === back) {
+			close();
+		}
+	});
+	(back.querySelector('[data-ok]') as HTMLElement).addEventListener('click', function (e?: any) {
+		var to = (back.querySelector('[data-to]') as HTMLSelectElement).value;
+		var msg = back.querySelector('[data-msg]') as HTMLElement;
+		e.target.disabled = true;
+		api('/api/v1/member/handover', 'POST', {fromUid: fromUid, toUid: to}).then(function (res?: any) {
+			close();
+			toast('已把 ' + res.projects + ' 个项目、' + res.tasks + ' 个任务转给 ' + res.to);
+			renderSettings();
+		}).catch(function (err?: any) {
+			e.target.disabled = false;
+			msg.textContent = err.message;
+		});
+	});
+}
+
 export function refreshMem() {
 	if (!view) { return; }
 	var body = document.getElementById('mem-body') as HTMLElement;
@@ -470,6 +525,10 @@ export function bindMembers() {
 				return;
 			}
 			var uid = tr.dataset.uid;
+			if (e.target.hasAttribute('data-handover')) {
+				handoverDialog(uid);
+				return;
+			}
 			if (e.target.hasAttribute('data-edit')) {
 				MEM.editing = uid;
 				refreshMem();

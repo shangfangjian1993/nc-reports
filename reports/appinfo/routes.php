@@ -62,6 +62,7 @@ return [
 		// 人员归属
 		['name' => 'settings#roster', 'url' => '/api/v1/roster', 'verb' => 'GET'],
 		['name' => 'settings#assign', 'url' => '/api/v1/member/assign', 'verb' => 'POST'],
+		['name' => 'settings#handover', 'url' => '/api/v1/member/handover', 'verb' => 'POST'],
 
 		// 岗位（岗位表，可兼岗；仅系统管理员）
 		['name' => 'settings#addRole', 'url' => '/api/v1/member/role', 'verb' => 'POST'],
