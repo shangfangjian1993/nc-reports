@@ -43,6 +43,11 @@ bash scripts/deploy.sh --rollback <时间戳>  # 回滚
 
 ## 4. 分支与提交流程（GitHub）
 
+> 仓库是私有的，且 GitHub 是 Free 套餐：**Pages 与分支保护 / Rulesets 不可用**。
+> - Pages：`docs.yml` 已改为手动触发（应用内 API 文档在 `/apps/reports/api/v1/docs`）
+> - 分支保护：用本地 pre-push 钩子代替，已启用（`git config core.hooksPath scripts/hooks`），
+>   直接推 main 会被拒绝；确实要直推用 `ALLOW_MAIN=1 git push origin main`
+>
 > 推送凭据：本机 SSH 密钥（`~/.ssh/id_ed25519`，已注册到 GitHub）。
 > 沙箱的 passwd home 不可写，ssh 读不到 `~/.ssh/config`，需要显式指定配置：
 > `ssh -F "$HOME/.gh-ssh/config" -T git@github.com`（验证用）。

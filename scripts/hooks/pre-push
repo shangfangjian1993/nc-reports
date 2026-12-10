@@ -1,0 +1,28 @@
+#!/bin/sh
+# 拒绝直接推送到 main（私有仓库 + Free 套餐没有分支保护，用本地钩子代替）。
+#
+# 启用：git config core.hooksPath scripts/hooks
+# 确实要直推：ALLOW_MAIN=1 git push origin main
+#
+# 这是本地约束，换机器要重新启用；CI 仍然是最终的检查。
+
+remote="$1"
+while read local_ref local_sha remote_ref remote_sha; do
+	case "$remote_ref" in
+		refs/heads/main)
+			if [ "${ALLOW_MAIN:-0}" = "1" ]; then
+				echo "pre-push: ALLOW_MAIN=1，允许直接推送 main" >&2
+				continue
+			fi
+			echo "" >&2
+			echo "pre-push: 拒绝直接推送到 main。" >&2
+			echo "  请开分支 → 提 PR → CI 通过后合并：" >&2
+			echo "    git checkout -b fix/xxx" >&2
+			echo "    git push -u origin fix/xxx" >&2
+			echo "  确实要直推：ALLOW_MAIN=1 git push origin main" >&2
+			echo "" >&2
+			exit 1
+			;;
+	esac
+done
+exit 0
