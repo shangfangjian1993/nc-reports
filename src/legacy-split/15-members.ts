@@ -979,6 +979,24 @@ export function bindSettings() {
 		});
 	});
 
+	// 一键补建缺失的部门组：建完后刷新页面，体检和下拉都会跟着更新
+	var syncGroups = document.getElementById('set-syncgroups') as HTMLButtonElement;
+	if (syncGroups) {
+		syncGroups.addEventListener('click', function () {
+			syncGroups.disabled = true;
+			syncGroups.textContent = '正在创建…';
+			api('/api/v1/groups/sync', 'POST', {}).then(function (res?: any) {
+				var n = (res.created || []).length;
+				toast(n ? '已创建 ' + n + ' 个部门组' : '没有需要创建的组');
+				renderSettings();
+			}).catch(function (err?: any) {
+				syncGroups.disabled = false;
+				syncGroups.textContent = '创建缺失的组';
+				toast(err.message, true);
+			});
+		});
+	}
+
 	var save = document.getElementById('set-save') as HTMLButtonElement;
 	if (save) {
 		save.addEventListener('click', function () {

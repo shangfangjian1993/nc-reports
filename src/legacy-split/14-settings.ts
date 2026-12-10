@@ -75,9 +75,14 @@ export function paintSettings(): void {
 	var html = '<div class="mrf-cols is-settings"><div class="mrf-set-main">';
 
 	html += '<section class="mrf-panel">';
+	var missingGroups = (shared as any).SET.missingGroups || [];
 	html += '<div class="mrf-panel-head"><h2>部门结构<span class="mrf-count">'
 		+ cfg.tree.length + ' 个二级 / ' + leafTotal(cfg.tree) + ' 个三级</span></h2>'
-		+ '<span class="mrf-scopetag">' + ((shared as any).SET.custom ? '已自定义' : '出厂默认') + '</span></div>';
+		+ '<span class="mrf-ph-right">'
+		+ (missingGroups.length
+			? '<button type="button" class="mrf-btn sm" id="set-syncgroups" title="按上面的部门结构在 Nextcloud 里补建缺失的组">创建缺失的组（' + missingGroups.length + '）</button>'
+			: '')
+		+ '<span class="mrf-scopetag">' + ((shared as any).SET.custom ? '已自定义' : '出厂默认') + '</span></span></div>';
 	html += '<div class="mrf-panel-body">';
 	html += '<div class="mrf-field"><label for="set-root">一级部门名称</label>'
 		+ '<input type="text" id="set-root" value="' + esc(cfg.root) + '" maxlength="40" placeholder="例如：华中业务部"></div>';

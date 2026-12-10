@@ -601,6 +601,53 @@ class SettingsController extends Controller {
 	}
 
 	/**
+	 * 按组织树补建缺失的 Nextcloud 部门组（省 + 三级部门）。
+	 *
+	 * 部门组是部门归属的唯一来源；缺组的人会落到「未分配」，部门统计就不准。
+	 * 只建缺失的，不删不改已有的组。
+	 *
+	 * @return array{created: string[], existed: int}
+	 */
+	#[NoAdminRequired]
+	public function syncGroups(): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
+		if (!$this->canConfigure()) {
+			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+		}
+		RateLimiter::hit('rl:groupsync:' . ($this->userSession->getUser()?->getUID() ?? 'anon'), 10, 60);
+		$created = [];
+		$existed = 0;
+		$failed = [];
+		foreach (Role::groupPlan() as $row) {
+			$name = (string)$row['group'];
+			if ($name === '') {
+				continue;
+			}
+			if ($this->groupManager->get($name) !== null) {
+				$existed++;
+				continue;
+			}
+			try {
+				$this->groupManager->createGroup($name);
+				$created[] = $name;
+			} catch (\Throwable $e) {
+				$failed[] = $name . '：' . $e->getMessage();
+			}
+		}
+		if ($created !== []) {
+			$this->audit('sync-groups', '新建 ' . count($created) . ' 个部门组：' . implode('、', $created));
+		}
+		return new JSONResponse([
+			'ok' => $failed === [],
+			'created' => $created,
+			'existed' => $existed,
+			'failed' => $failed,
+		]);
+	}
+
+	/**
 	 * 人员交接：把某人的项目与未完成任务转给别人。
 	 *
 	 * 离职 / 调岗时用：停用账号前先把资产转走，否则项目挂在停用账号名下没人管。
