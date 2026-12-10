@@ -717,6 +717,72 @@
 	color: var(--mrf-muted);
 }
 
+/* 通知设置：两个开关 */
+.mrf-notifopts {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mrf-sp-2);
+	font-size: var(--mrf-fs-aux);
+}
+
+.mrf-notifopts label {
+	display: flex;
+	align-items: center;
+	gap: var(--mrf-sp-2);
+	cursor: pointer;
+}
+
+.mrf-notifopts input[type="checkbox"] {
+	margin: 0;
+}
+
+/* 补交入口：没有记录的周 + 正在补交的提示 */
+.mrf-backfill {
+	margin-bottom: var(--mrf-sp-3);
+}
+
+.mrf-backfill-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--mrf-sp-1);
+	font-size: var(--mrf-fs-micro);
+	color: var(--mrf-muted);
+}
+
+.mrf-chip.as-link {
+	text-decoration: none;
+	color: var(--mrf-primary);
+	border: 1px dashed color-mix(in srgb, var(--mrf-primary) 35%, transparent);
+	background: transparent;
+}
+
+.mrf-chip.as-link:hover {
+	background: color-mix(in srgb, var(--mrf-primary) 8%, transparent);
+}
+
+.mrf-notice.is-past {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--mrf-sp-2);
+	margin-bottom: var(--mrf-sp-2);
+	padding: 9px 12px;
+	border: 1px solid color-mix(in srgb, var(--mrf-primary) 26%, transparent);
+	border-left-width: 3px;
+	border-radius: var(--mrf-r);
+	background: color-mix(in srgb, var(--mrf-primary) 5%, transparent);
+	font-size: var(--mrf-fs-aux);
+}
+
+.mrf-notice.is-past span {
+	color: var(--mrf-muted);
+}
+
+.mrf-notice.is-past a {
+	margin-left: auto;
+}
+
 /* 待办与逾期：行可点进项目；逾期天数标红，将至标黄 */
 .mrf-upcoming-item {
 	cursor: pointer;

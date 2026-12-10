@@ -8,6 +8,7 @@ use DateTime;
 use DateTimeZone;
 use OCA\MsflReport\AppInfo\Application;
 use OCA\MsflReport\Db\ReportMapper;
+use OCA\MsflReport\Service\NotificationPrefs;
 use OCA\MsflReport\Service\ReportDuty;
 use OCA\MsflReport\Service\Week;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -76,6 +77,10 @@ class WeeklyReminder extends TimedJob {
 		$sent = 0;
 		foreach ($members as $uid => $user) {
 			if (isset($submitted[$uid])) {
+				continue;
+			}
+			// 用户关掉了这类通知就不发
+			if (!NotificationPrefs::wants($this->config, (string)$uid, NotificationPrefs::WEEKLY)) {
 				continue;
 			}
 			$notification = $this->notificationManager->createNotification();

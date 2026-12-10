@@ -8,6 +8,73 @@ import { pill } from './05-constants';
 import { STAGES } from '../utils/stage';
 import { bindDoneTasks, bindPlanActions, bindPrevPlan, bindReportForm, bindRows, bindStageChanges, block, fillRows, loadHistory, loadTeam, nextWeekActions, reportStepsHtml, rowsField } from './09-row-editor';
 /** 阶段 key → 中文名（认不出就原样显示） */
+/**
+ * 补交入口：最近 8 周里没有记录的周，给一个按钮切到那一周去填。
+ * 已经在看某一历史周时，给一个「回到本周」。
+ */
+/**
+ * 通知偏好：GET 一次填上勾选状态，改动即保存。
+ * 接口是 POST /api/v1/notif-prefs，只改传了的字段。
+ */
+function bindNotifPrefs() {
+	var box = document.getElementById('mrf-notifprefs') as HTMLElement;
+	if (!box) {
+		return;
+	}
+	var boxes = box.querySelectorAll('[data-notif]');
+	function paint(pref?: any) {
+		boxes.forEach(function (el?: any) {
+			if (pref && el.dataset.notif in pref) {
+				el.checked = !!pref[el.dataset.notif];
+			}
+		});
+	}
+	api('/api/v1/notif-prefs', 'POST', {}).then(paint).catch(function () {
+		box.hidden = true;
+	});
+	boxes.forEach(function (el?: any) {
+		el.addEventListener('change', function () {
+			var body = {};
+			(body as any)[el.dataset.notif] = el.checked;
+			api('/api/v1/notif-prefs', 'POST', body).then(function (pref?: any) {
+				paint(pref);
+				toast(el.checked ? '已开启' : '已关闭');
+			}).catch(function (err?: any) {
+				el.checked = !el.checked;
+				toast('保存失败：' + err.message, true);
+			});
+		});
+	});
+}
+
+export function renderBackfill(weeks?: any, current?: any) {
+	var box = document.getElementById('mrf-backfill') as HTMLElement;
+	if (!box) {
+		return;
+	}
+	var missing = (weeks || []).filter(function (w?: any) {
+		return !w.hasReport && !w.isCurrent;
+	});
+	var isPast = !!current && (weeks || []).some(function (w?: any) {
+		return w.key === current && !w.isCurrent;
+	});
+	var html = '';
+	if (isPast) {
+		html += '<div class="mrf-notice is-past"><b>正在补交 ' + esc(current) + '</b>'
+			+ '<span>填完点下面的「提交汇报」才会算进统计。</span>'
+			+ '<a class="mrf-btn ghost sm" href="' + url('/report') + '">回到本周</a></div>';
+	}
+	if (missing.length) {
+		html += '<div class="mrf-backfill-row"><span>没有记录的周：</span>';
+		missing.forEach(function (w?: any) {
+			html += '<a class="mrf-chip as-link" href="' + url('/report') + '?week=' + encodeURIComponent(w.key)
+				+ '" title="' + esc(w.label) + '">补交 ' + esc(w.key.slice(5)) + '</a>';
+		});
+		html += '</div>';
+	}
+	box.innerHTML = html;
+}
+
 export function stageLabel(key?: any) {
 	for (var i = 0; i < STAGES.length; i++) {
 		if (STAGES[i]!.key === key) {
@@ -21,7 +88,9 @@ export function renderReports() {
 	const v = view;
 	if (!v) { return; }
 	v.innerHTML = '<div class="mrf-loading">正在加载…</div>';
-	api('/api/v1/dashboard').then(function (data?: any) {
+	// ?week=2026-W48 表示在看 / 补交历史周
+	var wantWeek = new URLSearchParams(window.location.search).get('week') || '';
+	api('/api/v1/dashboard' + (wantWeek ? '?weekKey=' + encodeURIComponent(wantWeek) : '')).then(function (data?: any) {
 		if (!MUST_REPORT) {
 			renderTeamReports(data);
 			return;
@@ -163,7 +232,8 @@ export function renderReports() {
 		html += '<aside class="mrf-side">';
 		html += '<section class="mrf-panel">';
 		html += '<div class="mrf-panel-head"><h2>历史汇报</h2></div>';
-		html += '<div class="mrf-panel-body"><div id="mrf-history" class="mrf-hist">'
+		html += '<div class="mrf-panel-body"><div id="mrf-backfill" class="mrf-backfill"></div>'
+			+ '<div id="mrf-history" class="mrf-hist">'
 			+ '<span class="mrf-muted">加载中…</span></div></div></section>';
 
 		if (CAN.team) {
@@ -188,6 +258,7 @@ export function renderReports() {
 		v.innerHTML = html;
 		bindRows();
 		bindReportForm(week.key, data.myLock, report, week);
+		renderBackfill(data.recentWeeks || [], data.week ? data.week.key : '');
 		bindDoneTasks(done);
 		bindStageChanges(data.stageChanges || []);
 		bindPrevPlan(data.prevPlan || []);
@@ -227,6 +298,12 @@ function renderTeamReports(data?: any) {
 	html += '<div class="mrf-panel-body"><div id="mrf-history-ro" class="mrf-hist"></div>'
 		+ '<div id="mrf-history-view"></div>'
 		+ '<div id="mrf-history-deleted" class="mrf-hist" hidden></div></div></section>';
+	html += '<section class="mrf-panel mrf-notifprefs" id="mrf-notifprefs">'
+		+ '<div class="mrf-panel-head"><h2>通知</h2></div>'
+		+ '<div class="mrf-panel-body"><div class="mrf-notifopts">'
+		+ '<label><input type="checkbox" data-notif="weekly"> 周五提醒交周报</label>'
+		+ '<label><input type="checkbox" data-notif="overdue"> 周一提醒逾期的下一步动作</label>'
+		+ '</div></div></section>';
 	html += '</aside></div>';
 
 	// 周次以「团队提交」面板里的周次下拉为准，工具栏不重复（1.32.4）
@@ -237,6 +314,7 @@ function renderTeamReports(data?: any) {
 	}
 	loadHistoryReadonly();
 	bindHistoryRecycle();
+	bindNotifPrefs();
 }
 export var HIST = {
 	main: { page: 1, size: 20, total: 0 },

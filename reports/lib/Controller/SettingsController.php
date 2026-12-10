@@ -7,6 +7,7 @@ namespace OCA\MsflReport\Controller;
 use OCA\MsflReport\Db\AuditMapper;
 use OCA\MsflReport\Db\ProjectMapper;
 use OCA\MsflReport\Service\Membership;
+use OCA\MsflReport\Service\NotificationPrefs;
 use OCA\MsflReport\Service\Org;
 use OCA\MsflReport\Service\Policy;
 use OCA\MsflReport\Service\RateLimiter;
@@ -598,6 +599,36 @@ class SettingsController extends Controller {
 			'error' => 'reauth-required',
 			'message' => '这个操作需要重新确认密码。',
 		], Http::STATUS_FORBIDDEN);
+	}
+
+	/**
+	 * 我的通知偏好（每用户，和配置权限无关）。
+	 *
+	 * body: { weekly?: bool, overdue?: bool }，只改传了的项。
+	 */
+	#[NoAdminRequired]
+	public function notificationPrefs(): JSONResponse {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return new JSONResponse(['error' => 'unauthorized'], Http::STATUS_UNAUTHORIZED);
+		}
+		$uid = $user->getUID();
+		$config = \OCP\Server::get(\OCP\IConfig::class);
+		$payload = $this->payload();
+		if (array_key_exists('weekly', $payload) || array_key_exists('overdue', $payload)) {
+			RateLimiter::hit('rl:notifpref:' . $uid, 30, 60);
+			if (array_key_exists('weekly', $payload)) {
+				NotificationPrefs::set($config, $uid, NotificationPrefs::WEEKLY, (bool)$payload['weekly']);
+			}
+			if (array_key_exists('overdue', $payload)) {
+				NotificationPrefs::set($config, $uid, NotificationPrefs::OVERDUE, (bool)$payload['overdue']);
+			}
+		}
+		$prefs = NotificationPrefs::all($config, $uid);
+		return new JSONResponse([
+			'weekly' => $prefs[NotificationPrefs::WEEKLY],
+			'overdue' => $prefs[NotificationPrefs::OVERDUE],
+		]);
 	}
 
 	/**
