@@ -80,8 +80,35 @@ git checkout main && git pull
 
 ## 5. 部署链条
 
-见 `docs/DEPLOY.md`。一句话：本地门禁全绿 → `deploy.sh`（打包 → SSH 上传 → 原子换目录 →
-`occ upgrade` → 重启容器 → md5 逐文件核对 → 保留 3 份备份）。
+详见 `docs/DEPLOY.md`。有两层：
+
+### 5.1 自动：合并到 main 后（GitHub Actions）
+
+```
+合并 PR 到 main
+  → Deploy 工作流（.github/workflows/deploy.yml）
+     ├─ staging job（NAS 上的 self-hosted runner，自动）
+     │    干净检查 → 同步 main → staging 容器 occ upgrade → 健康冒烟
+     └─ production job（需人工批准，Environment `production`）
+          版本未升 → 跳过；版本已升 → deploy.sh → verify.sh → 健康探针
+```
+
+- `self-hosted runner` 跑在 NAS 上的容器 `gh-runner` 里（GitHub 托管 runner 访问不到内网）。
+  重启 NAS 后容器会自动起来；容器被删除重建则需重新注册（注册令牌 1 小时有效）。
+- 生产部署**必须人工批准**：GitHub → Actions → 该次 Deploy → Review deployments → Approve。
+- 因此每次上线前要先把 `reports/appinfo/info.xml` 的 `<version>` 升好（脚本会拒绝不升版本的部署）。
+
+### 5.2 手动：在 NAS 上直接执行
+
+```bash
+make deploy-dry   # 演练
+make deploy       # 部署（deploy.sh：打包 → SSH 上传 → 原子换目录 → occ upgrade →
+                  #        重启容器 → 逐文件 md5 → 写发布记录 + 打 tag → 保留 3 份备份）
+make verify       # 部署后核对（17 项）
+make rollback STAMP=<备份时间戳>
+```
+
+发布记录在 `docs/RELEASES.md`，每次部署自动追加一行并打 `v<版本>` tag。
 
 ## 6. 代码结构
 
