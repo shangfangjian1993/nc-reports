@@ -65,7 +65,10 @@ jobs:
       - name: staging 健康冒烟
         run: |
           set -e
-          code=$(curl -s -o /tmp/h.json -w '%{http_code}' "http://127.0.0.1:$STAGING_PORT/apps/reports/api/v1/health")
+          # runner 在容器里：127.0.0.1 不是宿主，直接用容器名访问；
+          # Host: localhost 是为了过 Nextcloud 的 trusted_domains 检查
+          code=$(curl -s -H "Host: localhost" -o /tmp/h.json -w '%{http_code}' \
+            "http://$STAGING_CONTAINER/apps/reports/api/v1/health")
           echo "health → $code"
           cat /tmp/h.json; echo
           [ "$code" = "200" ] || { echo "staging 健康检查失败"; exit 1; }
