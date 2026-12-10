@@ -75,11 +75,10 @@ class Settings {
 			],
 			// 周投放目标：部门 id → 目标金额（万元）。空数组 = 没设目标。
 			'targets' => [],
-			// 会话/安全加固（1.35.3 外网上线）
-			'sessionLifetime' => 7200,           // 空闲过期秒数（默认 2h）
-			'rememberLifetime' => 2592000,       // 记住我过期秒数（默认 30d）
-			'maxConcurrentSessions' => 3,        // 同一用户最大并发会话数
-			'reauthForSensitive' => true,        // 敏感操作（改配置、删项目、退回/封存周报）需再认证
+			// 敏感操作（改配置、删项目、退回/封存周报）需再认证。
+			// 会话时长 / 并发数不在这里配：那是 Nextcloud 自己的 config.php 管的，
+			// 应用里以前存了三个值但没人读，等于假配置，1.52.0 删掉。
+			'reauthForSensitive' => true,
 		];
 	}
 
@@ -121,16 +120,6 @@ class Settings {
 		if (isset($saved['targets']) && is_array($saved['targets'])) {
 			$out['targets'] = self::cleanTargets($saved['targets']);
 		}
-		// 会话/安全加固
-		if (isset($saved['sessionLifetime']) && is_int($saved['sessionLifetime']) && $saved['sessionLifetime'] >= 300) {
-			$out['sessionLifetime'] = $saved['sessionLifetime'];
-		}
-		if (isset($saved['rememberLifetime']) && is_int($saved['rememberLifetime']) && $saved['rememberLifetime'] >= 86400) {
-			$out['rememberLifetime'] = $saved['rememberLifetime'];
-		}
-		if (isset($saved['maxConcurrentSessions']) && is_int($saved['maxConcurrentSessions']) && $saved['maxConcurrentSessions'] >= 1) {
-			$out['maxConcurrentSessions'] = $saved['maxConcurrentSessions'];
-		}
 		if (isset($saved['reauthForSensitive']) && is_bool($saved['reauthForSensitive'])) {
 			$out['reauthForSensitive'] = $saved['reauthForSensitive'];
 		}
@@ -145,19 +134,6 @@ class Settings {
 	 */
 	public static function targets(): array {
 		return self::config()['targets'];
-	}
-
-	// 会话/安全加固
-	public static function sessionLifetime(): int {
-		return self::config()['sessionLifetime'];
-	}
-
-	public static function rememberLifetime(): int {
-		return self::config()['rememberLifetime'];
-	}
-
-	public static function maxConcurrentSessions(): int {
-		return self::config()['maxConcurrentSessions'];
 	}
 
 	public static function reauthForSensitive(): bool {
@@ -278,12 +254,6 @@ class Settings {
 			'staffGroups' => self::cleanList($in['staffGroups'] ?? $defaults['staffGroups']),
 			'tree' => self::normalizeTree(is_array($in['tree'] ?? null) ? $in['tree'] : $defaults['tree']),
 			'targets' => self::cleanTargets(is_array($in['targets'] ?? null) ? $in['targets'] : [], false),
-			'sessionLifetime' => isset($in['sessionLifetime']) && is_int($in['sessionLifetime']) && $in['sessionLifetime'] >= 300
-				? $in['sessionLifetime'] : $defaults['sessionLifetime'],
-			'rememberLifetime' => isset($in['rememberLifetime']) && is_int($in['rememberLifetime']) && $in['rememberLifetime'] >= 86400
-				? $in['rememberLifetime'] : $defaults['rememberLifetime'],
-			'maxConcurrentSessions' => isset($in['maxConcurrentSessions']) && is_int($in['maxConcurrentSessions']) && $in['maxConcurrentSessions'] >= 1
-				? $in['maxConcurrentSessions'] : $defaults['maxConcurrentSessions'],
 			'reauthForSensitive' => isset($in['reauthForSensitive']) && is_bool($in['reauthForSensitive'])
 				? $in['reauthForSensitive'] : $defaults['reauthForSensitive'],
 		];
@@ -455,26 +425,6 @@ class Settings {
 			if ($amount > 1000000) {
 				$errors[] = '「' . self::deptLabelOfId($id, $tree) . '」的周目标太大了（上限 1000000 万元）。';
 			}
-		}
-
-		// 会话/安全加固
-		if ($clean['sessionLifetime'] < 300) {
-			$errors[] = '空闲过期时间不能少于 5 分钟（300 秒）。';
-		}
-		if ($clean['sessionLifetime'] > 86400) {
-			$errors[] = '空闲过期时间不能超过 24 小时（86400 秒）。';
-		}
-		if ($clean['rememberLifetime'] < 86400) {
-			$errors[] = '记住我过期时间不能少于 1 天（86400 秒）。';
-		}
-		if ($clean['rememberLifetime'] > 7776000) {
-			$errors[] = '记住我过期时间不能超过 90 天（7776000 秒）。';
-		}
-		if ($clean['maxConcurrentSessions'] < 1) {
-			$errors[] = '最大并发会话数至少为 1。';
-		}
-		if ($clean['maxConcurrentSessions'] > 10) {
-			$errors[] = '最大并发会话数不能超过 10。';
 		}
 
 		return $errors;
