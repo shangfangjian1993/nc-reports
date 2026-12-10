@@ -63,7 +63,8 @@ export function renderReports() {
 
 		// ② 项目进度
 		var leaseBody = '<div class="mrf-metrics is-3">'
-			+ metric('investAmount', '投放金额', report.investAmount, '万元', 10)
+			+ metric('investAmount', '投放金额', report.investAmount, '万元', 10,
+				'本周实际投放（业绩口径），与项目的合同金额是两回事')
 			+ metric('leaseCount', '起租笔数', report.leaseCount, '笔', 1)
 			+ metric('approveCount', '批复 / 上会', report.approveCount, '笔', 1)
 			+ '</div>'
@@ -390,9 +391,10 @@ function bindHistoryRecycle() {
 		loadHistoryReadonly();
 	});
 }
-export function metric(name?: any, label?: any, value?: any, unit?: any, step?: any) {
+export function metric(name?: any, label?: any, value?: any, unit?: any, step?: any, tip?: any) {
 	return '<label class="mrf-metric" for="f-' + esc(name) + '">'
-		+ '<span class="mrf-metric-label">' + esc(label) + '</span>'
+		+ '<span class="mrf-metric-label">' + esc(label)
+		+ (tip ? '<span class="mrf-tip">' + esc(tip) + '</span>' : '') + '</span>'
 		+ '<span class="mrf-metric-input"><input type="number" min="0" step="' + esc(step) + '" id="f-' + esc(name)
 		+ '" name="' + esc(name) + '" value="' + (parseInt(value, 10) || 0) + '"><em>' + esc(unit) + '</em></span>'
 		+ '</label>';
