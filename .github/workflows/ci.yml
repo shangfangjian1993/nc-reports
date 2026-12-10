@@ -42,10 +42,11 @@ jobs:
       - name: Build frontend (Vite)
         run: npm run build
 
-      # reports/js/app.js、reports/css/app.css、reports/manifest.json 是提交进仓库的构建产物，
-      # 生产不跑构建；如果源码改了却没重新构建并提交，这里会红。
+      # reports/js/app.js 是提交进仓库的构建产物（生产不跑构建）；
+      # 如果源码改了却没重新构建并提交，这里会红。
+      # 注意：css/app.css 与 manifest.json 已删除（vite 不再生成，存在会遮蔽 style.css），不要再检查它们。
       - name: Frontend build artifacts are up to date
-        run: git diff --exit-code reports/js/app.js reports/css/app.css reports/manifest.json
+        run: git diff --exit-code -- reports/js/app.js
 
       - name: PHP Lint
         run: |
