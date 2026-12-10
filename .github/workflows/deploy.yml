@@ -27,6 +27,8 @@ env:
   REPO_DIR: /vol2/1000/Projects/nc-reports
   STAGING_CONTAINER: ncr-staging-app-1
   STAGING_PORT: '18088'
+  # runner 容器里没有 ssh 配置：显式指定密钥与 host key 策略（origin 是 SSH remote）
+  GIT_SSH_COMMAND: ssh -i /root/.ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no
 
 jobs:
   staging:
