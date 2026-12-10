@@ -28,7 +28,7 @@ env:
   STAGING_CONTAINER: ncr-staging-app-1
   STAGING_PORT: '18088'
   # runner 容器里没有 ssh 配置：显式指定密钥与 host key 策略（origin 是 SSH remote）
-  GIT_SSH_COMMAND: ssh -i /root/.ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no
+  GIT_SSH_COMMAND: ssh -F /dev/null -i /root/sshcopy/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no
 
 jobs:
   staging:
@@ -84,7 +84,7 @@ jobs:
       - name: 有新版本才部署
         id: ver
         run: |
-          export PATH="$HOME/.dsh-ssh/bin:$PATH"
+          export PATH="/root/sshcopy/bin:$PATH"
           cd "$REPO_DIR"
           LOCAL=$(grep -o '<version>[^<]*' reports/appinfo/info.xml | cut -d'>' -f2)
           REMOTE=$(ssh qnap '/share/ZFS1_DATA/.qpkg/container-station/bin/docker exec -u www-data nextcloud php occ app:list 2>/dev/null | grep -o "reports: [0-9.]*"' | grep -o '[0-9.]*$')
@@ -100,14 +100,14 @@ jobs:
       - name: 部署（deploy.sh）
         if: steps.ver.outputs.go == '1'
         run: |
-          export PATH="$HOME/.dsh-ssh/bin:$PATH"
+          export PATH="/root/sshcopy/bin:$PATH"
           cd "$REPO_DIR"
           bash scripts/deploy.sh
 
       - name: 验证（verify.sh）
         if: steps.ver.outputs.go == '1'
         run: |
-          export PATH="$HOME/.dsh-ssh/bin:$PATH"
+          export PATH="/root/sshcopy/bin:$PATH"
           cd "$REPO_DIR"
           bash scripts/verify.sh
 
