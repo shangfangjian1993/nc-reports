@@ -75,15 +75,14 @@ jobs:
           [ "$code" = "200" ] || { echo "staging 健康检查失败"; exit 1; }
           grep -q '"status":"ok"' /tmp/h.json || { echo "staging 状态不是 ok"; exit 1; }
 
-  production:
-    name: Deploy to production
+  # 在请求批准之前先判断「要不要部署」：
+  # 版本没升时 production 整个跳过，不会停在等待批准上占住 deploy 并发组。
+  version-check:
+    name: Version check
     needs: staging
     runs-on: [self-hosted, nas]
-    # Environment 配了 Required reviewers：这里会停下来等人点批准
-    environment:
-      name: production
-      url: https://msfl.cn:10443/apps/reports/
-    timeout-minutes: 60
+    outputs:
+      go: ${{ steps.ver.outputs.go }}
     steps:
       - name: 有新版本才部署
         id: ver
@@ -101,22 +100,30 @@ jobs:
             echo "版本没有升高，跳过生产部署（只验证 staging）"
           fi
 
+  production:
+    name: Deploy to production
+    needs: version-check
+    if: needs.version-check.outputs.go == '1'
+    runs-on: [self-hosted, nas]
+    # Environment 配了 Required reviewers：这里会停下来等人点批准
+    environment:
+      name: production
+      url: https://msfl.cn:10443/apps/reports/
+    timeout-minutes: 60
+    steps:
       - name: 部署（deploy.sh）
-        if: steps.ver.outputs.go == '1'
         run: |
           export PATH="/root/sshcopy/bin:$PATH"
           cd "$REPO_DIR"
           bash scripts/deploy.sh
 
       - name: 验证（verify.sh）
-        if: steps.ver.outputs.go == '1'
         run: |
           export PATH="/root/sshcopy/bin:$PATH"
           cd "$REPO_DIR"
           bash scripts/verify.sh
 
       - name: 健康探针
-        if: steps.ver.outputs.go == '1'
         run: |
           code=$(curl -sk -o /dev/null -w '%{http_code}' "https://msfl.cn:10443/apps/reports/api/v1/health")
           echo "生产 health → $code"
