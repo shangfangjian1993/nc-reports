@@ -38,3 +38,9 @@ src/stories/
 
 # 本地临时工具/生成脚本
 .tools/
+
+# Vite bundle 产物（vite.config 已设 manifest:false / cssCodeSplit:false）：
+# 它们一旦存在，main.php 就会加载 app.css 而不是 style.css，整站样式被遮蔽。
+# 不要再提交；sanity.sh 会拦截它们出现。
+reports/manifest.json
+reports/css/app.css

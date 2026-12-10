@@ -341,6 +341,14 @@ else
   ok "前端入口只接一套实现"
 fi
 
+# manifest.json 一旦存在，main.php 会加载 Vite bundle（app.css）而不是维护中的 style.css，
+# 整站样式会被半成品样式表遮蔽（发生过两次，见 HANDOFF §63）。
+if [ -f reports/manifest.json ] || [ -f reports/css/app.css ]; then
+  bad "reports/manifest.json 或 reports/css/app.css 存在：main.php 会加载 bundle，style.css 不生效。删掉它们（vite.config 已设 manifest:false）"
+else
+  ok "没有遮蔽 style.css 的 bundle 产物"
+fi
+
 echo
 if [ "$FAIL" -eq 0 ]; then
 	echo "静态自检全部通过"

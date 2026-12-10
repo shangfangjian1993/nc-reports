@@ -3004,3 +3004,17 @@ phpunit 与 sanity 需在有 docker 的 fnOS 上补跑 `scripts/test.sh`。
 
 另外给项目加了一个本地技能 `.dsh/skills/ui-ux/SKILL.md`：把设计令牌规则、CSS 加载陷阱、
 SaaS 视觉清单、可访问性清单和「看不见截图时怎么验证」固化下来，以后任何会话都会自动加载。
+
+## 66. 1.50.0 再次清除 bundle 产物 + 加防线（2026-12-10）
+
+用户反馈样式仍不对。查生产发现 `manifest.json` / `css/app.css` 又出现了：
+1.48.0 提交时 `git add -A` 把磁盘上旧构建的残留文件重新加回了仓库，
+之后 1.48.0 / 1.49.0 两版部署又把它们送回生产 → main.php 再次加载 bundle，
+style.css（含 1.45–1.49 的全部视觉改动）又被遮蔽。
+
+- 删除 `reports/manifest.json`、`reports/css/app.css`（vite.config 已是 manifest:false / cssCodeSplit:false，
+  当前构建不会重新生成它们，是旧构建的残留）
+- `.gitignore` 加上这两个路径，`git add -A` 不会再收进来
+- `sanity.sh` 新增检查：这两个文件存在就失败（防止第三次）
+
+教训：删掉构建产物还不够，必须同时 gitignore + 加自动检查，否则下一次 `git add -A` 就会复活。
