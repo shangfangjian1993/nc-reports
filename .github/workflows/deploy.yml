@@ -37,7 +37,14 @@ jobs:
       - name: 工作副本必须是干净的 main
         run: |
           cd "$REPO_DIR"
-          test -z "$(git status --porcelain)" || { echo "工作副本有未提交的改动，拒绝部署"; git status --short; exit 1; }
+          # 显式检查 git 的退出码：仓库读不了时要失败，而不是当成「干净」
+          if ! out=$(git status --porcelain); then
+            echo "git 读不了仓库（权限/属主问题）"; exit 1
+          fi
+          if [ -n "$out" ]; then
+            echo "工作副本有未提交的改动，拒绝部署"; echo "$out"; exit 1
+          fi
+          echo "干净"
 
       - name: 同步到最新 main
         run: |
