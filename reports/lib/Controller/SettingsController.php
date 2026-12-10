@@ -601,6 +601,65 @@ class SettingsController extends Controller {
 	}
 
 	/**
+	 * 人员交接：把某人的项目与未完成任务转给别人。
+	 *
+	 * 离职 / 调岗时用：停用账号前先把资产转走，否则项目挂在停用账号名下没人管。
+	 * 周报历史不转移（那是个人工作记录，保留原文）。
+	 *
+	 * body: { fromUid: string, toUid: string }
+	 */
+	#[NoAdminRequired]
+	public function handover(): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
+		if (!$this->canConfigure()) {
+			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+		}
+		RateLimiter::hit('rl:handover:' . ($this->userSession->getUser()?->getUID() ?? 'anon'), 10, 60);
+		$payload = $this->payload();
+		$from = trim((string)($payload['fromUid'] ?? ''));
+		$to = trim((string)($payload['toUid'] ?? ''));
+		if ($from === '' || $to === '') {
+			return new JSONResponse(['error' => 'invalid-payload', 'messages' => ['要指定原负责人和接手人。']], Http::STATUS_BAD_REQUEST);
+		}
+		if ($from === $to) {
+			return new JSONResponse(['error' => 'invalid-payload', 'messages' => ['接手人不能是自己。']], Http::STATUS_BAD_REQUEST);
+		}
+		$fromUser = $this->userManager->get($from);
+		$toUser = $this->userManager->get($to);
+		if ($fromUser === null || $toUser === null) {
+			return new JSONResponse(['error' => 'not-found', 'messages' => ['账号不存在：' . ($fromUser === null ? $from : $to)]], Http::STATUS_NOT_FOUND);
+		}
+		// 接手人必须是能进应用的（成员池、非信审、非管理员）
+		$toGroups = $this->groupManager->getUserGroupIds($toUser);
+		if (Role::isExcluded($toGroups) || $this->groupManager->isAdmin($to)) {
+			return new JSONResponse(['error' => 'invalid-target', 'messages' => ['接手人不能是信审组成员或系统管理员。']], Http::STATUS_BAD_REQUEST);
+		}
+		if (!$this->inAnyGroup($to, Settings::staffGroups())) {
+			return new JSONResponse(['error' => 'invalid-target', 'messages' => ['接手人不在成员池，他打不开应用。']], Http::STATUS_BAD_REQUEST);
+		}
+
+		$projects = 0;
+		$tasks = 0;
+		$this->transactional(function () use ($from, $to, &$projects, &$tasks): void {
+			$projects = $this->projectMapper->reassignOwner($from, $to);
+			$tasks = $this->taskMapper->reassignOpenTasks($from, $to);
+			$this->audit('handover', $from . ' → ' . $to . '（项目 ' . $projects . '，任务 ' . $tasks . '）');
+		});
+		// 项目负责人变了，缓存要清
+		\OCA\MsflReport\Service\Org::flush();
+
+		return new JSONResponse([
+			'ok' => true,
+			'projects' => $projects,
+			'tasks' => $tasks,
+			'from' => $fromUser->getDisplayName(),
+			'to' => $toUser->getDisplayName(),
+		]);
+	}
+
+	/**
 	 * 最近的操作记录（全局）：谁、什么时候、对什么、做了什么。
 	 * 只有可配置者能看；审计写入失败不影响业务，所以这里可能有缺漏（见 AuditMapper::log）。
 	 *

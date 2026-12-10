@@ -3361,12 +3361,17 @@
 	}
 
 	.mrf-mtable td.mrf-rowact {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
 		padding-top: var(--mrf-sp-2);
 		text-align: left;
+		white-space: normal;
 	}
 
 	.mrf-mtable td.mrf-rowact .mrf-btn {
-		width: 100%;
+		flex: 1 1 auto;
+		width: auto;
 		margin-left: 0;
 	}
 

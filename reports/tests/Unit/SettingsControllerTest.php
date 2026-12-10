@@ -84,6 +84,24 @@ final class SettingsControllerTest extends BaseTestCase {
 		return new SettingsController('reports', $request, $session, $gm, $this->createStub(ProjectMapper::class), $membership, $this->store, $this->createStub(AuditMapper::class), $um);
 	}
 
+	/**
+	 * 人员交接：参数校验与权限。真实的项目/任务转移需要数据库，靠 staging 集成验证。
+	 */
+	public function testHandoverValidatesPayload(): void {
+		// 没填人
+		$this->assertSame(400, $this->controller('gm', [])->handover()->getStatus());
+		// 自己转自己
+		$this->assertSame(400, $this->controller('gm', ['fromUid' => 'am', 'toUid' => 'am'])->handover()->getStatus());
+		// 账号不存在
+		$this->assertSame(404, $this->controller('gm', ['fromUid' => 'am', 'toUid' => 'nobody'])->handover()->getStatus());
+	}
+
+	public function testHandoverRequiresConfigure(): void {
+		$body = ['fromUid' => 'am', 'toUid' => 'sup'];
+		$this->assertSame(403, $this->controller('sup', $body)->handover()->getStatus(), '业务主管不能交接人员');
+		$this->assertSame(403, $this->controller('am', $body)->handover()->getStatus());
+	}
+
 	public function testOnlySysadminCanAddRole(): void {
 		$body = ['uid' => 'am', 'roleId' => 'am', 'dept' => 'hb2'];
 		$this->assertSame(403, $this->controller('gm', $body)->addRole()->getStatus(), '总经理能配置组织但不能改岗位');

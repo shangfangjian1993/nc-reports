@@ -68,6 +68,18 @@ class ProjectMapper extends QBMapper {
 	}
 
 	/**
+	 * 把某人的项目转给别人（人员交接用），返回受影响的行数。
+	 */
+	public function reassignOwner(string $fromUid, string $toUid): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('owner_id', $qb->createNamedParameter($toUid))
+			->set('updated_at', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('owner_id', $qb->createNamedParameter($fromUid)));
+		return $qb->executeStatement();
+	}
+
+	/**
 	 * 取项目（含已软删除的）。恢复操作要用。
 	 */
 	public function findById(int $id, bool $includeDeleted = false): ?Project {

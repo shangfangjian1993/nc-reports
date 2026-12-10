@@ -114,6 +114,19 @@ class TaskMapper extends QBMapper {
 		return $out;
 	}
 
+	/**
+	 * 把某人名下未完成的任务转给别人（交接），已完成的不动，返回行数。
+	 */
+	public function reassignOpenTasks(string $fromUid, string $toUid): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('assignee_id', $qb->createNamedParameter($toUid))
+			->set('updated_at', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('assignee_id', $qb->createNamedParameter($fromUid)))
+			->andWhere($qb->expr()->neq('status', $qb->createNamedParameter('done')));
+		return $qb->executeStatement();
+	}
+
 	public function deleteByProject(int $projectId): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete($this->getTableName())
