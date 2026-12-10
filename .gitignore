@@ -44,3 +44,6 @@ src/stories/
 # 不要再提交；sanity.sh 会拦截它们出现。
 reports/manifest.json
 reports/css/app.css
+
+# 临时探针页（生成在预览目录下，不提交）
+preview/__*.html
