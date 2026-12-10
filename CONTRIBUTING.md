@@ -43,21 +43,39 @@ bash scripts/deploy.sh --rollback <时间戳>  # 回滚
 
 ## 4. 分支与提交流程（GitHub）
 
-> 仓库是私有的，且 GitHub 是 Free 套餐：**Pages 与分支保护 / Rulesets 不可用**。
-> - Pages：`docs.yml` 已改为手动触发（应用内 API 文档在 `/apps/reports/api/v1/docs`）
-> - 分支保护：用本地 pre-push 钩子代替，已启用（`git config core.hooksPath scripts/hooks`），
->   直接推 main 会被拒绝；确实要直推用 `ALLOW_MAIN=1 git push origin main`
->
-> 推送凭据：本机 SSH 密钥（`~/.ssh/id_ed25519`，已注册到 GitHub）。
-> 沙箱的 passwd home 不可写，ssh 读不到 `~/.ssh/config`，需要显式指定配置：
-> `ssh -F "$HOME/.gh-ssh/config" -T git@github.com`（验证用）。
-> 推送要读写仓库 `.git`，须在 `opencode` 容器里执行（见上方的权限说明）。
+仓库公开，GitHub Free 套餐，已开启 Pages 与分支保护。
 
-- `main` 始终可部署；功能/修复开分支：`feat/xxx`、`fix/xxx`、`style/xxx`。
+**main 的保护规则**（Ruleset `main`，服务端强制）：
+- 只能通过 Pull Request 合并，不能直推（`git push origin main` 会被拒绝）
+- 必须 4 项 CI 全绿：`Static Analysis`、`Unit Tests (PHP 8.4)`、`Unit Tests (PHP 8.5)`、`Dependency Audit`
+- 不需要批准（单人开发；规则集里的批准数是 0）
+- 禁止 force push、禁止删除分支
+
+推送凭据：本机 SSH 密钥（`~/.ssh/id_ed25519`，已注册到 GitHub）。
+沙箱的 passwd home 不可写，ssh 读不到 `~/.ssh/config`，需要显式指定配置：
+`ssh -F "$HOME/.gh-ssh/config" -T git@github.com`（验证用）。
+推送要读写仓库 `.git`，须在 `opencode` 容器里执行（见上方的权限说明）。
+
+### 日常流程
+
+```bash
+git checkout main && git pull
+git checkout -b fix/xxx            # feat/ bugfix/ style/ docs/ …
+# 改代码；跑 make all（test + sanity + regress）
+git add -A && git commit -m "fix(xxx): 说明"
+git push -u origin fix/xxx
+# 开 PR（网页或 API）→ CI 全绿 → squash 合并
+git checkout main && git pull
+```
+
 - 提交信息：`type(scope): 说明`（feat / fix / style / perf / refactor / docs / test / chore）。
-- 开 PR → CI 必须全绿 → squash 合并。
+- 也可用本地 pre-push 钩子提前拦截直推 main：`git config core.hooksPath scripts/hooks`
+  （服务端规则已强制，钩子只是更早的反馈；`ALLOW_MAIN=1 git push origin main` 可越过钩子，
+  但越不过 GitHub 的规则集）。
 - CI（`.github/workflows/ci.yml`）：composer/npm 安装 → tsc → vite 构建 + 产物一致性 →
   php -l → 设计令牌 → sanity → OpenAPI 漂移 → PHPUnit（8.4/8.5）→ composer audit + Trivy。
+- API 文档站：https://shangfangjian1993.github.io/nc-reports/（`docs.yml` 在推 main 时自动发布；
+  应用内也有 `/apps/reports/api/v1/docs`）。
 - 版本号在 `reports/appinfo/info.xml` 的 `<version>`；部署脚本要求它**严格大于**生产版本。
 
 ## 5. 部署链条
