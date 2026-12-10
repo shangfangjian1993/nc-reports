@@ -95,6 +95,8 @@ class Membership {
 				'inPool' => $this->inPool($state['groups']),
 				'groups' => $state['appGroups'],
 				'isAdmin' => $this->groupManager->isAdmin($user->getUID()),
+				// 停用的账号仍然列出来：要能看到他名下的项目/周报，否则离职时没人接手
+				'isEnabled' => $user->isEnabled(),
 			];
 			$rows[count($rows) - 1]['needsDept'] = self::needsDept($rows[count($rows) - 1]);
 		}
@@ -436,13 +438,39 @@ class Membership {
 			}
 		}
 
+		// 6. 已停用的账号（离职）：名下可能还有项目 / 周报，需要交接
+		$disabled = [];
+		foreach ($members as $m) {
+			if (isset($m['isEnabled']) && $m['isEnabled'] === false) {
+				$disabled[] = ['uid' => $m['uid'], 'name' => $m['name'], 'roleLabel' => $m['roleLabel']];
+			}
+		}
+
+		// 7. 有岗位记录但已不在成员池的人：权限已失效，但岗位行还在，应清理
+		$stray = [];
+		$poolUids = [];
+		foreach ($members as $m) {
+			if (!empty($m['inPool'])) {
+				$poolUids[$m['uid']] = true;
+			}
+		}
+		foreach ($allRows as $uid => $rows) {
+			if (!isset($poolUids[(string)$uid]) && $this->userManager->get((string)$uid) !== null) {
+				$stray[] = ['uid' => (string)$uid, 'rows' => count($rows),
+					'label' => implode('；', array_map(static fn (array $r): string => Role::entryLabel($r['roleId'], $r['dept']), $rows))];
+			}
+		}
+
 		return [
 			'missingGroups' => $missing,
 			'noDept' => $noDept,
 			'noSupervisor' => $noSup,
 			'scopeMismatch' => $mismatch,
 			'badRoles' => $bad,
-			'total' => count($missing) + count($noDept) + count($noSup) + count($mismatch) + count($bad),
+			'disabledAccounts' => $disabled,
+			'strayRoles' => $stray,
+			'total' => count($missing) + count($noDept) + count($noSup) + count($mismatch) + count($bad)
+				+ count($disabled) + count($stray),
 		];
 	}
 

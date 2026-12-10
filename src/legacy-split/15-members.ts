@@ -110,6 +110,7 @@ function memberRow(m?: any) {
 		+ (fixed ? ' disabled' : '') + ' aria-label="选择 ' + esc(m.name) + '"></td>';
 	html += '<td class="mrf-mwho"><b>' + esc(m.name) + '</b><em>' + esc(m.uid) + '</em>'
 		+ (m.inPool ? '' : '<i class="mrf-minitag is-warn">不在成员池</i>')
+		+ (m.isEnabled === false ? '<i class="mrf-minitag is-warn">已停用</i>' : '')
 		+ (fixed ? '<i class="mrf-minitag">Nextcloud 管理员</i>' : '') + '</td>';
 	if (editing) {
 		html += '<td data-label="部门"><select class="mrf-mselect" data-dept>'
@@ -195,7 +196,9 @@ export function healthHtml(h?: any) {
 		['noDept', '成员池里没有部门组的人', function (x?: any) { return x.name + '（' + x.roleLabel + '）'; }],
 		['noSupervisor', '有成员但没有业务主管的三级部门', function (x?: any) { return x.name + '（' + x.members + ' 人）'; }],
 		['scopeMismatch', '岗位范围与部门组不一致（兼岗时属正常，请核对）', function (x?: any) { return x.name + '：' + x.role + ' / 部门组 ' + x.deptLabel; }],
-		['badRoles', '失效的岗位记录（账号不存在或范围已失效）', function (x?: any) { return x.uid + '：' + x.role + '（' + x.reason + '）'; }]
+		['badRoles', '失效的岗位记录（账号不存在或范围已失效）', function (x?: any) { return x.uid + '：' + x.role + '（' + x.reason + '）'; }],
+		['disabledAccounts', '已停用的账号（离职）：名下的项目与周报需要交接', function (x?: any) { return x.name + '（' + x.uid + '）' + (x.roleLabel ? ' · ' + x.roleLabel : ''); }],
+		['strayRoles', '有岗位记录但已不在成员池（权限已失效，建议删除岗位）', function (x?: any) { return x.uid + '：' + x.rows + ' 条 · ' + x.label; }]
 	];
 	var html = '<div class="mrf-health">';
 	blocks.forEach(function (b?: any) {
