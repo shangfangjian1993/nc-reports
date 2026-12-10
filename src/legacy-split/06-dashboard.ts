@@ -176,11 +176,6 @@ export function renderDashboard() {
 		/* ---- 阶段分布：管理视角看盘子，员工视角看自己的项目结构 ---- */
 		html += stageSummary(port);
 
-		/* ---- 岗位构成：只在管理视角出现（员工看这个没有意义） ---- */
-		if (CAN.team) {
-			html += rolePanel(data.roleCounts || {});
-		}
-
 		html += '</aside></div>';
 
 		setToolbar('概览', data.week ? data.week.label : '');
@@ -421,26 +416,6 @@ function deptBoard(depts?: any) {
 
 	html += '</div></section>';
 	return html;
-}
-function rolePanel(counts?: any) {
-	if (!counts) {
-		return '';
-	}
-	var order = ['gm', 'gm_assist', 'channel', 'ops', 'director', 'supervisor', 'am'];
-	var rows = '';
-	order.forEach(function (id?: any) {
-		if (!counts[id]) {
-			return;
-		}
-		rows += '<div class="mrf-dist-row is-unit"><span>' + esc(roleName(id) || id) + '</span>'
-			+ '<b>' + counts[id] + '</b><em>人</em></div>';
-	});
-	if (!rows) {
-		return '';
-	}
-	return '<section class="mrf-panel"><div class="mrf-panel-head"><h2>岗位构成</h2>'
-		+ '<a href="' + url('/team') + '">组织架构</a></div>'
-		+ '<div class="mrf-panel-body"><div class="mrf-dist">' + rows + '</div></div></section>';
 }
 export function projectList(projects?: any) {
 	// 表头：照原生 .files-list__thead —— sticky 固定在滚动区顶部，
