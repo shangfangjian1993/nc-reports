@@ -1651,6 +1651,26 @@ paths:
           description: 服务器错误
       security:
         - requesttoken: []
+  /api/v1/member/handover:
+    post:
+      summary: 'settings#handover'
+      description: ''
+      tags:
+        - 未分类
+      parameters: []
+      responses:
+        200:
+          description: 成功
+        400:
+          description: 参数错误
+        403:
+          description: 权限不足
+        404:
+          description: 未找到
+        500:
+          description: 服务器错误
+      security:
+        - requesttoken: []
   /api/v1/member/role:
     post:
       summary: 'settings#addRole'
