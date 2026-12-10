@@ -8,6 +8,7 @@
 |---|---|
 | 主机 | 飞牛 NAS（fnOS），局域网 `10.0.0.8` 所在网段 |
 | 工作目录 | `/vol2/1000/Projects/nc-reports` |
+| GitHub | `git@github.com:shangfangjian1993/nc-reports.git`（remote 名 `origin`） |
 | 代码托管（内部） | `/vol2/@appshare/fn-deepseek-harness/projects/reports`（裸仓库，remote 名 `deepseek`） |
 | 需要写文件的命令 | 通过容器 `opencode`：`docker exec opencode sh -c 'cd /workspace/nc-reports && …'` |
 
@@ -41,6 +42,11 @@ bash scripts/deploy.sh --rollback <时间戳>  # 回滚
 `STAGING_DIR=/vol1/1000/shangfangjian/ncr-staging bash scripts/sanity.sh`
 
 ## 4. 分支与提交流程（GitHub）
+
+> 推送凭据：本机 SSH 密钥（`~/.ssh/id_ed25519`，已注册到 GitHub）。
+> 沙箱的 passwd home 不可写，ssh 读不到 `~/.ssh/config`，需要显式指定配置：
+> `ssh -F "$HOME/.gh-ssh/config" -T git@github.com`（验证用）。
+> 推送要读写仓库 `.git`，须在 `opencode` 容器里执行（见上方的权限说明）。
 
 - `main` 始终可部署；功能/修复开分支：`feat/xxx`、`fix/xxx`、`style/xxx`。
 - 提交信息：`type(scope): 说明`（feat / fix / style / perf / refactor / docs / test / chore）。
