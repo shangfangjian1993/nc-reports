@@ -381,6 +381,15 @@ class Membership {
 		// 4. 岗位范围与部门组不一致
 		$mismatch = [];
 		$leafMembers = [];
+		// 部门组冲突：一个人属于多个部门组（Org::fromGroups 只取第一个匹配，结果取决于组顺序）
+		$multiGroup = [];
+		foreach ($members as $m) {
+			$deptGroups = array_values(array_filter($m['groups'] ?? [], fn (string $g): bool => $this->isDeptGroup($g)));
+			if (count($deptGroups) > 1) {
+				$multiGroup[] = ['uid' => $m['uid'], 'name' => $m['name'], 'groups' => implode(' / ', $deptGroups)];
+			}
+		}
+
 		foreach ($members as $m) {
 			if (!empty($m['isAdmin']) || empty($m['inPool'])) {
 				continue;
@@ -438,7 +447,16 @@ class Membership {
 			}
 		}
 
-		// 6. 已停用的账号（离职）：名下可能还有项目 / 周报，需要交接
+		// 6. 空部门组：组织树里的组存在但没有任何成员（要么删掉，要么等人归位）
+		$emptyGroups = [];
+		foreach (Role::groupPlan() as $row) {
+			$g = $this->groupManager->get($row['group']);
+			if ($g !== null && count($g->getUsers()) === 0) {
+				$emptyGroups[] = ['group' => $row['group'], 'kind' => $row['role']];
+			}
+		}
+
+		// 7. 已停用的账号（离职）：名下可能还有项目 / 周报，需要交接
 		$disabled = [];
 		foreach ($members as $m) {
 			if (isset($m['isEnabled']) && $m['isEnabled'] === false) {
@@ -469,8 +487,10 @@ class Membership {
 			'badRoles' => $bad,
 			'disabledAccounts' => $disabled,
 			'strayRoles' => $stray,
+			'multiDeptGroups' => $multiGroup,
+			'emptyGroups' => $emptyGroups,
 			'total' => count($missing) + count($noDept) + count($noSup) + count($mismatch) + count($bad)
-				+ count($disabled) + count($stray),
+				+ count($disabled) + count($stray) + count($multiGroup) + count($emptyGroups),
 		];
 	}
 

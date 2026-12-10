@@ -648,6 +648,55 @@ class SettingsController extends Controller {
 	}
 
 	/**
+	 * 删除空的部门组。
+	 *
+	 * 只删「组织树里有、但一个成员都没有」的组；成员池组、信审组、管理员组永远不碰。
+	 * 有人的组一律跳过（防止误删）。
+	 *
+	 * @return array{removed: string[], skipped: int}
+	 */
+	#[NoAdminRequired]
+	public function pruneEmptyGroups(): JSONResponse {
+		if (($deny = $this->requireReauth()) !== null) {
+			return $deny;
+		}
+		if (!$this->canConfigure()) {
+			return new JSONResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+		}
+		RateLimiter::hit('rl:groupprune:' . ($this->userSession->getUser()?->getUID() ?? 'anon'), 10, 60);
+		$protected = array_map([Settings::class, 'norm'], array_merge(
+			Settings::staffGroups(),
+			Settings::creditDept() !== '' ? [Settings::creditDept()] : [],
+			['admin']
+		));
+		$removed = [];
+		$skipped = 0;
+		foreach (Role::groupPlan() as $row) {
+			$name = (string)$row['group'];
+			if ($name === '' || in_array(Settings::norm($name), $protected, true)) {
+				continue;
+			}
+			$g = $this->groupManager->get($name);
+			if ($g === null || count($g->getUsers()) > 0) {
+				if ($g !== null) {
+					$skipped++;
+				}
+				continue;
+			}
+			try {
+				$g->delete();
+				$removed[] = $name;
+			} catch (\Throwable $e) {
+				$this->audit('prune-groups', '删除「' . $name . '」失败：' . $e->getMessage());
+			}
+		}
+		if ($removed !== []) {
+			$this->audit('prune-groups', '删除空部门组 ' . count($removed) . ' 个：' . implode('、', $removed));
+		}
+		return new JSONResponse(['ok' => true, 'removed' => $removed, 'skipped' => $skipped]);
+	}
+
+	/**
 	 * 人员交接：把某人的项目与未完成任务转给别人。
 	 *
 	 * 离职 / 调岗时用：停用账号前先把资产转走，否则项目挂在停用账号名下没人管。

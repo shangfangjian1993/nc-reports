@@ -82,6 +82,9 @@ export function paintSettings(): void {
 		+ (missingGroups.length
 			? '<button type="button" class="mrf-btn sm" id="set-syncgroups" title="按上面的部门结构在 Nextcloud 里补建缺失的组">创建缺失的组（' + missingGroups.length + '）</button>'
 			: '')
+		+ ((shared.HEALTH && (shared.HEALTH.emptyGroups || []).length)
+			? '<button type="button" class="mrf-btn ghost sm" id="set-prunegroups" title="删除没有任何成员的部门组">删除空部门组（' + shared.HEALTH.emptyGroups.length + '）</button>'
+			: '')
 		+ '<span class="mrf-scopetag">' + ((shared as any).SET.custom ? '已自定义' : '出厂默认') + '</span></span></div>';
 	html += '<div class="mrf-panel-body">';
 	html += '<div class="mrf-field"><label for="set-root">一级部门名称</label>'
