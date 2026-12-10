@@ -1,9 +1,10 @@
 name: Deploy API Docs
 
-# 私有仓库 + GitHub Free 套餐没有 Pages，所以不在 push 时自动跑（否则每次推送都红）。
-# 升级到 Pro/Team 或仓库转公开后，把 push 触发器加回来即可。
+# 仓库已公开 + 已开启 Pages（Source: GitHub Actions），推送 main 时自动发布。
 # 应用内的 API 文档：/apps/reports/api/v1/docs（Swagger UI）
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
