@@ -1,0 +1,110 @@
+name: Deploy
+
+# 合并到 main 后自动跑：
+#   staging    NAS 上的工作副本同步 main → staging 容器升级 → 健康冒烟
+#   production 有新版本时部署生产（GitHub Environment `production` 要求人工批准）
+#
+# 为什么用 self-hosted：GitHub 托管 runner 访问不到内网里的 NAS 和 QNAP。
+# runner 以容器形式跑在 NAS 上（容器名 gh-runner），只有它同时能看到
+# GitHub、staging 容器、QNAP 的 SSH 和 Docker。
+#
+# 安全：仓库是公开的，所以本工作流**只在 push main / 手动**时运行，
+# 绝不在 pull_request 上运行 self-hosted runner（否则别人的 PR 就能在 NAS 上执行代码）。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REPO_DIR: /vol2/1000/Projects/nc-reports
+  STAGING_CONTAINER: ncr-staging-app-1
+  STAGING_PORT: '18088'
+
+jobs:
+  staging:
+    name: Deploy to staging
+    runs-on: [self-hosted, nas]
+    timeout-minutes: 40
+    steps:
+      - name: 工作副本必须是干净的 main
+        run: |
+          cd "$REPO_DIR"
+          test -z "$(git status --porcelain)" || { echo "工作副本有未提交的改动，拒绝部署"; git status --short; exit 1; }
+
+      - name: 同步到最新 main
+        run: |
+          cd "$REPO_DIR"
+          git fetch origin
+          git checkout main
+          git reset --hard origin/main
+          git log --oneline -1
+
+      - name: staging 升级
+        run: |
+          docker exec "$STAGING_CONTAINER" php occ upgrade --no-interaction || true
+          docker exec "$STAGING_CONTAINER" php occ maintenance:mode --off >/dev/null 2>&1 || true
+          docker exec "$STAGING_CONTAINER" php occ status | grep -E "maintenance|needsDbUpgrade" || true
+
+      - name: staging 健康冒烟
+        run: |
+          set -e
+          code=$(curl -s -o /tmp/h.json -w '%{http_code}' "http://127.0.0.1:$STAGING_PORT/apps/reports/api/v1/health")
+          echo "health → $code"
+          cat /tmp/h.json; echo
+          [ "$code" = "200" ] || { echo "staging 健康检查失败"; exit 1; }
+          grep -q '"status":"ok"' /tmp/h.json || { echo "staging 状态不是 ok"; exit 1; }
+
+  production:
+    name: Deploy to production
+    needs: staging
+    runs-on: [self-hosted, nas]
+    # Environment 配了 Required reviewers：这里会停下来等人点批准
+    environment:
+      name: production
+      url: https://msfl.cn:10443/apps/reports/
+    timeout-minutes: 60
+    steps:
+      - name: 有新版本才部署
+        id: ver
+        run: |
+          export PATH="$HOME/.dsh-ssh/bin:$PATH"
+          cd "$REPO_DIR"
+          LOCAL=$(grep -o '<version>[^<]*' reports/appinfo/info.xml | cut -d'>' -f2)
+          REMOTE=$(ssh qnap '/share/ZFS1_DATA/.qpkg/container-station/bin/docker exec -u www-data nextcloud php occ app:list 2>/dev/null | grep -o "reports: [0-9.]*"' | grep -o '[0-9.]*$')
+          echo "本地 $LOCAL / 生产 $REMOTE"
+          NEWEST=$(printf '%s\n%s\n' "$LOCAL" "$REMOTE" | sort -V | tail -1)
+          if [ -n "$LOCAL" ] && [ "$NEWEST" = "$LOCAL" ] && [ "$LOCAL" != "$REMOTE" ]; then
+            echo "go=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=0" >> "$GITHUB_OUTPUT"
+            echo "版本没有升高，跳过生产部署（只验证 staging）"
+          fi
+
+      - name: 部署（deploy.sh）
+        if: steps.ver.outputs.go == '1'
+        run: |
+          export PATH="$HOME/.dsh-ssh/bin:$PATH"
+          cd "$REPO_DIR"
+          bash scripts/deploy.sh
+
+      - name: 验证（verify.sh）
+        if: steps.ver.outputs.go == '1'
+        run: |
+          export PATH="$HOME/.dsh-ssh/bin:$PATH"
+          cd "$REPO_DIR"
+          bash scripts/verify.sh
+
+      - name: 健康探针
+        if: steps.ver.outputs.go == '1'
+        run: |
+          code=$(curl -sk -o /dev/null -w '%{http_code}' "https://msfl.cn:10443/apps/reports/api/v1/health")
+          echo "生产 health → $code"
+          [ "$code" = "200" ] || { echo "生产健康检查失败"; exit 1; }
